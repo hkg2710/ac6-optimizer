@@ -1,0 +1,815 @@
+"use strict";
+
+const SLOT_LABELS = {
+  rightArm: "R-Arm",
+  leftArm: "L-Arm",
+  rightBack: "R-Back",
+  leftBack: "L-Back",
+  head: "Head",
+  core: "Core",
+  arms: "Arms",
+  legs: "Legs",
+  booster: "Booster",
+  fcs: "FCS",
+  generator: "Generator",
+  expansion: "Expansion",
+};
+const ALL_SLOTS = Object.keys(SLOT_LABELS);
+
+const WEIGHT_LABELS = {
+  ap: "AP / Bền",
+  speed: "Tốc độ / QB",
+  stagger: "Stagger",
+  damage: "Sát thương",
+  en: "EN / Hồi",
+  stability: "Stability",
+};
+
+const OS_LABELS = {
+  kinetic: { label: "Kinetic (+3%/cấp)", max: 5 },
+  explosive: { label: "Explosive (+3%/cấp)", max: 5 },
+  energy: { label: "Energy (+3%/cấp)", max: 5 },
+  melee: { label: "Melee (+5%/cấp)", max: 3 },
+  direct_hit: { label: "Direct Hit (+5%/cấp)", max: 3 },
+  mitigation: { label: "ACS Giảm ST (+3%)", max: 5 },
+};
+
+const STAT_ROWS = [
+  ["ap", "AP", true, 0],
+  ["effectiveAP", "Effective AP (avg)", true, 0],
+  ["defKinetic", "Anti-Kinetic Defense", true, 0],
+  ["defEnergy", "Anti-Energy Defense", true, 0],
+  ["defExplosive", "Anti-Explosive Defense", true, 0],
+  ["attitudeStability", "Attitude Stability", true, 0],
+  ["attitudeRecovery", "Attitude Recovery", true, 1],
+  ["boostSpeed", "Boost Speed", true, 1],
+  ["qbSpeed", "QB Speed", true, 1],
+  ["qbReloadTime", "QB Reload Time (s)", false, 2],
+  ["qbENConsumption", "QB EN Consumption", false, 0],
+  ["maxConsecQB", "Max Consecutive QB", true, 0],
+  ["abSpeed", "Assault Boost Speed", true, 1],
+  ["upwardSpeed", "Upward Speed", true, 1],
+  ["enCapacity", "EN Capacity", true, 0],
+  ["enOutput", "EN Output", true, 0],
+  ["enSupplyEfficiency", "EN Supply Efficiency", true, 0],
+  ["fullRechargeTime", "Full Recharge Time (s)", false, 2],
+  ["dps", "Sustained DPS", true, 1],
+  ["directDps", "Direct Hit DPS", true, 1],
+  ["impactPerSec", "Impact / s", true, 1],
+  ["accImpactPerSec", "Acc. Impact / s (Stagger)", true, 1],
+  ["targetTracking", "Target Tracking", true, 1],
+  ["fcsAvg", "FCS Avg Assist", true, 1],
+];
+
+const state = {
+  meta: null,
+  saveData: null,
+  savePath: null,
+  saveMtime: null,
+  saveSize: null,
+  preset: "pve_boss",
+  weights: {},
+  legTypes: new Set(),
+  locked: {},
+  excluded: new Set(),
+  osTuning: {
+    kinetic: 0,
+    explosive: 0,
+    energy: 0,
+    melee: 0,
+    direct_hit: 0,
+    mitigation: 0,
+    weapon_bay: false,
+  },
+  lastResults: null,
+  selectedRank: 0,
+  upgradesDirty: true,
+  optSeq: 0,
+  upgradeSeq: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, ms = 3200) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), ms);
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function fmt(val, dec = 0) {
+  if (val === null || val === undefined || Number.isNaN(val)) return "—";
+  return Number(val).toLocaleString("en-US", {
+    minimumFractionDigits: dec,
+    maximumFractionDigits: dec,
+  });
+}
+
+async function fetchJson(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Lỗi HTTP ${res.status}`);
+  return data;
+}
+
+function saveOsToStorage() {
+  try {
+    localStorage.setItem("ac6_opt_os", JSON.stringify(state.osTuning));
+  } catch {}
+}
+
+function loadOsFromStorage() {
+  try {
+    const raw = localStorage.getItem("ac6_opt_os");
+    if (raw) Object.assign(state.osTuning, JSON.parse(raw));
+  } catch {}
+}
+
+function renderPresets() {
+  const grid = $("presetGrid");
+  grid.innerHTML = "";
+  for (const p of state.meta.presets) {
+    const btn = document.createElement("button");
+    btn.className = "preset-card" + (p.id === state.preset ? " active" : "");
+    btn.textContent = p.label;
+    btn.onclick = () => {
+      state.preset = p.id;
+      state.weights = { ...p.weights };
+      renderPresets();
+      renderSliders();
+      state.upgradesDirty = true;
+      runOptimize();
+    };
+    grid.appendChild(btn);
+  }
+  const active = state.meta.presets.find((p) => p.id === state.preset);
+  $("presetDesc").textContent = active ? active.description : "";
+}
+
+function renderSliders() {
+  const wrap = $("weightSliders");
+  wrap.innerHTML = "";
+  for (const [k, label] of Object.entries(WEIGHT_LABELS)) {
+    const row = document.createElement("div");
+    row.className = "slider-row";
+    const val = Math.round(state.weights[k] ?? 50);
+    row.innerHTML = `
+      <span>${label}</span>
+      <input type="range" min="0" max="100" step="5" value="${val}" data-w="${k}" />
+      <span>${val}</span>
+    `;
+    const input = row.querySelector("input");
+    const num = row.querySelector("span:last-child");
+    input.oninput = () => {
+      state.weights[k] = Number(input.value);
+      num.textContent = input.value;
+      state.upgradesDirty = true;
+    };
+    wrap.appendChild(row);
+  }
+}
+
+function renderLegTypes() {
+  const wrap = $("legTypePills");
+  wrap.innerHTML = "";
+  for (const lt of state.meta.leg_types) {
+    const pill = document.createElement("button");
+    pill.className = "pill" + (state.legTypes.has(lt) ? " active" : "");
+    pill.textContent = lt;
+    pill.onclick = () => {
+      if (state.legTypes.has(lt)) {
+        if (state.legTypes.size === 1) return; // keep at least one
+        state.legTypes.delete(lt);
+      } else {
+        state.legTypes.add(lt);
+      }
+      renderLegTypes();
+      state.upgradesDirty = true;
+    };
+    wrap.appendChild(pill);
+  }
+}
+
+function renderOsControls() {
+  const wrap = $("osControls");
+  wrap.innerHTML = "";
+  for (const [k, cfg] of Object.entries(OS_LABELS)) {
+    const row = document.createElement("div");
+    row.className = "slider-row";
+    const rawVal = Number(state.osTuning[k] ?? 0);
+    const val = Math.max(0, Math.min(cfg.max, Number.isFinite(rawVal) ? Math.round(rawVal) : 0));
+    state.osTuning[k] = val;
+    row.innerHTML = `
+      <span>${cfg.label}</span>
+      <input type="range" min="0" max="${cfg.max}" step="1" value="${val}" />
+      <span>Lv.${val}</span>
+    `;
+    const input = row.querySelector("input");
+    const num = row.querySelector("span:last-child");
+    input.oninput = () => {
+      state.osTuning[k] = Number(input.value);
+      num.textContent = `Lv.${input.value}`;
+      saveOsToStorage();
+      state.upgradesDirty = true;
+    };
+    wrap.appendChild(row);
+  }
+  const wb = $("osWeaponBay");
+  wb.checked = Boolean(state.osTuning.weapon_bay);
+  wb.onchange = () => {
+    state.osTuning.weapon_bay = wb.checked;
+    saveOsToStorage();
+    pruneInvalidLocks();
+    renderLockSelectors();
+    state.upgradesDirty = true;
+  };
+}
+
+function pruneInvalidLocks() {
+  for (const [slot, val] of Object.entries({ ...state.locked })) {
+    if (!getSlotOptions(slot).includes(val)) delete state.locked[slot];
+  }
+}
+
+function getSlotOptions(slot) {
+  if (!state.saveData) return [];
+  const owned = new Set(state.saveData.owned[slot] || []);
+  if (state.osTuning.weapon_bay) {
+    if (slot === "rightBack") (state.saveData.owned.rightArm || []).forEach((n) => owned.add(n));
+    if (slot === "leftBack") (state.saveData.owned.leftArm || []).forEach((n) => owned.add(n));
+  }
+  const list = Array.from(owned).sort();
+  if (["rightArm", "leftArm", "rightBack", "leftBack", "expansion"].includes(slot)) {
+    list.push("(NOTHING)");
+  }
+  return list;
+}
+
+function renderLockSelectors() {
+  const grid = $("lockGrid");
+  grid.innerHTML = "";
+  for (const slot of ALL_SLOTS) {
+    const row = document.createElement("div");
+    row.className = "lock-row";
+    const opts = getSlotOptions(slot);
+    const curLock = state.locked[slot] || "";
+    const sel = document.createElement("select");
+    sel.className = curLock ? "locked" : "";
+    sel.innerHTML = `<option value="">(Tự động)</option>` + opts.map(
+      (n) => `<option value="${escapeHtml(n)}"${n === curLock ? " selected" : ""}>${escapeHtml(n)}</option>`
+    ).join("");
+    sel.onchange = () => {
+      if (sel.value) state.locked[slot] = sel.value;
+      else delete state.locked[slot];
+      sel.className = sel.value ? "locked" : "";
+      state.upgradesDirty = true;
+    };
+    const lbl = document.createElement("label");
+    lbl.textContent = SLOT_LABELS[slot];
+    row.append(lbl, sel);
+    grid.appendChild(row);
+  }
+}
+
+function renderExcludeTags() {
+  const list = $("excludeTags");
+  list.innerHTML = "";
+  if (state.excluded.size === 0) {
+    list.innerHTML = `<span class="hint-text">Chưa loại trừ part nào.</span>`;
+    return;
+  }
+  for (const name of Array.from(state.excluded).sort()) {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.innerHTML = `${escapeHtml(name)} <button title="Xóa">×</button>`;
+    tag.querySelector("button").onclick = () => {
+      state.excluded.delete(name);
+      renderExcludeTags();
+      state.upgradesDirty = true;
+    };
+    list.appendChild(tag);
+  }
+}
+
+function populateAllPartsDatalist() {
+  const dl = $("allPartsList");
+  const names = new Set();
+  for (const items of Object.values(state.meta.catalog)) {
+    for (const p of items) names.add(p.name);
+  }
+  dl.innerHTML = Array.from(names).sort().map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+}
+
+function applySaveData(data, { isAutoWatch = false } = {}) {
+  state.saveData = data;
+  state.savePath = data.is_demo ? null : (data.source && data.source.endsWith(".sl2") && data.mtime ? data.source : null);
+  state.saveMtime = data.mtime || null;
+  state.saveSize = data.size || null;
+  state.upgradesDirty = true;
+
+  // Reset leg filter if the newly loaded inventory has no matching legs
+  const ownedLegs = data.owned.legs || [];
+  const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
+  if (ownedLegs.length && !ownedLegs.some((n) => state.legTypes.has(legMeta.get(n)))) {
+    state.legTypes = new Set(state.meta.leg_types);
+    renderLegTypes();
+  }
+
+  const pill = $("saveStatus");
+  const count = data.unique_parts_count || 0;
+  if (data.is_demo) {
+    pill.textContent = `${data.source} • ${count} parts`;
+    pill.className = "status-pill warn";
+  } else {
+    const okTxt = data.md5_ok ? "MD5 OK" : "MD5 cảnh báo";
+    pill.textContent = `Save đã đọc (${count} parts • ${okTxt})`;
+    pill.className = "status-pill " + (data.md5_ok ? "ok" : "warn");
+  }
+
+  $("invCountBadge").textContent = String(count);
+  $("osMessage").textContent = data.os_message || "";
+  if (data.os_status === "empty") {
+    for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
+    state.osTuning.weapon_bay = false;
+    renderOsControls();
+  }
+
+  pruneInvalidLocks();
+  renderLockSelectors();
+  renderInventory();
+
+  if (isAutoWatch) showToast("Phát hiện file save AC60000.sl2 vừa cập nhật — đã tự động tối ưu lại!");
+  runOptimize();
+}
+
+async function loadLocalSave(path = null, isAutoWatch = false) {
+  try {
+    const url = path ? `/api/saves/load?path=${encodeURIComponent(path)}` : "/api/saves/load";
+    const data = await fetchJson(url);
+    $("demoSelect").value = "";
+    applySaveData(data, { isAutoWatch });
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+async function loadDemo(demoId) {
+  try {
+    const data = await fetchJson(`/api/demo/${encodeURIComponent(demoId)}`);
+    applySaveData(data);
+  } catch (err) {
+    showToast("Lỗi tải demo: " + err.message);
+  }
+}
+
+async function runOptimize() {
+  if (!state.saveData) return;
+  const seq = ++state.optSeq;
+  const btn = $("btnOptimize");
+  btn.disabled = true;
+  btn.textContent = "ĐANG TỐI ƯU...";
+  $("optimizeError").classList.add("hidden");
+
+  try {
+    const payload = {
+      owned: state.saveData.owned,
+      preset: state.preset,
+      weights: state.weights,
+      locked: state.locked,
+      excluded: Array.from(state.excluded),
+      leg_types: Array.from(state.legTypes),
+      os_tuning: state.osTuning,
+      current_build: state.saveData.equipped || null,
+      top_k: 5,
+    };
+    const res = await fetchJson("/api/optimize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (seq !== state.optSeq) return;
+    state.lastResults = res;
+    state.selectedRank = 0;
+    renderResults();
+  } catch (err) {
+    if (seq !== state.optSeq) return;
+    $("optimizeError").textContent = "Lỗi tối ưu: " + err.message;
+    $("optimizeError").classList.remove("hidden");
+  } finally {
+    if (seq === state.optSeq) {
+      btn.disabled = false;
+      btn.textContent = "TỐI ƯU BUILD";
+    }
+  }
+}
+
+function renderResults() {
+  const res = state.lastResults;
+  const list = $("topBuildsList");
+  const errBox = $("optimizeError");
+  list.innerHTML = "";
+
+  if (!res || res.error) {
+    errBox.textContent = (res && res.error) || "Chưa có kết quả.";
+    errBox.classList.remove("hidden");
+    $("compareSection").classList.add("hidden");
+    return;
+  }
+  errBox.classList.add("hidden");
+
+  res.builds.forEach((b, idx) => {
+    const st = b.stats;
+    const card = document.createElement("div");
+    card.className = "build-card" + (idx === state.selectedRank ? " selected" : "");
+    card.innerHTML = `
+      <div class="build-card-head">
+        <span class="rank-badge">#${b.rank} • ${escapeHtml(st.legType || "AC")}</span>
+        <span class="score-badge">Score ${fmt(b.score, 1)}</span>
+      </div>
+      <div class="mini-stats">
+        <div><label>AP</label><strong>${fmt(st.ap)}</strong></div>
+        <div><label>Speed</label><strong>${fmt(st.boostSpeed, 0)}</strong></div>
+        <div><label>D.DPS</label><strong>${fmt(st.directDps, 0)}</strong></div>
+        <div><label>Stagger</label><strong>${fmt(st.accImpactPerSec, 0)}</strong></div>
+      </div>
+      <div class="card-weapons">
+        <strong>R:</strong> ${escapeHtml(b.build.rightArm)} / ${escapeHtml(b.build.rightBack)}<br/>
+        <strong>L:</strong> ${escapeHtml(b.build.leftArm)} / ${escapeHtml(b.build.leftBack)}
+      </div>
+      <div class="card-frame">
+        ${escapeHtml(b.build.head)} • ${escapeHtml(b.build.core)} • ${escapeHtml(b.build.arms)} • ${escapeHtml(b.build.legs)}<br/>
+        FCS: ${escapeHtml(b.build.fcs)} • Gen: ${escapeHtml(b.build.generator)}${st.legType === "Tank" ? "" : ` • Bst: ${escapeHtml(b.build.booster)}`}
+      </div>
+      <ul class="reasons">
+        ${b.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}
+      </ul>
+    `;
+    card.onclick = () => {
+      state.selectedRank = idx;
+      renderResults();
+    };
+    list.appendChild(card);
+  });
+
+  renderCompareDetail();
+}
+
+function renderCompareDetail() {
+  const res = state.lastResults;
+  const sec = $("compareSection");
+  if (!res || !res.builds.length) {
+    sec.classList.add("hidden");
+    return;
+  }
+  sec.classList.remove("hidden");
+
+  const chosen = res.builds[state.selectedRank] || res.builds[0];
+  const base = res.baseline;
+  const baseBuild = base ? base.build : {};
+  const baseStats = base ? base.stats : null;
+  const st = chosen.stats;
+
+  $("compareTitle").textContent = `Chi tiết Build #${chosen.rank} (Score ${fmt(chosen.score, 1)})` +
+    (base && base.score !== null ? ` vs Build hiện tại (Score ${fmt(base.score, 1)})` : "");
+
+  // 12-slot parts grid
+  $("partsDetailGrid").innerHTML = ALL_SLOTS.map((slot) => {
+    const name = chosen.build[slot] || "(NOTHING)";
+    const prev = baseBuild[slot] || "(NOTHING)";
+    const changed = baseStats && name !== prev;
+    return `
+      <div class="part-slot-box${changed ? " changed" : ""}">
+        <div class="part-slot-label">
+          <span>${SLOT_LABELS[slot]}</span>
+          ${changed ? `<span style="color:var(--accent)">MỚI</span>` : ""}
+        </div>
+        <div class="part-slot-name">${escapeHtml(name)}</div>
+        ${changed ? `<div class="part-slot-prev">Hiện tại: ${escapeHtml(prev)}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  // Load limit bars
+  const mkBar = (label, cur, limit) => {
+    const pct = limit > 0 ? Math.min(100, (cur / limit) * 100) : 0;
+    const cls = cur > limit ? "over" : (pct > 92 ? "warn" : "");
+    return `
+      <div class="load-bar-box">
+        <div class="load-bar-top">
+          <span>${label}</span>
+          <strong>${fmt(cur)} / ${fmt(limit)} (${fmt(pct, 0)}%)</strong>
+        </div>
+        <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  };
+  $("loadBars").innerHTML =
+    mkBar("Arms Load", st.totalArmsLoad, st.armsLoadLimit) +
+    mkBar("Legs Load", st.totalLoad, st.loadLimit) +
+    mkBar("EN Load / Output", st.enLoad, st.enOutput);
+
+  // Comparison table
+  const rows = STAT_ROWS.map(([key, label, higherBetter, dec]) => {
+    const newVal = st[key];
+    const oldVal = baseStats ? baseStats[key] : null;
+    let deltaHtml = "<td>—</td>";
+    if (oldVal !== null && oldVal !== undefined) {
+      const diff = newVal - oldVal;
+      if (Math.abs(diff) < (dec === 0 ? 0.5 : 0.01)) {
+        deltaHtml = `<td class="num">0</td>`;
+      } else {
+        const isGood = higherBetter ? diff > 0 : diff < 0;
+        const sign = diff > 0 ? "+" : "";
+        deltaHtml = `<td class="num ${isGood ? "good" : "bad"}">${sign}${fmt(diff, dec)}</td>`;
+      }
+    }
+    return `
+      <tr>
+        <td>${label}</td>
+        <td class="num">${oldVal !== null ? fmt(oldVal, dec) : "—"}</td>
+        <td class="num"><strong>${fmt(newVal, dec)}</strong></td>
+        ${deltaHtml}
+      </tr>
+    `;
+  }).join("");
+
+  $("compareTableWrap").innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Chỉ số</th>
+          <th style="text-align:right">Hiện tại</th>
+          <th style="text-align:right">Build #${chosen.rank}</th>
+          <th style="text-align:right">Chênh lệch</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+async function loadUpgrades() {
+  if (!state.saveData) return;
+  const seq = ++state.upgradeSeq;
+  const wrap = $("upgradesContent");
+  wrap.innerHTML = `<p class="empty-msg">Đang phân tích các parts nâng cấp đáng mua...</p>`;
+  $("dreamBuildPanel").classList.add("hidden");
+
+  try {
+    const res = await fetchJson("/api/upgrades", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        owned: state.saveData.owned,
+        preset: state.preset,
+        weights: state.weights,
+        locked: state.locked,
+        excluded: Array.from(state.excluded),
+        leg_types: Array.from(state.legTypes),
+        os_tuning: state.osTuning,
+      }),
+    });
+    if (seq !== state.upgradeSeq) return;
+    state.upgradesDirty = false;
+    $("upgradeNote").textContent = res.note || "";
+
+    if (res.error) {
+      wrap.innerHTML = `<div class="alert alert-warn">${escapeHtml(res.error)}</div>`;
+      return;
+    }
+
+    if (!res.single_upgrades || res.single_upgrades.length === 0) {
+      wrap.innerHTML = `<p class="empty-msg">Kho parts hiện tại đã tối ưu rất tốt cho preset này (không có món đơn lẻ nào tăng điểm đáng kể khi thay 1 slot).</p>`;
+    } else {
+      const rows = res.single_upgrades.map((u) => `
+        <tr>
+          <td>${SLOT_LABELS[u.slot] || u.slot}</td>
+          <td><strong>${escapeHtml(u.part)}</strong><div class="hint-text" style="margin:0">${escapeHtml(u.description || u.manufacturer)}</div></td>
+          <td>${escapeHtml(u.replaces || "—")}</td>
+          <td class="num good">+${fmt(u.score_delta, 2)}</td>
+          <td class="num ${u.delta_ap >= 0 ? "good" : "bad"}">${u.delta_ap >= 0 ? "+" : ""}${fmt(u.delta_ap)}</td>
+          <td class="num ${u.delta_speed >= 0 ? "good" : "bad"}">${u.delta_speed >= 0 ? "+" : ""}${fmt(u.delta_speed, 1)}</td>
+          <td class="num ${u.delta_dps >= 0 ? "good" : "bad"}">${u.delta_dps >= 0 ? "+" : ""}${fmt(u.delta_dps, 1)}</td>
+          <td class="num ${u.delta_stagger >= 0 ? "good" : "bad"}">${u.delta_stagger >= 0 ? "+" : ""}${fmt(u.delta_stagger, 1)}</td>
+          <td class="num ${u.delta_en >= 0 ? "good" : "bad"}">${u.delta_en >= 0 ? "+" : ""}${fmt(u.delta_en)}</td>
+        </tr>
+      `).join("");
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Slot</th>
+              <th>Part gợi ý mua</th>
+              <th>Thay cho</th>
+              <th style="text-align:right">Điểm</th>
+              <th style="text-align:right">AP</th>
+              <th style="text-align:right">Speed</th>
+              <th style="text-align:right">D.DPS</th>
+              <th style="text-align:right">Stagger</th>
+              <th style="text-align:right">EN Eff</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    if (res.dream_build) {
+      const db = res.dream_build;
+      const missing = db.missing_parts || [];
+      $("dreamBuildPanel").classList.remove("hidden");
+      $("dreamBuildContent").innerHTML = `
+        <p class="hint-text" style="margin-bottom:8px">
+          Score mục tiêu: <strong style="color:var(--accent)">${fmt(db.score, 1)}</strong>
+          (vs hiện tại tốt nhất: <strong>${fmt(res.owned_best.score, 1)}</strong>) •
+          AP ${fmt(db.stats.ap)} • Speed ${fmt(db.stats.boostSpeed, 0)} • Direct DPS ${fmt(db.stats.directDps, 0)} • Acc. Impact ${fmt(db.stats.accImpactPerSec, 0)}
+        </p>
+        <div class="parts-detail-grid">
+          ${ALL_SLOTS.map((s) => `
+            <div class="part-slot-box">
+              <div class="part-slot-label"><span>${SLOT_LABELS[s]}</span></div>
+              <div class="part-slot-name">${escapeHtml(db.build[s] || "(NOTHING)")}</div>
+            </div>
+          `).join("")}
+        </div>
+        ${missing.length ? `<div><strong style="font-size:12px">Các part còn thiếu (${missing.length}):</strong><br/>${missing.map((m) => `<span class="missing-chip">${SLOT_LABELS[m.slot]}: ${escapeHtml(m.part)}</span>`).join("")}</div>` : `<p class="hint-text" style="color:var(--good)">Bạn đã sở hữu toàn bộ parts của Dream Build này!</p>`}
+      `;
+    }
+  } catch (err) {
+    if (seq !== state.upgradeSeq) return;
+    wrap.innerHTML = `<div class="alert alert-warn">Lỗi phân tích nâng cấp: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderInventory() {
+  if (!state.saveData) return;
+  const q = ($("invFilter").value || "").trim().toLowerCase();
+  const eq = state.saveData.equipped || {};
+  $("invMetaText").textContent =
+    `Nguồn: ${state.saveData.source} • Tổng ${state.saveData.unique_parts_count} parts không trùng (tách riêng tay Phải/Trái).`;
+
+  const grid = $("inventoryGrid");
+  grid.innerHTML = "";
+  for (const slot of ALL_SLOTS) {
+    const items = (state.saveData.owned[slot] || []).filter((n) => !q || n.toLowerCase().includes(q));
+    if (q && items.length === 0) continue;
+    const cat = document.createElement("div");
+    cat.className = "inv-cat";
+    cat.innerHTML = `<h3>${SLOT_LABELS[slot]} (${items.length})</h3>`;
+    if (items.length === 0) {
+      cat.innerHTML += `<div class="hint-text">${slot === "expansion" ? "Expansion được mở qua OS Tuning (chỉnh tay khi đọc từ .sl2)" : "Chưa có part"}</div>`;
+    } else {
+      for (const name of items) {
+        const isEq = eq[slot] === name;
+        const row = document.createElement("div");
+        row.className = "inv-item" + (isEq ? " equipped" : "");
+        row.innerHTML = `
+          <span>${escapeHtml(name)}${isEq ? " ★" : ""}</span>
+          <span class="inv-actions">
+            <button class="inv-btn" data-act="lock" title="Khóa part này">Khóa</button>
+            <button class="inv-btn" data-act="exc" title="Loại trừ part này">Loại</button>
+          </span>
+        `;
+        row.querySelector('[data-act="lock"]').onclick = () => {
+          state.locked[slot] = name;
+          renderLockSelectors();
+          state.upgradesDirty = true;
+          showToast(`Đã khóa ${SLOT_LABELS[slot]}: ${name}`);
+        };
+        row.querySelector('[data-act="exc"]').onclick = () => {
+          state.excluded.add(name);
+          renderExcludeTags();
+          state.upgradesDirty = true;
+          showToast(`Đã loại trừ: ${name}`);
+        };
+        cat.appendChild(row);
+      }
+    }
+    grid.appendChild(cat);
+  }
+}
+
+function setupTabs() {
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $("tab-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "upgrades" && state.upgradesDirty) {
+        loadUpgrades();
+      }
+    };
+  });
+}
+
+function startSaveWatcher() {
+  setInterval(async () => {
+    if (!$("watchSave").checked || !state.savePath) return;
+    try {
+      const info = await fetchJson(`/api/saves/check?path=${encodeURIComponent(state.savePath)}`);
+      if (info.exists && (info.mtime !== state.saveMtime || info.size !== state.saveSize)) {
+        await loadLocalSave(state.savePath, true);
+      }
+    } catch {}
+  }, 6000);
+}
+
+async function init() {
+  loadOsFromStorage();
+  state.meta = await fetchJson("/api/meta");
+
+  // Populate demo dropdown
+  const ds = $("demoSelect");
+  for (const d of state.meta.demo_presets) {
+    const opt = document.createElement("option");
+    opt.value = d.id;
+    opt.textContent = d.label;
+    ds.appendChild(opt);
+  }
+  ds.onchange = () => {
+    if (ds.value) loadDemo(ds.value);
+  };
+
+  // Init weights & leg types
+  const p0 = state.meta.presets.find((p) => p.id === state.preset) || state.meta.presets[0];
+  state.weights = { ...p0.weights };
+  state.legTypes = new Set(state.meta.leg_types);
+
+  renderPresets();
+  renderSliders();
+  renderLegTypes();
+  renderOsControls();
+  renderExcludeTags();
+  populateAllPartsDatalist();
+  setupTabs();
+
+  // Wire controls
+  $("btnOptimize").onclick = () => runOptimize();
+  $("btnRefreshUpgrades").onclick = () => loadUpgrades();
+  $("btnAutoLoad").onclick = async () => {
+    const ok = await loadLocalSave();
+    showToast(ok ? "Đã đọc lại file AC60000.sl2!" : "Không tìm thấy AC60000.sl2 mặc định trên máy.");
+  };
+  $("btnClearLocks").onclick = () => {
+    state.locked = {};
+    renderLockSelectors();
+    state.upgradesDirty = true;
+  };
+  $("btnClearExcludes").onclick = () => {
+    state.excluded.clear();
+    renderExcludeTags();
+    state.upgradesDirty = true;
+  };
+  $("btnAddExclude").onclick = () => {
+    const v = $("excludeSearch").value.trim();
+    if (!v) return;
+    state.excluded.add(v);
+    $("excludeSearch").value = "";
+    renderExcludeTags();
+    state.upgradesDirty = true;
+  };
+  $("excludeSearch").onkeydown = (e) => {
+    if (e.key === "Enter") $("btnAddExclude").click();
+  };
+  $("invFilter").oninput = () => renderInventory();
+
+  $("fileUpload").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const data = await fetchJson("/api/saves/upload", { method: "POST", body: fd });
+      $("demoSelect").value = "";
+      applySaveData(data);
+      showToast(`Đã đọc ${file.name} thành công!`);
+    } catch (err) {
+      showToast("Lỗi đọc file save: " + err.message, 4500);
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  // Auto-load local Steam save, fallback to Demo Chapter 1
+  const loaded = await loadLocalSave();
+  if (!loaded) {
+    $("demoSelect").value = "chapter1";
+    await loadDemo("chapter1");
+    showToast("Không tìm thấy file save Steam — đang mở chế độ Demo.");
+  }
+  startSaveWatcher();
+}
+
+init().catch((err) => {
+  $("saveStatus").textContent = "Lỗi khởi tạo: " + err.message;
+  $("saveStatus").className = "status-pill warn";
+});

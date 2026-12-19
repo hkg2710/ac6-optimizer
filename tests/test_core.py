@@ -1,0 +1,402 @@
+"""Unit & integration tests for AC6 Build Optimizer."""
+
+from __future__ import annotations
+
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from backend.main import DEMO_PRESETS
+from backend.optimizer import _build_signature, _generate_weapon_loadouts, compute_shop_upgrades, optimize_builds
+from backend.save_parser import discover_save_files, parse_save_bytes, parse_save_file
+from backend.stats import CATALOG, compute_ac_stats
+
+
+class TestCatalogAndStats(unittest.TestCase):
+    def test_catalog_counts(self) -> None:
+        total = sum(len(v) for v in CATALOG.by_kind.values())
+        self.assertEqual(total, 231)
+        self.assertEqual(len(CATALOG.by_kind["Legs"]), 25)
+        self.assertEqual(len(CATALOG.by_kind["Expansion"]), 4)
+
+    def test_tank_legs_ignore_booster_and_compute_speed(self) -> None:
+        build = {
+            "rightArm": "SG-027 ZIMMERMAN",
+            "leftArm": "SG-027 ZIMMERMAN",
+            "rightBack": "VE-60SNA",
+            "leftBack": "VE-60SNA",
+            "head": "VE-44B",
+            "core": "VE-40A",
+            "arms": "VE-46A",
+            "legs": "LG-022T BORNEMISSZA",
+            "booster": "(NOTHING)",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VE-20C",
+            "expansion": "PULSE ARMOR",
+        }
+        st = compute_ac_stats(build)
+        self.assertEqual(st["legType"], "Tank")
+        self.assertGreater(st["ap"], 15000)
+        self.assertGreater(st["boostSpeed"], 200)
+        self.assertTrue(st["valid"])
+
+    def test_en_shortfall_and_overburdened_flags(self) -> None:
+        heavy = {
+            "rightArm": "DF-GA-08 HU-BEN",
+            "leftArm": "VE-66LRB",
+            "rightBack": "VE-60LCB",
+            "leftBack": "VE-60LCB",
+            "head": "KASUAR/44Z",
+            "core": "NACHTREIHER/40E",
+            "arms": "LAMMERGEIER/46F",
+            "legs": "NACHTREIHER/42E",
+            "booster": "ALULA/21E",
+            "fcs": "IA-C01F: OCELLUS",
+            "generator": "AG-J-098 JOSO",
+            "expansion": "(NOTHING)",
+        }
+        st = compute_ac_stats(heavy)
+        self.assertTrue(st["overburdened"])
+        self.assertTrue(st["armsOverburdened"])
+        self.assertTrue(st["enShortfall"])
+        self.assertFalse(st["valid"])
+
+    def test_os_tuning_scales_damage_and_effective_ap(self) -> None:
+        b = DEMO_PRESETS["midgame"]["equipped"]
+        s0 = compute_ac_stats(b, {"kinetic": 0, "direct_hit": 0, "mitigation": 0})
+        s1 = compute_ac_stats(b, {"kinetic": 5, "direct_hit": 3, "mitigation": 5})
+        self.assertGreater(s1["dps"], s0["dps"])
+        self.assertGreater(s1["directDps"], s0["directDps"])
+        self.assertAlmostEqual(s1["effectiveAP"] / s0["effectiveAP"], 1.15, delta=0.01)
+        # Non-finite values must not crash int()
+        s_inf = compute_ac_stats(b, {"kinetic": float("inf")})
+        self.assertEqual(s_inf["dps"], s0["dps"])
+
+    def test_missing_booster_for_non_tank_raises(self) -> None:
+        b = dict(DEMO_PRESETS["chapter1"]["equipped"])
+        b["booster"] = None
+        with self.assertRaises(ValueError):
+            compute_ac_stats(b)
+
+    def test_en_firearm_spec_excludes_missiles_and_orbits(self) -> None:
+        base = dict(DEMO_PRESETS["full"]["equipped"])
+        base["rightBack"] = "Vvc-70VPM"
+        base["leftBack"] = "45-091 ORBT"
+        base["rightArm"] = "RF-024 TURNER"
+        base["leftArm"] = "HI-32: BU-TT/A"
+        s_100 = compute_ac_stats({**base, "generator": "VP-20C"})
+        s_150 = compute_ac_stats({**base, "generator": "VE-20B"})
+        self.assertEqual(s_100["dps"], s_150["dps"])
+
+    def test_all_demo_equipped_builds_are_valid(self) -> None:
+        for did, d in DEMO_PRESETS.items():
+            st = compute_ac_stats(d["equipped"])
+            self.assertTrue(st["valid"], f"Demo {did} equipped AC is invalid: {st}")
+
+
+class TestSaveParser(unittest.TestCase):
+    def test_invalid_file_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            parse_save_bytes(b"NOT_A_SAVE_FILE")
+
+    def test_truncated_bnd4_raises_value_error(self) -> None:
+        bad = b"BND4" + b"\x00" * 8 + struct.pack("<i", 1) + b"\x00" * 48
+        with self.assertRaises(ValueError):
+            parse_save_bytes(bad)
+
+    def test_synthetic_encrypted_sl2_parses_os_present(self) -> None:
+        import hashlib
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.save_parser import SL2_AES_KEY, CHECKSUM_TAIL
+
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        eq = bytearray(0x2B0)
+        struct.pack_into("<I", eq, 0xF0, 10010100)  # R-Arm: RF-024 TURNER
+        struct.pack_into("<I", eq, 0x134, 50000000) # Head: HD-011 MELANDER
+        struct.pack_into("<I", eq, 0x138, 51000000) # Core: BD-011 MELANDER
+        struct.pack_into("<I", eq, 0x13C, 52000000) # Arms: AR-011 MELANDER
+        struct.pack_into("<I", eq, 0x140, 53000000) # Legs: LG-011 MELANDER
+        struct.pack_into("<I", eq, 0x148, 60070400) # Booster: BST-G1/P10
+        struct.pack_into("<I", eq, 0x14C, 65000000) # Generator: AG-J-098 JOSO
+        struct.pack_into("<I", eq, 0x150, 70000000) # FCS: FCS-G1/P01
+        struct.pack_into("<IIII", eq, 0x290, 0x08000001, 10010100, 1, 1)
+        struct.pack_into("<IIII", eq, 0x2A0, 0x18000002, 0x10000000 | 50000000, 1, 2)
+
+        gdm_payload = sec("EquipData", bytes(eq)) + sec("OsReinforce", b"\x01" + b"\x00" * 79)
+        pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", gdm_payload))
+        pad = (-len(pt) - CHECKSUM_TAIL) % 16
+        pt.extend(b"\x00" * pad)
+        md5 = hashlib.md5(pt[4:]).digest()
+        pt.extend(md5 + b"\x00" * 0x0C)
+        iv = b"\x01" * 16
+        enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+        blob = iv + enc.update(bytes(pt)) + enc.finalize()
+        hdr = bytearray(0x60)
+        hdr[:4] = b"BND4"
+        struct.pack_into("<i", hdr, 0x0C, 1)
+        struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+        parsed = parse_save_bytes(bytes(hdr) + blob, source_label="synth.sl2")
+        self.assertTrue(parsed["md5_ok"])
+        self.assertEqual(parsed["os_status"], "present_manual")
+        self.assertEqual(parsed["equipped"]["rightArm"], "RF-024 TURNER")
+        self.assertIn("HD-011 MELANDER", parsed["owned"]["head"])
+
+    def test_real_save_if_present(self) -> None:
+        saves = discover_save_files()
+        if not saves:
+            self.skipTest("No local AC60000.sl2 found")
+        parsed = parse_save_file(saves[0]["path"])
+        self.assertTrue(parsed["md5_ok"])
+        self.assertGreater(parsed["unique_parts_count"], 10)
+        st = compute_ac_stats(parsed["equipped"])
+        if parsed["save_ap"]:
+            self.assertEqual(st["ap"], parsed["save_ap"])
+        # Ensure every equipped non-empty part is reported as owned
+        for slot, name in parsed["equipped"].items():
+            if name and slot != "expansion":
+                self.assertIn(name, parsed["owned"][slot], f"{slot}={name} missing from owned")
+
+
+class TestOptimizer(unittest.TestCase):
+    def test_all_presets_return_valid_sorted_diverse_builds(self) -> None:
+        demo = DEMO_PRESETS["chapter1"]
+        for preset in ("pve_boss", "pve_mission", "pve_tank", "pve_shield"):
+            res = optimize_builds(demo["owned"], preset_id=preset, current_build=demo["equipped"])
+            self.assertIsNone(res["error"])
+            self.assertGreaterEqual(len(res["builds"]), 3)
+            scores = [b["score"] for b in res["builds"]]
+            self.assertEqual(scores, sorted(scores, reverse=True))
+            sigs = [_build_signature(b["build"]) for b in res["builds"]]
+            self.assertEqual(len(sigs), len(set(sigs)), f"Duplicate builds in {preset}")
+            for b in res["builds"]:
+                self.assertTrue(b["stats"]["valid"], f"Invalid build in {preset}")
+
+    def test_locks_excludes_and_leg_filter(self) -> None:
+        res = optimize_builds(
+            owned=None,
+            preset_id="pve_boss",
+            locked={"rightArm": "SG-027 ZIMMERMAN", "leftArm": "PB-033M ASHMEAD"},
+            excluded=["LG-022T BORNEMISSZA", "VE-60SNA"],
+            leg_types=["Bipedal"],
+            os_tuning={"weapon_bay": True},
+        )
+        self.assertIsNone(res["error"])
+        self.assertEqual(len(res["builds"]), 5)
+        for b in res["builds"]:
+            self.assertEqual(b["build"]["rightArm"], "SG-027 ZIMMERMAN")
+            self.assertEqual(b["build"]["leftArm"], "PB-033M ASHMEAD")
+            self.assertEqual(b["stats"]["legType"], "Bipedal")
+            self.assertNotIn("VE-60SNA", b["build"].values())
+            # Weapon Bay duplicate rule: arm weapon cannot also appear on paired back slot
+            self.assertNotEqual(b["build"]["rightArm"], b["build"]["rightBack"])
+            self.assertNotEqual(b["build"]["leftArm"], b["build"]["leftBack"])
+
+    def test_upgrades_analysis(self) -> None:
+        demo = DEMO_PRESETS["chapter1"]
+        up = compute_shop_upgrades(demo["owned"], preset_id="pve_boss")
+        self.assertIsNone(up["error"])
+        self.assertGreater(len(up["single_upgrades"]), 0)
+        self.assertIsNotNone(up["dream_build"])
+        self.assertGreaterEqual(up["dream_build"]["score"], up["owned_best"]["score"])
+
+    def test_pve_tank_and_shield_presets(self) -> None:
+        tank = optimize_builds(owned=None, preset_id="pve_tank")["builds"][0]
+        self.assertEqual(tank["stats"]["legType"], "Tank")
+        shield = optimize_builds(owned=None, preset_id="pve_shield")["builds"][0]
+        self.assertGreaterEqual(shield["stats"]["paWeaponCount"], 1)
+        self.assertGreaterEqual(shield["stats"]["maxPAInterference"], 200)
+
+    def test_invalid_locks_and_nothing_dedup(self) -> None:
+        r_fake = optimize_builds(owned=None, locked={"head": "NO_SUCH_HEAD"})
+        self.assertEqual(r_fake["builds"], [])
+        self.assertIsNotNone(r_fake["error"])
+
+        r_bst = optimize_builds(owned=None, locked={"booster": "(NOTHING)"}, leg_types=["Bipedal"])
+        self.assertEqual(r_bst["builds"], [])
+        self.assertIsNotNone(r_bst["error"])
+
+        ll = _generate_weapon_loadouts(
+            {s: ["(NOTHING)"] for s in ("rightArm", "leftArm", "rightBack", "leftBack")},
+            {"ap": 50, "speed": 50, "stagger": 50, "damage": 50, "en": 50, "stability": 50},
+        )
+        self.assertEqual(len(ll), 1)
+
+    def test_weapon_bay_off_blocks_arm_weapons_on_back(self) -> None:
+        owned = dict(DEMO_PRESETS["midgame"]["owned"])
+        owned["rightBack"] = ["BML-G1/P20MLT-04"]
+        res = optimize_builds(owned=owned, os_tuning={"weapon_bay": False})
+        self.assertIsNone(res["error"])
+        for b in res["builds"]:
+            self.assertIn(b["build"]["rightBack"], ("BML-G1/P20MLT-04", "(NOTHING)"))
+
+    def test_weapon_bay_empty_back_and_duplicate_lock(self) -> None:
+        owned = {
+            "rightArm": ["SG-027 ZIMMERMAN"],
+            "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": [],
+            "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["HD-011 MELANDER"],
+            "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"],
+            "legs": ["LG-011 MELANDER"],
+            "booster": ["BST-G1/P10"],
+            "fcs": ["FCS-G1/P01"],
+            "generator": ["VP-20C"],
+            "expansion": [],
+        }
+        res = optimize_builds(owned=owned, os_tuning={"weapon_bay": True})
+        self.assertIsNone(res["error"])
+        self.assertGreaterEqual(len(res["builds"]), 1)
+
+        # Locking the only arm weapon onto the paired Weapon Bay back slot leaves the arm empty
+        res_back = optimize_builds(
+            owned=owned,
+            locked={"rightBack": "SG-027 ZIMMERMAN"},
+            os_tuning={"weapon_bay": True},
+        )
+        self.assertIsNone(res_back["error"])
+        self.assertEqual(res_back["builds"][0]["build"]["rightArm"], "(NOTHING)")
+        self.assertEqual(res_back["builds"][0]["build"]["rightBack"], "SG-027 ZIMMERMAN")
+
+        dup = optimize_builds(
+            owned=None,
+            locked={"rightArm": "SG-027 ZIMMERMAN", "rightBack": "SG-027 ZIMMERMAN"},
+            os_tuning={"weapon_bay": True},
+        )
+        self.assertEqual(dup["builds"], [])
+        self.assertIn("Weapon Bay", dup["error"])
+
+    def test_lightweight_leg_retries_light_generator(self) -> None:
+        owned = {
+            "rightArm": ["DF-GA-08 HU-BEN"],
+            "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": ["BML-G1/P20MLT-04"],
+            "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["HD-011 MELANDER"],
+            "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"],
+            "legs": ["NACHTREIHER/42E"],
+            "booster": ["BST-G1/P10"],
+            "fcs": ["FCS-G1/P01"],
+            "generator": ["AG-J-098 JOSO", "DF-GN-08 SAN-TAI"],
+            "expansion": [],
+        }
+        res = optimize_builds(owned=owned, preset_id="pve_boss")
+        self.assertIsNone(res["error"])
+        self.assertEqual(res["builds"][0]["build"]["generator"], "AG-J-098 JOSO")
+
+    def test_tank_upgrade_respects_excluded_and_missing_boosters(self) -> None:
+        owned = {
+            "rightArm": ["RF-024 TURNER"],
+            "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": ["BML-G1/P20MLT-04"],
+            "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["HD-011 MELANDER"],
+            "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"],
+            "legs": ["LG-022T BORNEMISSZA"],
+            "booster": ["BST-G1/P10"],
+            "fcs": ["FCS-G1/P01"],
+            "generator": ["VP-20C"],
+            "expansion": [],
+        }
+        up = compute_shop_upgrades(
+            owned=owned,
+            custom_weights={"speed": 100, "ap": 0, "stagger": 0, "damage": 0, "en": 0, "stability": 0},
+            excluded=["BST-G1/P10"],
+        )
+        self.assertFalse(any(u["slot"] == "legs" and CATALOG.get("Legs", u["part"])["LegType"] != "Tank" for u in up["single_upgrades"]))
+
+    def test_nan_weight_ignored(self) -> None:
+        from backend.optimizer import resolve_weights
+        w = resolve_weights("pve_mission", {"ap": float("nan")})
+        self.assertEqual(w["ap"], 75.0)
+
+    def test_full_demo_back_slots_clean_and_booster_lock_rules(self) -> None:
+        # Full Sandbox back slots should not contain arm-only weapons when weapon_bay=False
+        self.assertNotIn("SG-027 ZIMMERMAN", DEMO_PRESETS["full"]["owned"]["rightBack"])
+        # Locking a real booster must exclude Tank legs in both optimize and upgrades
+        res = optimize_builds(owned=None, preset_id="pve_tank", locked={"booster": "ALULA/21E"})
+        self.assertIsNone(res["error"])
+        for b in res["builds"]:
+            self.assertNotEqual(b["stats"]["legType"], "Tank")
+            self.assertEqual(b["build"]["booster"], "ALULA/21E")
+        up = compute_shop_upgrades(owned=DEMO_PRESETS["chapter1"]["owned"], preset_id="pve_tank", locked={"booster": "BST-G1/P10"})
+        self.assertFalse(any(u["slot"] == "legs" and CATALOG.get("Legs", u["part"])["LegType"] == "Tank" for u in up["single_upgrades"]))
+        # Locking booster="(NOTHING)" with Tank legs should succeed
+        tank_res = optimize_builds(owned=None, preset_id="pve_tank", locked={"booster": "(NOTHING)"})
+        self.assertIsNone(tank_res["error"])
+        self.assertEqual(tank_res["builds"][0]["stats"]["legType"], "Tank")
+
+    def test_tank_upgrade_booster_order_independent(self) -> None:
+        base_owned = {
+            "rightArm": ["RF-024 TURNER"], "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": ["BML-G1/P20MLT-04"], "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["HD-011 MELANDER"], "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"], "legs": ["LG-022T BORNEMISSZA"],
+            "fcs": ["FCS-G1/P01"], "generator": ["AG-J-098 JOSO"], "expansion": [],
+        }
+        w = {"speed": 100, "ap": 0, "stagger": 0, "damage": 0, "en": 0, "stability": 0}
+        u1 = compute_shop_upgrades({**base_owned, "booster": ["ALULA/21E", "BST-G1/P10"]}, custom_weights=w)
+        u2 = compute_shop_upgrades({**base_owned, "booster": ["BST-G1/P10", "ALULA/21E"]}, custom_weights=w)
+        self.assertEqual(
+            [(x["slot"], x["part"], x["score_delta"]) for x in u1["single_upgrades"]],
+            [(x["slot"], x["part"], x["score_delta"]) for x in u2["single_upgrades"]],
+        )
+
+    def test_midweight_generator_seed_recovery(self) -> None:
+        owned = {
+            "rightArm": ["SG-027 ZIMMERMAN"], "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": ["BML-G1/P20MLT-04"], "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["HD-011 MELANDER"], "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"], "legs": ["LAMMERGEIER/42F"],
+            "booster": ["BST-G1/P10"], "fcs": ["FCS-G1/P01"],
+            "generator": ["DF-GN-08 SAN-TAI", "AG-E-013 YABA", "DF-GN-02 LING-TAI"],
+            "expansion": [],
+        }
+        res = optimize_builds(owned=owned, preset_id="pve_boss")
+        self.assertIsNone(res["error"])
+        self.assertEqual(res["builds"][0]["build"]["generator"], "AG-E-013 YABA")
+
+
+class TestAPI(unittest.TestCase):
+    def test_endpoints_direct(self) -> None:
+        from fastapi import HTTPException
+        from backend.main import (
+            OptimizeRequest,
+            UpgradesRequest,
+            api_check_save,
+            api_get_demo,
+            api_load_save,
+            api_optimize,
+            api_upgrades,
+            get_meta,
+            serve_index,
+        )
+
+        meta = get_meta()
+        self.assertEqual(len(meta["presets"]), 4)
+        demo = api_get_demo("chapter1")
+        opt = api_optimize(OptimizeRequest(owned=demo["owned"], preset="pve_boss", current_build=demo["equipped"]))
+        self.assertGreaterEqual(len(opt["builds"]), 3)
+        up = api_upgrades(UpgradesRequest(owned=demo["owned"], preset="pve_boss"))
+        self.assertIn("single_upgrades", up)
+        idx = serve_index()
+        self.assertTrue(Path(idx.path).is_file())
+
+        with self.assertRaises(HTTPException) as ctx:
+            api_check_save(r"C:\Windows\System32\drivers\etc\hosts")
+        self.assertIn(ctx.exception.status_code, (403, 404))
+        with self.assertRaises(HTTPException) as ctx2:
+            api_load_save(r"C:\Windows\System32\drivers\etc\hosts")
+        self.assertIn(ctx2.exception.status_code, (403, 404))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

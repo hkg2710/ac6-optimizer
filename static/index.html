@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AC6 Build Optimizer — Tối ưu Garage Armored Core VI</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <h1>AC6 BUILD OPTIMIZER</h1>
+        <p class="subtitle">Tự động nhận diện parts từ save • Chỉ đọc (Read-only, an toàn EAC)</p>
+      </div>
+    </div>
+
+    <div class="save-bar">
+      <span id="saveStatus" class="status-pill">Đang tải...</span>
+      <button id="btnAutoLoad" class="btn btn-sm" title="Quét lại file AC60000.sl2 mặc định">Quét Save</button>
+      <label class="btn btn-sm file-btn" title="Chọn thủ công file AC60000.sl2">
+        Chọn .sl2
+        <input id="fileUpload" type="file" accept=".sl2" hidden />
+      </label>
+      <select id="demoSelect" class="select-sm" title="Chế độ Demo / Sandbox">
+        <option value="">Demo / Sandbox...</option>
+      </select>
+      <label class="watch-toggle" title="Tự phát hiện khi game lưu AC60000.sl2">
+        <input id="watchSave" type="checkbox" checked />
+        Tự làm mới
+      </label>
+    </div>
+  </header>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="layout">
+    <!-- Left control rail -->
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-title">Mục tiêu tối ưu (Preset)</div>
+        <div id="presetGrid" class="preset-grid"></div>
+        <p id="presetDesc" class="hint-text"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">Trọng số tùy chỉnh</div>
+        <div id="weightSliders" class="sliders"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">Loại chân cho phép</div>
+        <div id="legTypePills" class="pill-group"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          Khóa Part (Lock)
+          <button id="btnClearLocks" class="link-btn">Bỏ khóa hết</button>
+        </div>
+        <div id="lockGrid" class="lock-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          Loại trừ Part (Exclude)
+          <button id="btnClearExcludes" class="link-btn">Xóa hết</button>
+        </div>
+        <div class="exclude-input-row">
+          <input id="excludeSearch" type="text" list="allPartsList" placeholder="Gõ tên part để loại trừ..." />
+          <datalist id="allPartsList"></datalist>
+          <button id="btnAddExclude" class="btn btn-sm">Thêm</button>
+        </div>
+        <div id="excludeTags" class="tag-list"></div>
+      </section>
+
+      <details class="panel os-panel">
+        <summary class="panel-title clickable">OS Tuning (Cộng bonus)</summary>
+        <p id="osMessage" class="hint-text"></p>
+        <div id="osControls" class="sliders"></div>
+        <label class="checkbox-row">
+          <input id="osWeaponBay" type="checkbox" />
+          <span>Weapon Bay (gắn vũ khí tay lên vai)</span>
+        </label>
+      </details>
+
+      <button id="btnOptimize" class="btn btn-primary btn-block">
+        TỐI ƯU BUILD
+      </button>
+    </aside>
+
+    <!-- Main workspace -->
+    <section class="content">
+      <div class="tabs">
+        <button class="tab active" data-tab="results">Top 5 Build tối ưu</button>
+        <button class="tab" data-tab="upgrades">Nâng cấp đáng mua</button>
+        <button class="tab" data-tab="inventory">Kho parts đang có <span id="invCountBadge" class="badge">0</span></button>
+      </div>
+
+      <!-- Tab 1: Results -->
+      <div id="tab-results" class="tab-pane active">
+        <div id="optimizeError" class="alert alert-warn hidden"></div>
+        <div id="topBuildsList" class="build-cards"></div>
+        <div id="compareSection" class="panel compare-panel hidden">
+          <div class="compare-header">
+            <div>
+              <div class="panel-title" id="compareTitle">Chi tiết & So sánh với build hiện tại</div>
+              <p class="hint-text">So sánh trực tiếp chỉ số theo công thức AC6 Advanced Garage (patch 1.09)</p>
+            </div>
+            <div class="compare-legend">
+              <span class="leg-dot cur"></span> Build hiện tại
+              <span class="leg-dot opt"></span> Build tối ưu chọn
+            </div>
+          </div>
+          <div id="partsDetailGrid" class="parts-detail-grid"></div>
+          <div id="loadBars" class="load-bars"></div>
+          <div id="compareTableWrap"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Shop Upgrades -->
+      <div id="tab-upgrades" class="tab-pane">
+        <div class="panel">
+          <div class="compare-header">
+            <div>
+              <div class="panel-title">Nâng cấp đáng mua (Single-part Upgrade)</div>
+              <p class="hint-text" id="upgradeNote">
+                Thử nâng cấp từng slot bằng các parts bạn chưa sở hữu so với build tốt nhất hiện tại.
+              </p>
+            </div>
+            <button id="btnRefreshUpgrades" class="btn btn-sm">Tính lại nâng cấp</button>
+          </div>
+          <div id="upgradesContent" class="upgrades-wrap">
+            <p class="empty-msg">Nhấn tab này sau khi tải save hoặc chọn Demo để phân tích nâng cấp.</p>
+          </div>
+        </div>
+
+        <div id="dreamBuildPanel" class="panel hidden">
+          <div class="panel-title">Build mục tiêu toàn game (Dream Build — Full 231 parts)</div>
+          <div id="dreamBuildContent"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Inventory -->
+      <div id="tab-inventory" class="tab-pane">
+        <div class="panel">
+          <div class="compare-header">
+            <div>
+              <div class="panel-title">Parts đã nhận diện từ kho đồ</div>
+              <p class="hint-text" id="invMetaText">Chưa tải dữ liệu save.</p>
+            </div>
+            <input id="invFilter" type="text" class="input-sm" placeholder="Lọc tên part..." />
+          </div>
+          <div id="inventoryGrid" class="inventory-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Dữ liệu chỉ số patch 1.09 tham khảo từ
+    <a href="https://github.com/matteosal/ac6-advanced-garage" target="_blank" rel="noopener">matteosal/ac6-advanced-garage</a>
+    • ID parts tham khảo từ ACVI Paramdex &amp; cộng đồng • Chỉ đọc save file, không chỉnh sửa dữ liệu game.
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
