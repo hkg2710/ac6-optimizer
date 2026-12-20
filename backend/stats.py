@@ -119,7 +119,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     melee_descs = {
         "Pulse Blade", "Laser Blade", "Laser Dagger", "Laser Lance", "Laser Slicer",
         "Light Wave Blade", "Coral Oscillator", "Pile Bunker", "Chainsaw",
-        "Plasma Thrower", "Explosive Thrower", "Stun Baton",
+        "Plasma Thrower", "Stun Baton",
     }
     is_shield = desc in shield_descs
     is_melee = desc in melee_descs or "ConsecutiveHits" in u
@@ -204,21 +204,69 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_acc_ips"] = acc_ips
     res["_direct_dps"] = dps * (dh_adj / 100.0)
     res["_is_shield"] = is_shield
-    res["_is_melee"] = is_melee
+    res["_is_melee"] = bool(u.get("IsMeleeSpec")) or is_melee
+    res["_is_melee_spec"] = bool(u.get("IsMeleeSpec"))
+    res["_is_ranged_melee"] = u["Name"] in ("IA-C01W2: MOONLIGHT", "IA-C01W7: ML-REDSHIFT")
     res["_range"] = float(u.get("IdealRange") or u.get("EffectiveRange") or 0.0)
+    res["_ideal_range"] = float(u.get("IdealRange") or 0.0)
+    res["_effective_range"] = float(u.get("EffectiveRange") or 0.0)
     res["_atk_type"] = u.get("AttackType") or ""
+    res["_wtype"] = u.get("WeaponType") or ""
     res["_is_missile"] = ("Missile" in desc) or ("Missle" in desc)
-    is_autonomous = any(k in desc for k in ("Orbit", "Drone", "Turret"))
-    res["_is_en_weapon"] = (
-        u.get("AttackType") == "Energy"
-        and not is_melee
-        and not res["_is_missile"]
-        and not is_autonomous
+    res["_is_homing"] = res["_wtype"] == "Homing"
+    res["_is_autonomous"] = any(k in desc for k in ("Orbit", "Drone", "Turret"))
+    # Patch 1.09 catalog provides exact IsEnergyFirearmSpec (includes Moonlight & Aurora, excludes Coral/Missiles/Drones)
+    res["_is_en_weapon"] = bool(u.get("IsEnergyFirearmSpec"))
+    res["_is_vertical_kinetic"] = desc == "Vertical Missile Launcher"
+    res["_is_low_pve_utility"] = (
+        desc in ("Napalm Bomb Launcher", "Pulse Shield Launcher", "Jamming Bomb Launcher", "Stun Bomb Launcher")
+        or u["Name"] == "MA-J-201 RANSETSU-AR"
     )
+    hard_stance_descs = {
+        "Bazooka", "Detonating Bazooka", "Grenade Launcher", "Grenade Cannon",
+        "Spread Bazooka", "Stun Needle Launcher", "Explosive Thrower", "Plasma Thrower",
+        "Laser Cannon", "Diffuse Laser Cannon", "Plasma Cannon",
+        "Needle Missile Launcher", "Container Missile Launcher",
+    }
+    res["_has_hard_stance"] = desc in hard_stance_descs
+    res["_has_charge_stance"] = (not res["_has_hard_stance"]) and (res["_wtype"] == "Charge")
+    blast_r = float(u.get("BlastRadius") or u.get("ChgBlastRadius") or 0.0)
+    res["_has_aoe"] = blast_r >= 5.0 or desc in (
+        "Flamethrower", "Plasma Rifle", "Plasma Missile Launcher",
+        "Grenade Launcher", "Grenade Cannon", "Spread Bazooka", "Coral Rifle",
+    )
+    total_rounds = float(u.get("TotalRounds") or 0.0)
+    chg_ammo = max(1.0, float(u.get("ChgAmmoConsumption") or 1.0))
+    res["_is_low_ammo"] = (
+        not is_shield
+        and not res["_is_melee"]
+        and total_rounds > 0.0
+        and ((total_rounds / chg_ammo) <= 14.0 or (desc == "Laser Cannon" and total_rounds <= 24.0))
+    )
+    if is_shield:
+        res["_range_band"] = "shield"
+    elif res["_is_ranged_melee"]:
+        res["_range_band"] = "mid"
+    elif res["_is_melee"]:
+        res["_range_band"] = "melee"
+    elif res["_is_homing"]:
+        res["_range_band"] = "missile"
+    elif desc in ("Explosive Thrower", "Flamethrower") or (0.0 < res["_range"] < 140.0):
+        res["_range_band"] = "close"
+    elif res["_range"] >= 260.0 or desc in ("Plasma Cannon", "Stun Needle Launcher", "Detonating Bazooka", "Grenade Launcher"):
+        res["_range_band"] = "long"
+    else:
+        res["_range_band"] = "mid"
     res["_damage_mit"] = float(u.get("DamageMitigation") or 0.0) if is_shield else 0.0
     res["_impact_damp"] = float(u.get("ImpactDampening") or 0.0) if is_shield else 0.0
     res["_recoil"] = float(u.get("Recoil") or 0.0)
     res["_rf_norm"] = 0.0 if math.isnan(rf) else rf
+    # Continuous recoil pressure (rapid-fire / dual-trigger weapons where Arm RecoilControl matters)
+    if not is_shield and not res["_is_melee"] and not res["_has_hard_stance"] and res["_recoil"] > 0:
+        eff_rate = min(8.0, res["_rf_norm"] if res["_rf_norm"] > 0 else 1.5)
+        res["_recoil_load"] = res["_recoil"] * eff_rate if (res["_wtype"] in ("Full-Auto", "Burst") or res["_rf_norm"] >= 2.2) else res["_recoil"] * 0.4
+    else:
+        res["_recoil_load"] = 0.0
     res["_pa_interference"] = float(u.get("PAInterference") or 0.0)
     return res
 
@@ -425,7 +473,11 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     delay_factor = 2.0 - core["GeneratorSupplyAdj"] / 100.0
     en_recharge_delay = 1000.0 / gen["ENRecharge"] * delay_factor
     en_redline_delay = 1000.0 / gen["SupplyRecovery"] * delay_factor
-    full_recharge = en_capacity / en_supply_eff + en_recharge_delay
+    if gen.get("GeneratorType") == "Coral":
+        post_rec = float(gen.get("PostRecoveryENSupply") or 0.0)
+        full_recharge = en_redline_delay + max(0.0, en_capacity - post_rec) / en_supply_eff
+    else:
+        full_recharge = en_capacity / en_supply_eff + en_recharge_delay
     max_consec_qb = math.ceil(en_capacity / qb_en) if qb_en > 0 else 0
 
     # Offensive metrics with OS Tuning + Generator EN Firearm Spec + Arms Melee Spec + FCS synergy
@@ -454,24 +506,27 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
             continue
         atk_t = u.get("_atk_type", "")
         dmg_mult = 1.0
-        if u.get("_is_melee"):
+        if u.get("_is_melee_spec"):
             dmg_mult *= melee_spec_mult
+        if u.get("_is_melee"):
             dmg_mult *= 1.0 + (os_t["melee"] * OS_STEP_PCT["melee"]) / 100.0
-        else:
-            if atk_t == "Kinetic":
-                dmg_mult *= 1.0 + (os_t["kinetic"] * OS_STEP_PCT["kinetic"]) / 100.0
-            elif atk_t == "Explosive":
-                dmg_mult *= 1.0 + (os_t["explosive"] * OS_STEP_PCT["explosive"]) / 100.0
-            elif atk_t == "Energy":
-                dmg_mult *= 1.0 + (os_t["energy"] * OS_STEP_PCT["energy"]) / 100.0
-                if u.get("_is_en_weapon"):
-                    dmg_mult *= en_spec_mult
+        elif atk_t == "Kinetic":
+            dmg_mult *= 1.0 + (os_t["kinetic"] * OS_STEP_PCT["kinetic"]) / 100.0
+        elif atk_t == "Explosive":
+            dmg_mult *= 1.0 + (os_t["explosive"] * OS_STEP_PCT["explosive"]) / 100.0
+        elif atk_t == "Energy":
+            dmg_mult *= 1.0 + (os_t["energy"] * OS_STEP_PCT["energy"]) / 100.0
+        # MOONLIGHT uses both Melee Spec (arms) and EN Firearm Spec (generator); TAI-YANG-SHOU uses Explosive OS only
+        if u.get("_is_en_weapon"):
+            dmg_mult *= en_spec_mult
 
         # FCS range-band synergy
-        if u.get("_is_missile"):
+        if u.get("_is_homing"):
             syn = 0.75 + 0.0025 * (fcs["MissileLockCorrection"] + fcs["MultiLockCorrection"]) * 0.5
-        elif u.get("_is_melee"):
+        elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
             syn = 0.8 + 0.002 * fcs["CloseRangeAssist"] + 0.001 * (melee_boost / 5.0)
+        elif u.get("_is_ranged_melee"):
+            syn = 0.82 + 0.002 * fcs["MediumRangeAssist"]
         else:
             rng = u.get("_range", 200.0)
             if rng < 140:
@@ -492,10 +547,50 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     fcs_avg = (fcs["CloseRangeAssist"] + fcs["MediumRangeAssist"] + fcs["LongRangeAssist"]) / 3.0
     offensive_units = [u for u in units if u["Name"] != "(NOTHING)" and not u.get("_is_shield")]
     melee_count = sum(1 for u in offensive_units if u.get("_is_melee"))
-    ranged_vals = [u.get("_range", 0.0) for u in offensive_units if not u.get("_is_melee") and u.get("_range", 0.0) > 0]
+    lunging_melee_count = sum(1 for u in offensive_units if u.get("_is_melee") and not u.get("_is_ranged_melee"))
+    homing_count = sum(1 for u in offensive_units if u.get("_is_homing"))
+    aoe_count = sum(1 for u in offensive_units if u.get("_has_aoe"))
+    low_ammo_count = sum(1 for u in offensive_units if u.get("_is_low_ammo"))
+    hard_stance_count = sum(1 for u in offensive_units if u.get("_has_hard_stance"))
+    charge_stance_count = sum(1 for u in offensive_units if u.get("_has_charge_stance"))
+    leg_type = legs.get("LegType", "")
+    is_tetra = leg_type == "Tetrapod"
+    effective_firing_stance = 0 if (is_tank or is_tetra) else hard_stance_count
+
+    ranged_vals = [u.get("_range", 0.0) for u in offensive_units if not u.get("_is_melee") and not u.get("_is_homing") and u.get("_range", 0.0) > 0]
     avg_weapon_range = sum(ranged_vals) / len(ranged_vals) if ranged_vals else 0.0
     max_pa_interference = max((u.get("_pa_interference", 0.0) for u in offensive_units), default=0.0)
     pa_weapon_count = sum(1 for u in offensive_units if u.get("_pa_interference", 0.0) >= 200.0)
+
+    en_spec_dps = sum(u["_dps"] for u in offensive_units if u.get("_is_en_weapon"))
+    en_weapon_ratio = (en_spec_dps / sum(u["_dps"] for u in offensive_units)) if offensive_units and sum(u["_dps"] for u in offensive_units) > 0 else 0.0
+    recoil_load = sum(u.get("_recoil_load", 0.0) for u in offensive_units)
+
+    # Weight class breakpoints (dsaBOSS Weight Classes / Leg Types guides)
+    if total_weight < 65000.0:
+        weight_class = "Lightweight"
+    elif total_weight <= 75000.0:
+        weight_class = "Midweight"
+    elif total_weight < 80000.0:
+        weight_class = "Deadweight"
+    else:
+        weight_class = "Heavyweight"
+    is_deadweight = (not is_tank) and (75000.0 < total_weight < 80000.0)
+
+    # Tetrapod hover speeds
+    ow_mult = piecewise_linear(load_ratio, OVERWEIGHT_BP) if load_ratio > 1.0 else 1.0
+    hover_speed = round(float(legs["BaseHoverSpeed"]) * ow_mult, 1) if is_tetra and legs.get("BaseHoverSpeed") else None
+    hover_qb_speed = round(float(legs["BaseHoverQBSpeed"]) * ow_mult, 1) if is_tetra and legs.get("BaseHoverQBSpeed") else None
+    qb_jet_duration = float(src.get("QBJetDuration") or 0.0)
+
+    # Primary combat band weighted by weapon impact + DPS
+    band_weights = {"close": 0.0, "mid": 0.0, "long": 0.0, "missile": 0.0}
+    for u in offensive_units:
+        b = u.get("_range_band", "mid")
+        if b == "melee":
+            b = "close"
+        band_weights[b] = band_weights.get(b, 0.0) + u["_dps"] + u["_acc_ips"]
+    primary_band = max(band_weights, key=band_weights.get) if offensive_units else "mid"
 
     # Expansion bonus (small survivability/offense bonus score metadata)
     exp_name = exp.get("Name", "(NOTHING)")
@@ -516,6 +611,9 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "qbSpeed": round(qb_speed, 1),
         "qbReloadTime": round(qb_reload, 2),
         "qbENConsumption": round(qb_en),
+        "qbJetDuration": round(qb_jet_duration, 2),
+        "hoverSpeed": hover_speed,
+        "hoverQBSpeed": hover_qb_speed,
         "maxConsecQB": max_consec_qb,
         "abSpeed": round(ab_speed, 1),
         "upwardSpeed": round(upward_speed, 1),
@@ -527,16 +625,27 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "enRechargeDelay": round(en_recharge_delay, 2),
         "enRedlineDelay": round(en_redline_delay, 2),
         "fullRechargeTime": round(full_recharge, 2),
+        "generatorType": gen.get("GeneratorType", ""),
+        "postRecoveryENSupply": round(gen.get("PostRecoveryENSupply", 0)),
+        "enFirearmSpec": round(gen.get("EnergyFirearmSpec", 100)),
+        "coreOutputAdj": round(core.get("GeneratorOutputAdj", 100)),
+        "coreSupplyAdj": round(core.get("GeneratorSupplyAdj", 100)),
+        "coreBoosterEffAdj": round(core.get("BoosterEfficiencyAdj", 100)),
+        "armsMeleeSpec": round(arms.get("MeleeSpecialization", 100)),
+        "armsFirearmSpec": round(arms.get("FirearmSpecialization", 100)),
+        "armsRecoilControl": round(arms.get("RecoilControl", 100)),
         "totalWeight": round(total_weight),
         "totalLoad": round(legs_load),
         "loadLimit": round(legs_load_limit),
         "totalArmsLoad": round(arms_load),
         "armsLoadLimit": round(arms_load_limit),
+        "weightClass": weight_class,
+        "isDeadweight": is_deadweight,
         "overburdened": overburdened,
         "armsOverburdened": arms_overburdened,
         "enShortfall": en_shortfall,
         "valid": not (overburdened or arms_overburdened or en_shortfall),
-        "legType": legs.get("LegType", ""),
+        "legType": leg_type,
         "dps": round(total_dps, 1),
         "directDps": round(total_direct_dps, 1),
         "impactPerSec": round(total_ips, 1),
@@ -545,9 +654,198 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "fcsAvg": round(fcs_avg, 1),
         "rangeSynergy": round(avg_synergy, 3),
         "meleeCount": melee_count,
+        "lungingMeleeCount": lunging_melee_count,
+        "homingWeaponCount": homing_count,
+        "aoeWeaponCount": aoe_count,
+        "lowAmmoCount": low_ammo_count,
+        "hardStanceCount": hard_stance_count,
+        "chargeStanceCount": charge_stance_count,
+        "effectiveFiringStance": effective_firing_stance,
+        "enWeaponRatio": round(en_weapon_ratio, 2),
+        "recoilLoad": round(recoil_load, 1),
+        "primaryRangeBand": primary_band,
         "avgWeaponRange": round(avg_weapon_range, 1),
         "maxPAInterference": round(max_pa_interference, 0),
         "paWeaponCount": pa_weapon_count,
         "expansion": exp_name,
         "equippedUnitCount": sum(1 for u in units if u["Name"] != "(NOTHING)"),
+    }
+
+
+def analyze_build(
+    build: dict[str, str | None],
+    stats: dict[str, Any],
+    os_tuning: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Diagnose an AC6 build's PvE archetype, strengths, and part-synergy issues."""
+    units = [CATALOG.get("Unit", build.get(s)) for s in UNIT_SLOTS]
+    offensive = [u for u in units if u["Name"] != "(NOTHING)" and not u.get("_is_shield")]
+    fcs = CATALOG.get("FCS", build.get("fcs"))
+    legs = CATALOG.get("Legs", build.get("legs"))
+    booster = CATALOG.get("Booster", build.get("booster"))
+
+    leg_type = stats.get("legType", "")
+    gen_type = stats.get("generatorType", "")
+
+    # Classify archetype / core idea
+    if stats.get("paWeaponCount", 0) >= 1 and stats.get("maxPAInterference", 0) >= 450:
+        archetype = "Phá Pulse Shield (Pulse)"
+    elif leg_type == "Tank":
+        archetype = "Tank Càn quét (Brute-Force)"
+    elif stats.get("lungingMeleeCount", 0) >= 1:
+        archetype = "Cận chiến Stagger & Melee Punish"
+    elif stats.get("enWeaponRatio", 0.0) >= 0.45:
+        archetype = "Hỏa lực Energy (EN Firearm Spec)"
+    elif leg_type == "Tetrapod" and (stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1):
+        archetype = "Tetrapod Hover Pháo hạng nặng"
+    elif stats.get("homingWeaponCount", 0) >= 2 and stats.get("primaryRangeBand") in ("missile", "long"):
+        archetype = "Cơ động Missile / AoE Pressure"
+    elif stats.get("primaryRangeBand") == "close":
+        archetype = "Áp sát Phá Stagger Cận chiến"
+    else:
+        archetype = "Đa năng Tầm trung (All-Rounder)"
+
+    strengths: list[str] = []
+    issues: list[dict[str, str]] = []
+
+    # Hard validity errors
+    if stats.get("overburdened"):
+        issues.append({"severity": "error", "text": f"Quá tải chân ({stats['totalLoad']:,} / {stats['loadLimit']:,}) — giảm cân nặng vũ khí/frame hoặc đổi chân tải cao hơn."})
+    if stats.get("armsOverburdened"):
+        issues.append({"severity": "error", "text": f"Quá tải tay ({stats['totalArmsLoad']:,} / {stats['armsLoadLimit']:,}) — Target Tracking bị tụt nặng."})
+    if stats.get("enShortfall"):
+        issues.append({"severity": "error", "text": f"Thiếu EN ({stats['enLoad']:,} / {stats['enOutput']:,}) — không thể xuất kích; nâng Generator hoặc Core Output Adj."})
+
+    # Weight class breakpoint
+    if stats.get("isDeadweight"):
+        issues.append({
+            "severity": "warn",
+            "text": f"Đang ở vùng trọng lượng chết {stats['totalWeight']:,} (75k–80k): tụt tốc độ mạnh mà chưa đạt độ trâu Heavyweight. Nên giảm xuống ≤75,000 hoặc lên ≥80,000.",
+        })
+    elif leg_type != "Tank":
+        strengths.append(f"Weight Class: {stats['weightClass']} ({stats['totalWeight']:,}) tránh được vùng deadweight 75k–80k")
+
+    # Firing stance check
+    if stats.get("effectiveFiringStance", 0) >= 2:
+        issues.append({
+            "severity": "warn",
+            "text": f"Có {stats['effectiveFiringStance']} vũ khí gây khựng (Firing Stance) trên chân {leg_type} — dễ bị đứng im ăn đòn. Chỉ nên giữ tối đa 1 món để punish, hoặc chuyển sang Tetrapod/Tank.",
+        })
+    elif leg_type in ("Tetrapod", "Tank") and (stats.get("hardStanceCount", 0) + stats.get("chargeStanceCount", 0)) >= 2:
+        strengths.append(f"Chân {leg_type} triệt tiêu hoàn toàn độ khựng (Firing Stance) cho bộ vũ khí nặng")
+
+    # FCS vs weapon range band
+    if fcs and offensive:
+        non_homing = [u for u in offensive if not u.get("_is_homing") and not u.get("_is_melee")]
+        if non_homing:
+            avg_rng = sum(u.get("_range", 180.0) for u in non_homing) / len(non_homing)
+            if avg_rng < 135 and fcs["CloseRangeAssist"] < 55:
+                issues.append({
+                    "severity": "warn",
+                    "text": f"Vũ khí cận chiến (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Close Assist chỉ {fcs['CloseRangeAssist']} — nên dùng OCELLUS / ABBOT / TALBOT.",
+                })
+            elif 135 <= avg_rng <= 250 and fcs["MediumRangeAssist"] < 50:
+                issues.append({
+                    "severity": "warn",
+                    "text": f"Vũ khí tầm trung (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Medium Assist chỉ {fcs['MediumRangeAssist']} — nên dùng P05 / WLT 001 / TALBOT.",
+                })
+        elif stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
+            issues.append({
+                "severity": "tip",
+                "text": f"Build dùng nhiều Missile/Drone nhưng FCS {fcs['Name']} khóa hơi chậm (Missile Lock {fcs['MissileLockCorrection']}) — cân nhắc P10SLT / P12SML.",
+            })
+
+    # Energy weapon <-> Generator synergy
+    if stats.get("enWeaponRatio", 0.0) >= 0.45:
+        if stats.get("enFirearmSpec", 100) >= 120:
+            bonus_pct = round((stats["enFirearmSpec"] - 100) * 0.5)
+            strengths.append(f"Generator {build.get('generator')} tăng +{bonus_pct}% sát thương cho vũ khí Energy")
+        else:
+            issues.append({
+                "severity": "warn",
+                "text": f"Đang dùng nhiều súng Energy ({int(stats['enWeaponRatio']*100)}% DPS) nhưng Generator {build.get('generator')} có EN Firearm Spec chỉ {stats['enFirearmSpec']} — đổi sang VE-20B/VE-20C để tăng mạnh sát thương.",
+            })
+
+    # Core <-> Generator / Booster synergy
+    if gen_type == "Coral":
+        if stats.get("coreSupplyAdj", 100) >= 106:
+            strengths.append(f"Core {build.get('core')} (Supply Adj {stats['coreSupplyAdj']}) rút ngắn thời gian hồi redline cho Coral Generator")
+        else:
+            issues.append({
+                "severity": "tip",
+                "text": f"Coral Generator hồi chậm nếu không xả cạn bình — ghép Core Supply Adj cao (MAIN DISH, HAL 826) sẽ mượt hơn.",
+            })
+    elif stats.get("enFirearmSpec", 100) >= 125 and stats.get("enSupplyEfficiency", 0) < 2500:
+        issues.append({
+            "severity": "tip",
+            "text": f"Generator {build.get('generator')} Output thấp làm hồi EN hơi chậm ({stats['enSupplyEfficiency']:,}) — cân nhắc Core Output Adj cao (EPHEMERA, HAL 826, VE-40A).",
+        })
+
+    # Arms <-> Melee / Recoil synergy
+    if stats.get("lungingMeleeCount", 0) >= 1:
+        if stats.get("armsMeleeSpec", 100) >= 130:
+            strengths.append(f"Tay {build.get('arms')} (Melee Spec {stats['armsMeleeSpec']}) khuếch đại mạnh đòn cận chiến")
+        elif stats.get("armsMeleeSpec", 100) < 110:
+            issues.append({
+                "severity": "tip",
+                "text": f"Có vũ khí Melee nhưng tay {build.get('arms')} có Melee Spec chỉ {stats['armsMeleeSpec']} — BASHO hoặc VP-46D/S sẽ tăng đáng kể sát thương punish.",
+            })
+        if leg_type == "Tank":
+            issues.append({
+                "severity": "warn",
+                "text": "Chân Tank không có Booster (Melee Thrust = 0), rất khó áp sát tung đòn Melee cận chiến — nên dùng chân Bipedal/RJ hoặc đổi sang súng/pháo.",
+            })
+        elif booster and booster.get("Name") != "(NOTHING)":
+            m_thrust = float(booster.get("MeleeAttackThrust") or 0.0)
+            if m_thrust < 9500:
+                issues.append({
+                    "severity": "tip",
+                    "text": f"Booster {booster['Name']} có Melee Thrust thấp ({m_thrust:.0f}) — KIKAKU / FLUEGEL giúp lướt chém trúng dễ hơn.",
+                })
+    elif any(u["Name"] == "DF-ET-09 TAI-YANG-SHOU" for u in offensive) and stats.get("armsMeleeSpec", 100) >= 145:
+        issues.append({
+            "severity": "tip",
+            "text": "Lưu ý: TAI-YANG-SHOU (Explosive Thrower) KHÔNG ăn chỉ số Melee Spec của tay.",
+        })
+
+    if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
+        issues.append({
+            "severity": "tip",
+            "text": f"Súng bắn liên thanh giật cao so với Recoil Control ({stats['armsRecoilControl']}) của tay {build.get('arms')} — dễ lệch đạn ở tầm trung.",
+        })
+
+    non_melee_firearms = sum(1 for u in offensive if not u.get("_is_melee") and not u.get("_is_homing"))
+    if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < 75 and (
+        stats.get("lungingMeleeCount", 0) == 0 or stats.get("primaryRangeBand") in ("mid", "long")
+    ):
+        issues.append({
+            "severity": "warn",
+            "text": f"Tay {build.get('arms')} có Firearm Spec chỉ {stats['armsFirearmSpec']} — Target Tracking yếu cho súng tầm trung/xa; nên đổi tay Firearm Spec ≥100.",
+        })
+
+    # PvE hazards & stagger/punish balance
+    if any(u.get("_is_vertical_kinetic") for u in offensive):
+        issues.append({
+            "severity": "warn",
+            "text": "Vertical Missile thường đụng trần ở các màn PvE trong nhà — Plasma Vertical (Vvc-70VPM) hoặc MLT/DUO ổn định hơn.",
+        })
+
+    if stats.get("accImpactPerSec", 0.0) >= 420 and stats.get("directDps", 0.0) >= 1800:
+        strengths.append(f"Cặp Stagger → Punish cân đối (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
+    elif stats.get("enWeaponRatio", 0.0) < 0.45 and stats.get("accImpactPerSec", 0.0) < 220 and stats.get("equippedUnitCount", 0) >= 2:
+        issues.append({
+            "severity": "tip",
+            "text": f"Tích Stagger hơi chậm ({stats['accImpactPerSec']:.0f}/s) — đánh boss sẽ mất nhiều thời gian để mở Direct Hit.",
+        })
+
+    if stats.get("lowAmmoCount", 0) >= 2:
+        issues.append({
+            "severity": "tip",
+            "text": "Nhiều vũ khí ít đạn — hợp đánh Boss ngắn, nhưng có thể thiếu đạn ở màn Mission dài.",
+        })
+
+    return {
+        "archetype": archetype,
+        "strengths": strengths[:4],
+        "issues": issues[:5],
     }

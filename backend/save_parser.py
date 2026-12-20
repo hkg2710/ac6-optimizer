@@ -144,6 +144,13 @@ def _unit_slot_for_id(unit_id: int) -> str | None:
 
 def parse_save_bytes(buf: bytes, source_label: str = "uploaded.sl2") -> dict[str, Any]:
     """Parse an AC60000.sl2 byte buffer without modifying anything."""
+    try:
+        return _parse_save_bytes_inner(buf, source_label=source_label)
+    except struct.error as exc:
+        raise ValueError("Dữ liệu save AC6 bị hỏng hoặc sai cấu trúc.") from exc
+
+
+def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> dict[str, Any]:
     pt, md5_ok = _extract_user_data0(buf)
     gdm = _find_section(pt, "GameDataMan", start=4)
     if gdm is None:

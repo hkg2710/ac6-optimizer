@@ -129,7 +129,7 @@ DEMO_PRESETS = _make_demo_inventories()
 
 class OptimizeRequest(BaseModel):
     owned: dict[str, list[str]] | None = None
-    preset: str = "pve_boss"
+    preset: str = "pve_auto"
     weights: dict[str, float] | None = None
     locked: dict[str, str | None] = Field(default_factory=dict)
     excluded: list[str] = Field(default_factory=list)
@@ -141,7 +141,7 @@ class OptimizeRequest(BaseModel):
 
 class UpgradesRequest(BaseModel):
     owned: dict[str, list[str]]
-    preset: str = "pve_boss"
+    preset: str = "pve_auto"
     weights: dict[str, float] | None = None
     locked: dict[str, str | None] = Field(default_factory=dict)
     excluded: list[str] = Field(default_factory=list)
@@ -184,15 +184,20 @@ def api_load_save(path: str | None = None) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Không thể đọc AC60000.sl2 lúc này (có thể game đang ghi file). Hãy thử lại.") from exc
 
 
 @app.get("/api/saves/check")
 def api_check_save(path: str) -> dict[str, Any]:
     target = Path(_validate_discovered_save(path))
-    if not target.is_file():
+    try:
+        if not target.is_file():
+            return {"exists": False, "mtime": None, "size": None}
+        st = target.stat()
+        return {"exists": True, "mtime": st.st_mtime, "size": st.st_size}
+    except OSError:
         return {"exists": False, "mtime": None, "size": None}
-    st = target.stat()
-    return {"exists": True, "mtime": st.st_mtime, "size": st.st_size}
 
 
 @app.post("/api/saves/upload")

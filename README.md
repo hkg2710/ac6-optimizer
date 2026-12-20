@@ -14,10 +14,12 @@
   - Giải mã `BND4` / AES-128-CBC và xác minh checksum MD5; tách riêng quyền sở hữu tay Phải / Trái (`R-Arm`, `L-Arm`, `R-Back`, `L-Back`).
   - Khóa bảo mật local: server chạy ở `127.0.0.1:8765`, không bật CORS mở rộng, và chỉ cho phép đọc đường dẫn nằm trong thư mục Steam AC6 mặc định.
 - **Chế độ Demo / Sandbox**: Thử ngay mà không cần file save với 3 preset kho đồ: `Chapter 1`, `Giữa game (Chapter 3-4)`, và `Full 231 parts`.
-- **4 Preset thuần PvE** (tham khảo meta cộng đồng):
-  - **Boss / S-Rank** (`pve_boss`): ưu tiên phá Stagger nhanh + Direct Hit punish + melee (kiểu `ZIMMERMAN` / `HALDEMAN` / `Pulse Blade` / `HMMR`), `ASSAULT ARMOR`.
-  - **Cày Mission / Đa năng** (`pve_mission`): cân bằng AP, sustained DPS, hồi EN và Stability, `PULSE ARMOR`.
-  - **Tank / Brute-Force** (`pve_tank`): tối đa AP, Stability và bonus chân `Tank` (`BORNEMISSZA`), `TERMINAL ARMOR`.
+- **Tự phân tích build hiện tại**: Chẩn đoán lối chơi đang dùng, điểm mạnh synergy và các lỗi lắp ghép (vùng trọng lượng chết 75k–80k, vũ khí gây khựng Firing Stance trên Biped/RJ, `BASHO` Firearm Spec thấp cho súng tầm xa, Coral Gen thiếu `Supply Adj`, Tank mang Melee, v.v.).
+- **5 Preset thuần PvE** (xây dựng theo logic archetype & synergy):
+  - **Tự phân tích PvE** (`pve_auto`, mặc định): tự phân tích kho đồ & part đang khóa để đề xuất các archetype mạnh nhất (`melee_rush`, `mid_kinetic`, `energy_spec`, `tetra_artillery`, `missile_kite`, `tank_juggernaut`, `pulse_breaker`).
+  - **Boss / S-Rank** (`pve_boss`): ưu tiên phá Stagger nhanh + Direct Hit punish + melee (kiểu `ZIMMERMAN` / `HALDEMAN` / `Pulse Blade` / `ASHMEAD`), `ASSAULT ARMOR`.
+  - **Cày Mission / Đa năng** (`pve_mission`): cân bằng AP, sustained DPS, đạn AoE/lượng đạn dồi dào, hồi EN mượt, `PULSE ARMOR`.
+  - **Tank / Brute-Force** (`pve_tank`): tối đa AP, Stability và tải trọng chân `Tank` (`BORNEMISSZA` / `VE-42B`), `TERMINAL ARMOR`.
   - **Phá Shield (Pulse)** (`pve_shield`): ưu tiên vũ khí `PA Interference` cao (`Pulse Gun` / `KRANICH`) kết hợp Direct Hit punish cho Balteus và boss có khiên, `ASSAULT ARMOR`.
 - **Tùy chỉnh trọng số & ràng buộc cứng**:
   - Thanh trượt trọng số: `AP`, `Speed`, `Stagger`, `Damage`, `EN`, `Stability`.
@@ -71,7 +73,7 @@ ac6-optimizer/
 │   ├── style.css        # Theme dark-slate
 │   └── app.js           # State, gọi API, auto-watch save, so sánh chỉ số
 ├── tests/
-│   └── test_core.py     # 25 unit & integration tests (gồm test SL2 mã hóa giả lập)
+│   └── test_core.py     # Bộ unit & integration tests (công thức 1.09, archetype PvE, parser SL2, API)
 ├── requirements.txt
 └── start.bat
 ```
@@ -80,7 +82,7 @@ ac6-optimizer/
 
 | Endpoint | Method | Mô tả |
 |---|---|---|
-| `/api/meta` | `GET` | Trả về 4 preset PvE, loại chân, danh mục tối giản (`name`, `legType`), và demo presets. |
+| `/api/meta` | `GET` | Trả về 5 preset PvE, loại chân, danh mục tối giản (`name`, `legType`), và demo presets. |
 | `/api/saves/load` | `GET` | Đọc `AC60000.sl2` trong thư mục Steam AC6 mặc định (từ chối path ngoài whitelist với `403`). |
 | `/api/saves/check` | `GET` | Kiểm tra `mtime`/`size` của save đã phát hiện để UI tự làm mới. |
 | `/api/saves/upload` | `POST` | Upload và phân tích file `.sl2` thủ công (chỉ đọc trong bộ nhớ, giới hạn 100 MB). |

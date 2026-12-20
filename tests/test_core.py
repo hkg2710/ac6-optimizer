@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from backend.main import DEMO_PRESETS
 from backend.optimizer import _build_signature, _generate_weapon_loadouts, compute_shop_upgrades, optimize_builds
 from backend.save_parser import discover_save_files, parse_save_bytes, parse_save_file
-from backend.stats import CATALOG, compute_ac_stats
+from backend.stats import CATALOG, analyze_build, compute_ac_stats
 
 
 class TestCatalogAndStats(unittest.TestCase):
@@ -92,6 +92,28 @@ class TestCatalogAndStats(unittest.TestCase):
         s_150 = compute_ac_stats({**base, "generator": "VE-20B"})
         self.assertEqual(s_100["dps"], s_150["dps"])
 
+    def test_moonlight_and_tai_yang_shou_scaling(self) -> None:
+        base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "(NOTHING)",
+            "rightBack": "(NOTHING)",
+            "leftBack": "(NOTHING)",
+            "arms": "AC-2000 TOOL ARM",
+        }
+        # MOONLIGHT benefits from both VE-20B EnergyFirearmSpec and BASHO MeleeSpecialization
+        m_ling = compute_ac_stats({**base, "leftArm": "IA-C01W2: MOONLIGHT", "generator": "DF-GN-02 LING-TAI"})
+        m_ve20b = compute_ac_stats({**base, "leftArm": "IA-C01W2: MOONLIGHT", "generator": "VE-20B"})
+        m_basho = compute_ac_stats({**base, "leftArm": "IA-C01W2: MOONLIGHT", "arms": "AA-J-123 BASHO", "generator": "DF-GN-02 LING-TAI"})
+        self.assertGreater(m_ve20b["dps"], m_ling["dps"])
+        self.assertGreater(m_basho["dps"], m_ling["dps"])
+
+        # TAI-YANG-SHOU ignores arm MeleeSpec and scales with Explosive OS tuning
+        t_tool = compute_ac_stats({**base, "leftArm": "DF-ET-09 TAI-YANG-SHOU", "generator": "DF-GN-02 LING-TAI"})
+        t_basho = compute_ac_stats({**base, "leftArm": "DF-ET-09 TAI-YANG-SHOU", "arms": "AA-J-123 BASHO", "generator": "DF-GN-02 LING-TAI"})
+        t_os_exp = compute_ac_stats({**base, "leftArm": "DF-ET-09 TAI-YANG-SHOU", "generator": "DF-GN-02 LING-TAI"}, {"explosive": 5})
+        self.assertEqual(t_tool["dps"], t_basho["dps"])
+        self.assertGreater(t_os_exp["dps"], t_tool["dps"])
+
     def test_all_demo_equipped_builds_are_valid(self) -> None:
         for did, d in DEMO_PRESETS.items():
             st = compute_ac_stats(d["equipped"])
@@ -166,16 +188,19 @@ class TestSaveParser(unittest.TestCase):
 class TestOptimizer(unittest.TestCase):
     def test_all_presets_return_valid_sorted_diverse_builds(self) -> None:
         demo = DEMO_PRESETS["chapter1"]
-        for preset in ("pve_boss", "pve_mission", "pve_tank", "pve_shield"):
+        for preset in ("pve_auto", "pve_boss", "pve_mission", "pve_tank", "pve_shield"):
             res = optimize_builds(demo["owned"], preset_id=preset, current_build=demo["equipped"])
             self.assertIsNone(res["error"])
             self.assertGreaterEqual(len(res["builds"]), 3)
+            self.assertIn("analysis", res["baseline"])
+            self.assertTrue(res["baseline"]["analysis"]["archetype"])
             scores = [b["score"] for b in res["builds"]]
             self.assertEqual(scores, sorted(scores, reverse=True))
             sigs = [_build_signature(b["build"]) for b in res["builds"]]
             self.assertEqual(len(sigs), len(set(sigs)), f"Duplicate builds in {preset}")
             for b in res["builds"]:
                 self.assertTrue(b["stats"]["valid"], f"Invalid build in {preset}")
+                self.assertIn("analysis", b)
 
     def test_locks_excludes_and_leg_filter(self) -> None:
         res = optimize_builds(
@@ -364,6 +389,70 @@ class TestOptimizer(unittest.TestCase):
         self.assertIsNone(res["error"])
         self.assertEqual(res["builds"][0]["build"]["generator"], "AG-E-013 YABA")
 
+    def test_pve_auto_archetype_diversity_and_synergy(self) -> None:
+        res = optimize_builds(owned=None, preset_id="pve_auto", top_k=5)
+        self.assertIsNone(res["error"])
+        archs = {b["archetype"] for b in res["builds"]}
+        self.assertGreaterEqual(len(archs), 2)
+        self.assertTrue(res.get("analyzed_archetypes"))
+
+        # Locking an Energy rifle triggers Energy Spec (VE-20B/C) + proper Firearm Spec arms
+        lrb = optimize_builds(owned=None, preset_id="pve_auto", locked={"rightArm": "VE-66LRB"}, top_k=3)
+        top_lrb = lrb["builds"][0]
+        self.assertEqual(top_lrb["archetype"], "energy_spec")
+        self.assertGreaterEqual(top_lrb["stats"]["enFirearmSpec"], 120)
+        self.assertGreaterEqual(top_lrb["stats"]["armsFirearmSpec"], 85)
+
+        up_auto = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], preset_id="pve_auto")
+        self.assertIsNone(up_auto["error"])
+        self.assertIsNotNone(up_auto["owned_best"])
+
+        # Locking a signature weapon under pve_auto must still surface single-part upgrades
+        up_locked = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], preset_id="pve_auto", locked={"rightArm": "VP-66LR"})
+        self.assertIsNone(up_locked["error"])
+        self.assertGreater(len(up_locked["single_upgrades"]), 0)
+
+        # Locking and excluding the same part must reject cleanly; unknown preset falls back to pve_auto
+        conflict = optimize_builds(owned=None, locked={"rightArm": "SG-027 ZIMMERMAN"}, excluded=["SG-027 ZIMMERMAN"])
+        self.assertEqual(conflict["builds"], [])
+        self.assertIsNotNone(conflict["error"])
+        unknown_p = optimize_builds(owned=DEMO_PRESETS["chapter1"]["owned"], preset_id="no_such_preset")
+        self.assertEqual(unknown_p["preset"], "pve_auto")
+
+    def test_deadweight_and_stance_analysis(self) -> None:
+        # Biped with 2 hard-stance cannons + BASHO arms + mid-range rifles should flag stance & arm firearm spec issues
+        flawed = {
+            "rightArm": "MA-J-200 RANSETSU-RF",
+            "leftArm": "MA-J-200 RANSETSU-RF",
+            "rightBack": "EARSHOT",
+            "leftBack": "VE-60SNA",
+            "head": "VE-44B",
+            "core": "BD-012 MELANDER C3",
+            "arms": "AA-J-123 BASHO",
+            "legs": "VE-42A",
+            "booster": "BST-G2/P06SPD",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "expansion": "PULSE ARMOR",
+        }
+        st_biped = compute_ac_stats(flawed)
+        self.assertGreaterEqual(st_biped["effectiveFiringStance"], 2)
+        an_biped = analyze_build(flawed, st_biped)
+        issue_texts = " ".join(i["text"] for i in an_biped["issues"])
+        self.assertIn("Firearm Spec", issue_texts)
+        self.assertIn("khựng", issue_texts)
+
+        # Swapping to Tetrapod legs clears effectiveFiringStance via hover
+        tetra = dict(flawed, legs="LG-033M VERRILL")
+        st_tetra = compute_ac_stats(tetra)
+        self.assertEqual(st_tetra["effectiveFiringStance"], 0)
+        self.assertIsNotNone(st_tetra["hoverSpeed"])
+
+        # Tank with lunging melee must trigger a Tank+Melee warning
+        tank_melee = {**flawed, "legs": "LG-022T BORNEMISSZA", "leftArm": "PB-033M ASHMEAD", "booster": None}
+        an_tank = analyze_build(tank_melee, compute_ac_stats(tank_melee))
+        self.assertIn("Tank", " ".join(i["text"] for i in an_tank["issues"]))
+
 
 class TestAPI(unittest.TestCase):
     def test_endpoints_direct(self) -> None:
@@ -381,11 +470,13 @@ class TestAPI(unittest.TestCase):
         )
 
         meta = get_meta()
-        self.assertEqual(len(meta["presets"]), 4)
+        self.assertEqual(len(meta["presets"]), 5)
+        self.assertEqual(OptimizeRequest().preset, "pve_auto")
         demo = api_get_demo("chapter1")
-        opt = api_optimize(OptimizeRequest(owned=demo["owned"], preset="pve_boss", current_build=demo["equipped"]))
+        opt = api_optimize(OptimizeRequest(owned=demo["owned"], preset="pve_auto", current_build=demo["equipped"]))
         self.assertGreaterEqual(len(opt["builds"]), 3)
-        up = api_upgrades(UpgradesRequest(owned=demo["owned"], preset="pve_boss"))
+        self.assertIn("analysis", opt["baseline"])
+        up = api_upgrades(UpgradesRequest(owned=demo["owned"], preset="pve_auto"))
         self.assertIn("single_upgrades", up)
         idx = serve_index()
         self.assertTrue(Path(idx.path).is_file())

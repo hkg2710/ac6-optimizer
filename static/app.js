@@ -52,6 +52,8 @@ const STAT_ROWS = [
   ["enCapacity", "EN Capacity", true, 0],
   ["enOutput", "EN Output", true, 0],
   ["enSupplyEfficiency", "EN Supply Efficiency", true, 0],
+  ["enRedlineDelay", "EN Redline Delay (s)", false, 2],
+  ["postRecoveryENSupply", "Post-Recovery EN Supply", true, 0],
   ["fullRechargeTime", "Full Recharge Time (s)", false, 2],
   ["dps", "Sustained DPS", true, 1],
   ["directDps", "Direct Hit DPS", true, 1],
@@ -67,7 +69,7 @@ const state = {
   savePath: null,
   saveMtime: null,
   saveSize: null,
-  preset: "pve_boss",
+  preset: "pve_auto",
   weights: {},
   legTypes: new Set(),
   locked: {},
@@ -266,8 +268,12 @@ function renderLockSelectors() {
       (n) => `<option value="${escapeHtml(n)}"${n === curLock ? " selected" : ""}>${escapeHtml(n)}</option>`
     ).join("");
     sel.onchange = () => {
-      if (sel.value) state.locked[slot] = sel.value;
-      else delete state.locked[slot];
+      if (sel.value) {
+        state.locked[slot] = sel.value;
+        if (state.excluded.delete(sel.value)) renderExcludeTags();
+      } else {
+        delete state.locked[slot];
+      }
       sel.className = sel.value ? "locked" : "";
       state.upgradesDirty = true;
     };
@@ -276,6 +282,21 @@ function renderLockSelectors() {
     row.append(lbl, sel);
     grid.appendChild(row);
   }
+}
+
+function excludePart(name) {
+  state.excluded.add(name);
+  let removedLock = false;
+  for (const [slot, val] of Object.entries({ ...state.locked })) {
+    if (val === name) {
+      delete state.locked[slot];
+      removedLock = true;
+    }
+  }
+  if (removedLock) renderLockSelectors();
+  renderExcludeTags();
+  state.upgradesDirty = true;
+  return removedLock;
 }
 
 function renderExcludeTags() {
@@ -399,6 +420,9 @@ async function runOptimize() {
     state.lastResults = res;
     state.selectedRank = 0;
     renderResults();
+    if ($("tab-upgrades").classList.contains("active")) {
+      loadUpgrades();
+    }
   } catch (err) {
     if (seq !== state.optSeq) return;
     $("optimizeError").textContent = "Lỗi tối ưu: " + err.message;
@@ -411,27 +435,66 @@ async function runOptimize() {
   }
 }
 
+function renderAnalysisBlock(analysis, extraTitle = "") {
+  if (!analysis) return "";
+  const strengths = (analysis.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("");
+  const issues = (analysis.issues || []).map((it) => {
+    const cls = it.severity === "error" ? "issue-error" : (it.severity === "warn" ? "issue-warn" : "issue-info");
+    const tag = it.severity === "error" ? "Lỗi" : (it.severity === "warn" ? "Lưu ý" : "Gợi ý");
+    return `<li class="${cls}"><strong>[${tag}]</strong> ${escapeHtml(it.text)}</li>`;
+  }).join("");
+  return `
+    <div class="analysis-head">
+      <span class="analysis-arch">${escapeHtml(extraTitle || "Phân tích build")}: <strong>${escapeHtml(analysis.archetype || "Đa năng")}</strong></span>
+    </div>
+    <div class="analysis-cols">
+      ${strengths ? `<ul class="reasons">${strengths}</ul>` : ""}
+      ${issues ? `<ul class="analysis-issues">${issues}</ul>` : `<div class="hint-text" style="color:#a7f3d0">Không phát hiện lỗi lắp ghép hoặc nút thắt synergy.</div>`}
+    </div>
+  `;
+}
+
 function renderResults() {
   const res = state.lastResults;
   const list = $("topBuildsList");
   const errBox = $("optimizeError");
+  const basePanel = $("baselineAnalysis");
   list.innerHTML = "";
 
   if (!res || res.error) {
     errBox.textContent = (res && res.error) || "Chưa có kết quả.";
     errBox.classList.remove("hidden");
+    basePanel.classList.add("hidden");
     $("compareSection").classList.add("hidden");
     return;
   }
   errBox.classList.add("hidden");
 
+  if (res.baseline && res.baseline.analysis) {
+    const bst = res.baseline.stats || {};
+    const archList = (res.analyzed_archetypes || []).map((a) => `<span class="arch-pill">${escapeHtml(a)}</span>`).join("");
+    basePanel.innerHTML = `
+      <div class="panel-title">
+        <span>Chẩn đoán build hiện tại</span>
+        <span class="hint-text">${escapeHtml(bst.legType || "")} • ${escapeHtml(bst.weightClass || "")} (${fmt(bst.totalWeight)})</span>
+      </div>
+      ${renderAnalysisBlock(res.baseline.analysis, "Lối chơi nhận diện")}
+      ${archList ? `<div class="arch-pills"><span>Hướng tối ưu đã quét:</span>${archList}</div>` : ""}
+    `;
+    basePanel.classList.remove("hidden");
+  } else {
+    basePanel.classList.add("hidden");
+  }
+
   res.builds.forEach((b, idx) => {
     const st = b.stats;
     const card = document.createElement("div");
     card.className = "build-card" + (idx === state.selectedRank ? " selected" : "");
+    const titleLabel = b.archetype_label ? `${b.archetype_label} (${st.legType})` : (st.legType || "AC");
+    const hoverNote = st.hoverSpeed ? ` • Hover ${fmt(st.hoverSpeed, 0)}` : "";
     card.innerHTML = `
       <div class="build-card-head">
-        <span class="rank-badge">#${b.rank} • ${escapeHtml(st.legType || "AC")}</span>
+        <span class="rank-badge">#${b.rank} • ${escapeHtml(titleLabel)}</span>
         <span class="score-badge">Score ${fmt(b.score, 1)}</span>
       </div>
       <div class="mini-stats">
@@ -445,6 +508,7 @@ function renderResults() {
         <strong>L:</strong> ${escapeHtml(b.build.leftArm)} / ${escapeHtml(b.build.leftBack)}
       </div>
       <div class="card-frame">
+        ${escapeHtml(st.weightClass || "")} (${fmt(st.totalWeight)})${escapeHtml(hoverNote)}<br/>
         ${escapeHtml(b.build.head)} • ${escapeHtml(b.build.core)} • ${escapeHtml(b.build.arms)} • ${escapeHtml(b.build.legs)}<br/>
         FCS: ${escapeHtml(b.build.fcs)} • Gen: ${escapeHtml(b.build.generator)}${st.legType === "Tank" ? "" : ` • Bst: ${escapeHtml(b.build.booster)}`}
       </div>
@@ -515,6 +579,15 @@ function renderCompareDetail() {
     mkBar("Arms Load", st.totalArmsLoad, st.armsLoadLimit) +
     mkBar("Legs Load", st.totalLoad, st.loadLimit) +
     mkBar("EN Load / Output", st.enLoad, st.enOutput);
+
+  const cmpAn = $("compareAnalysis");
+  if (chosen.analysis) {
+    const hoverLine = st.hoverSpeed ? ` • Tetrapod Hover: ${fmt(st.hoverSpeed, 1)} / Hover QB: ${fmt(st.hoverQBSpeed, 1)}` : "";
+    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Phân tích Build #${chosen.rank}${hoverLine}`);
+    cmpAn.classList.remove("hidden");
+  } else {
+    cmpAn.classList.add("hidden");
+  }
 
   // Comparison table
   const rows = STAT_ROWS.map(([key, label, higherBetter, dec]) => {
@@ -680,15 +753,14 @@ function renderInventory() {
         `;
         row.querySelector('[data-act="lock"]').onclick = () => {
           state.locked[slot] = name;
+          if (state.excluded.delete(name)) renderExcludeTags();
           renderLockSelectors();
           state.upgradesDirty = true;
           showToast(`Đã khóa ${SLOT_LABELS[slot]}: ${name}`);
         };
         row.querySelector('[data-act="exc"]').onclick = () => {
-          state.excluded.add(name);
-          renderExcludeTags();
-          state.upgradesDirty = true;
-          showToast(`Đã loại trừ: ${name}`);
+          const unlocked = excludePart(name);
+          showToast(unlocked ? `Đã loại trừ (và bỏ khóa): ${name}` : `Đã loại trừ: ${name}`);
         };
         cat.appendChild(row);
       }
@@ -712,14 +784,18 @@ function setupTabs() {
 }
 
 function startSaveWatcher() {
+  let checking = false;
   setInterval(async () => {
-    if (!$("watchSave").checked || !state.savePath) return;
+    if (document.hidden || checking || !$("watchSave").checked || !state.savePath) return;
+    checking = true;
     try {
       const info = await fetchJson(`/api/saves/check?path=${encodeURIComponent(state.savePath)}`);
       if (info.exists && (info.mtime !== state.saveMtime || info.size !== state.saveSize)) {
         await loadLocalSave(state.savePath, true);
       }
-    } catch {}
+    } catch {} finally {
+      checking = false;
+    }
   }, 6000);
 }
 
@@ -772,10 +848,8 @@ async function init() {
   $("btnAddExclude").onclick = () => {
     const v = $("excludeSearch").value.trim();
     if (!v) return;
-    state.excluded.add(v);
+    excludePart(v);
     $("excludeSearch").value = "";
-    renderExcludeTags();
-    state.upgradesDirty = true;
   };
   $("excludeSearch").onkeydown = (e) => {
     if (e.key === "Enter") $("btnAddExclude").click();
