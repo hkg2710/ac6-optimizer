@@ -82,6 +82,7 @@ const state = {
     direct_hit: 0,
     mitigation: 0,
     weapon_bay: false,
+    expansions: [],
   },
   lastResults: null,
   selectedRank: 0,
@@ -130,8 +131,19 @@ function saveOsToStorage() {
 function loadOsFromStorage() {
   try {
     const raw = localStorage.getItem("ac6_opt_os");
-    if (raw) Object.assign(state.osTuning, JSON.parse(raw));
+    if (raw) {
+      Object.assign(state.osTuning, JSON.parse(raw));
+      if (!Array.isArray(state.osTuning.expansions)) state.osTuning.expansions = [];
+    }
   } catch {}
+}
+
+function syncManualExpansions() {
+  if (!state.saveData || state.saveData.is_demo) return;
+  const validExp = new Set((state.meta.catalog.Expansion || []).map((p) => p.name));
+  const picked = (state.osTuning.expansions || []).filter((n) => validExp.has(n));
+  state.saveData.owned.expansion = picked;
+  if (state.saveData.owned_counts) state.saveData.owned_counts.expansion = picked.length;
 }
 
 function renderPresets() {
@@ -232,6 +244,33 @@ function renderOsControls() {
     renderLockSelectors();
     state.upgradesDirty = true;
   };
+
+  const expWrap = $("osExpansions");
+  expWrap.innerHTML = "";
+  const isDemo = Boolean(state.saveData && state.saveData.is_demo);
+  const activeExp = new Set(state.osTuning.expansions || []);
+  for (const item of (state.meta.catalog.Expansion || [])) {
+    const lbl = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = item.name;
+    cb.checked = activeExp.has(item.name);
+    cb.disabled = isDemo;
+    cb.onchange = () => {
+      const checked = Array.from(expWrap.querySelectorAll("input:checked")).map((el) => el.value);
+      state.osTuning.expansions = checked;
+      saveOsToStorage();
+      syncManualExpansions();
+      pruneInvalidLocks();
+      renderLockSelectors();
+      renderInventory();
+      state.upgradesDirty = true;
+    };
+    const txt = document.createElement("span");
+    txt.textContent = item.name;
+    lbl.append(cb, txt);
+    expWrap.appendChild(lbl);
+  }
 }
 
 function pruneInvalidLocks() {
@@ -359,8 +398,11 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
   if (data.os_status === "empty") {
     for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
     state.osTuning.weapon_bay = false;
-    renderOsControls();
+    state.osTuning.expansions = [];
+    saveOsToStorage();
   }
+  syncManualExpansions();
+  renderOsControls();
 
   pruneInvalidLocks();
   renderLockSelectors();
@@ -738,7 +780,7 @@ function renderInventory() {
     cat.className = "inv-cat";
     cat.innerHTML = `<h3>${SLOT_LABELS[slot]} (${items.length})</h3>`;
     if (items.length === 0) {
-      cat.innerHTML += `<div class="hint-text">${slot === "expansion" ? "Expansion được mở qua OS Tuning (chỉnh tay khi đọc từ .sl2)" : "Chưa có part"}</div>`;
+      cat.innerHTML += `<div class="hint-text">${slot === "expansion" ? "Expansion được mở qua OS Tuning (bật trong mục OS Tuning bên trái)" : "Chưa có part"}</div>`;
     } else {
       for (const name of items) {
         const isEq = eq[slot] === name;
