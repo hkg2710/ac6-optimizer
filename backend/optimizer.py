@@ -1065,7 +1065,7 @@ def _select_frame_inner_for_weapons(
         return sc
 
     leg_pool_sorted = sorted(leg_pool, key=leg_key, reverse=True)
-    legs_picked = leg_pool_sorted[:4]
+    legs_picked = leg_pool_sorted[:5]
     for extra in (
         sorted(leg_pool, key=lambda n: CATALOG.get("Legs", n)["LoadLimit"], reverse=True)[:2]
         + sorted(leg_pool, key=lambda n: CATALOG.get("Legs", n)["Weight"])[:2]
@@ -1227,23 +1227,58 @@ def _optimize_frame_for_weapons(
     arms_light = sorted(sel["arms"], key=lambda a: CATALOG.get("Arms", a)["Weight"])
     heads_light = sorted(sel["head"], key=lambda h: CATALOG.get("Head", h)["Weight"])
     cores_out = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["GeneratorOutputAdj"], reverse=True)
+    cores_sup = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["GeneratorSupplyAdj"], reverse=True)
     cores_light = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["Weight"])
     gens_out = sorted(sel["generator"], key=lambda g: CATALOG.get("Generator", g)["ENOutput"], reverse=True)
+    coral_gens = [g for g in sel["generator"] if CATALOG.get("Generator", g).get("GeneratorType") == "Coral"]
+    best_en_spec_gen = max(sel["generator"], key=lambda g: CATALOG.get("Generator", g).get("EnergyFirearmSpec", 100))
 
-    for leg in sel["legs"][:3]:
+    # Build up to 6 unique synergistic (core, generator) seed pairs
+    raw_cg_seeds: list[tuple[str, str]] = [
+        (_matching_core_for_gen(g, sel["core"]), g) for g in sel["generator"][:3]
+    ]
+    raw_cg_seeds.append((cores_out[0], gens_out[0]))
+    if wp["en_ratio"] >= 0.35:
+        raw_cg_seeds.append((cores_out[0], best_en_spec_gen))
+    if coral_gens:
+        raw_cg_seeds.append((cores_sup[0], coral_gens[0]))
+    cg_seeds = list(dict.fromkeys(raw_cg_seeds))[:6]
+
+    eval_cache: dict[tuple[str | None, ...], tuple[float, dict[str, Any]]] = {}
+
+    def eval_build(cand_build: dict[str, str | None]) -> tuple[float, dict[str, Any]] | None:
+        key = (
+            cand_build.get("legs"),
+            cand_build.get("arms"),
+            cand_build.get("head"),
+            cand_build.get("booster"),
+            cand_build.get("fcs"),
+            cand_build.get("core"),
+            cand_build.get("generator"),
+        )
+        if key in eval_cache:
+            return eval_cache[key]
+        try:
+            st = compute_ac_stats(cand_build, os_tuning)
+        except ValueError:
+            return None
+        sc = (
+            score_build(st, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset)
+            if st["valid"]
+            else -1e9
+        )
+        eval_cache[key] = (sc, st)
+        return sc, st
+
+    for leg in sel["legs"][:5]:
         leg_obj = CATALOG.get("Legs", leg)
         is_tank = leg_obj.get("LegType") == "Tank"
         b_list = ["(NOTHING)"] if is_tank else [b for b in sel["booster"] if b != "(NOTHING)"]
         if not b_list:
             continue
 
-        # Seed multiple generator types (e.g. VE-20B/C + Combustion + Coral + Max Output) with matching cores
-        seed_gens = sel["generator"][:2]
-        if gens_out[0] not in seed_gens:
-            seed_gens.append(gens_out[0])
-
-        for gen_seed in seed_gens:
-            seed_core = _matching_core_for_gen(gen_seed, sel["core"])
+        valid_seeds: list[tuple[float, dict[str, str | None], dict[str, Any]]] = []
+        for seed_core, gen_seed in cg_seeds:
             seed: dict[str, str | None] = {
                 "rightArm": weapons[0],
                 "leftArm": weapons[1],
@@ -1258,34 +1293,45 @@ def _optimize_frame_for_weapons(
                 "generator": gen_seed,
                 "expansion": exp_name,
             }
-            try:
-                seed_stats = compute_ac_stats(seed, os_tuning)
-            except ValueError:
-                continue
+            ev = eval_build(seed)
+            if ev is not None and ev[1]["valid"]:
+                valid_seeds.append((ev[0], seed, ev[1]))
 
-            if not seed_stats["valid"]:
-                # Try recovering feasibility with high-OutputAdj/light core, lightest arms/head, higher-output generator, or low-EN booster/FCS
-                b_low_en = min(b_list, key=lambda b: (CATALOG.get("Booster", b).get("ENLoad", 0.0), CATALOG.get("Booster", b).get("Weight", 0.0)))
-                f_low_en = min(sel["fcs"], key=lambda f: (CATALOG.get("FCS", f).get("ENLoad", 0.0), CATALOG.get("FCS", f).get("Weight", 0.0)))
-                b_tries = [b_list[0]] if b_low_en == b_list[0] else [b_list[0], b_low_en]
-                f_tries = [sel["fcs"][0]] if f_low_en == sel["fcs"][0] else [sel["fcs"][0], f_low_en]
-                recovered = False
-                for g_try in dict.fromkeys([gen_seed] + gens_out):
-                    for c_try in dict.fromkeys([seed_core, cores_out[0]] + cores_light[:2]):
-                        for a_try in dict.fromkeys((sel["arms"][0], arms_light[0])):
-                            for b_try in b_tries:
-                                for f_try in f_tries:
-                                    seed["generator"] = g_try
-                                    seed["core"] = c_try
-                                    seed["arms"] = a_try
-                                    seed["head"] = heads_light[0]
-                                    seed["booster"] = b_try
-                                    seed["fcs"] = f_try
-                                    seed_stats = compute_ac_stats(seed, os_tuning)
-                                    if seed_stats["valid"]:
-                                        recovered = True
-                                        break
-                                if recovered:
+        if not valid_seeds:
+            # Try recovering feasibility with high-OutputAdj/light core, lightest arms/head, higher-output generator, or low-EN booster/FCS
+            b_low_en = min(b_list, key=lambda b: (CATALOG.get("Booster", b).get("ENLoad", 0.0), CATALOG.get("Booster", b).get("Weight", 0.0)))
+            f_low_en = min(sel["fcs"], key=lambda f: (CATALOG.get("FCS", f).get("ENLoad", 0.0), CATALOG.get("FCS", f).get("Weight", 0.0)))
+            b_tries = [b_list[0]] if b_low_en == b_list[0] else [b_list[0], b_low_en]
+            f_tries = [sel["fcs"][0]] if f_low_en == sel["fcs"][0] else [sel["fcs"][0], f_low_en]
+            rec_seed: dict[str, str | None] = {
+                "rightArm": weapons[0],
+                "leftArm": weapons[1],
+                "rightBack": weapons[2],
+                "leftBack": weapons[3],
+                "head": heads_light[0],
+                "core": cores_out[0],
+                "arms": sel["arms"][0],
+                "legs": leg,
+                "booster": b_list[0],
+                "fcs": sel["fcs"][0],
+                "generator": gens_out[0],
+                "expansion": exp_name,
+            }
+            recovered = False
+            for g_try in dict.fromkeys([cg_seeds[0][1]] + gens_out):
+                for c_try in dict.fromkeys([cg_seeds[0][0], cores_out[0]] + cores_light[:2]):
+                    for a_try in dict.fromkeys((sel["arms"][0], arms_light[0])):
+                        for b_try in b_tries:
+                            for f_try in f_tries:
+                                rec_seed["generator"] = g_try
+                                rec_seed["core"] = c_try
+                                rec_seed["arms"] = a_try
+                                rec_seed["booster"] = b_try
+                                rec_seed["fcs"] = f_try
+                                ev = eval_build(rec_seed)
+                                if ev is not None and ev[1]["valid"]:
+                                    valid_seeds.append((ev[0], rec_seed, ev[1]))
+                                    recovered = True
                                     break
                             if recovered:
                                 break
@@ -1293,24 +1339,25 @@ def _optimize_frame_for_weapons(
                             break
                     if recovered:
                         break
-                if not recovered:
-                    continue
+                if recovered:
+                    break
+            if not valid_seeds:
+                continue
 
+        valid_seeds.sort(key=lambda x: x[0], reverse=True)
+        opt_slots: list[tuple[str, list[str]]] = [
+            ("arms", sel["arms"]),
+            ("fcs", sel["fcs"]),
+            ("core", sel["core"]),
+            ("generator", sel["generator"]),
+            ("head", sel["head"]),
+        ]
+        if not is_tank:
+            opt_slots.append(("booster", b_list))
+
+        for cur_score, seed, cur_stats in valid_seeds[:2]:
             cur = dict(seed)
-            cur_score = score_build(seed_stats, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset)
-            cur_stats = seed_stats
-
-            opt_slots: list[tuple[str, list[str]]] = [
-                ("arms", sel["arms"]),
-                ("fcs", sel["fcs"]),
-                ("core", sel["core"]),
-                ("generator", sel["generator"]),
-                ("head", sel["head"]),
-            ]
-            if not is_tank:
-                opt_slots.append(("booster", b_list))
-
-            for _ in range(2):
+            for pass_idx in range(2):
                 improved = False
                 for slot, pool in opt_slots:
                     if len(pool) <= 1:
@@ -1322,18 +1369,38 @@ def _optimize_frame_for_weapons(
                         if cand == cur[slot]:
                             continue
                         cur[slot] = cand
-                        st = compute_ac_stats(cur, os_tuning)
-                        if st["valid"]:
-                            sc = score_build(st, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset)
-                            if sc > best_sc:
-                                best_sc = sc
-                                best_part = cand
-                                best_st = st
+                        ev = eval_build(cur)
+                        if ev is not None and ev[1]["valid"] and ev[0] > best_sc:
+                            best_sc, best_st = ev
+                            best_part = cand
                     cur[slot] = best_part
                     if best_sc > cur_score:
                         cur_score = best_sc
                         cur_stats = best_st
                         improved = True
+
+                # Joint (core, generator) scan after pass 0 to escape 1-slot local optima
+                if pass_idx == 0 and len(sel["core"]) >= 2 and len(sel["generator"]) >= 2:
+                    best_pair = (cur["core"], cur["generator"])
+                    best_sc = cur_score
+                    best_st = cur_stats
+                    orig_c, orig_g = best_pair
+                    for c_try in sel["core"][:4]:
+                        for g_try in sel["generator"][:4]:
+                            if (c_try, g_try) == (orig_c, orig_g):
+                                continue
+                            cur["core"] = c_try
+                            cur["generator"] = g_try
+                            ev = eval_build(cur)
+                            if ev is not None and ev[1]["valid"] and ev[0] > best_sc:
+                                best_sc, best_st = ev
+                                best_pair = (c_try, g_try)
+                    cur["core"], cur["generator"] = best_pair
+                    if best_sc > cur_score:
+                        cur_score = best_sc
+                        cur_stats = best_st
+                        improved = True
+
                 if not improved:
                     break
 

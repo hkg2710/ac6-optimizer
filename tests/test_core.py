@@ -632,6 +632,44 @@ class TestOptimizer(unittest.TestCase):
         )
         self.assertGreaterEqual(len(loadouts), 1)
 
+    def test_joint_core_gen_pair_and_full_catalog_latency(self) -> None:
+        import time
+
+        # Scenario where 1-slot coordinate ascent from a low-OutputAdj core + high-output gen gets stuck
+        # and misses VE-20B + high-OutputAdj EPHEMERA core needed to power dual Energy weapons
+        owned_en_pair = {
+            "rightArm": ["VP-66LR"],
+            "leftArm": ["VP-66LR"],
+            "rightBack": ["BML-G1/P20MLT-04"],
+            "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["VP-44D"],
+            "core": ["BD-011 MELANDER", "IA-C01C: EPHEMERA"],
+            "arms": ["AR-011 MELANDER"],
+            "legs": ["VP-422"],
+            "booster": ["ALULA/21E"],
+            "fcs": ["FCS-G2/P05"],
+            "generator": ["VP-20C", "VP-20D", "DF-GN-08 SAN-TAI", "AG-T-005 HOKUSHI", "VE-20B"],
+            "expansion": [],
+        }
+        res_pair = optimize_builds(owned=owned_en_pair, preset_id="pve_boss", top_k=1)
+        self.assertIsNone(res_pair["error"])
+        top = res_pair["builds"][0]
+        self.assertEqual(top["build"]["generator"], "VE-20B")
+        self.assertEqual(top["build"]["core"], "IA-C01C: EPHEMERA")
+
+        # Tank legs must also work cleanly inside expanded legs[:5] + pair scan
+        tank_res = optimize_builds(owned=None, preset_id="pve_tank", top_k=3)
+        self.assertIsNone(tank_res["error"])
+        self.assertEqual(tank_res["builds"][0]["build"]["booster"], "(NOTHING)")
+
+        # Full 231-part catalog benchmark must remain <= 1.2s
+        t0 = time.perf_counter()
+        full_res = optimize_builds(owned=None, preset_id="pve_auto", top_k=5)
+        elapsed = time.perf_counter() - t0
+        self.assertIsNone(full_res["error"])
+        self.assertEqual(len(full_res["builds"]), 5)
+        self.assertLessEqual(elapsed, 1.2, f"Full catalog optimize took {elapsed:.3f}s")
+
 
 class TestAPI(unittest.TestCase):
     def test_endpoints_direct(self) -> None:
