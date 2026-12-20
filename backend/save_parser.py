@@ -288,7 +288,7 @@ def parse_mission_sections(pt: bytes) -> tuple[dict[int, int], dict[int, int]]:
     return mission_flags, mission_achieve
 
 
-def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool, list[dict[str, Any]]]:
+def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool]:
     owned_all = {p for ps in owned.values() for p in ps}
     part_earliest_ch: dict[str, int] = {}
     for m in MISSIONS_LIST:
@@ -301,15 +301,10 @@ def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, boo
             if c not in part_earliest_ch:
                 part_earliest_ch[c] = m["chapter"]
 
-    clue_hits: list[dict[str, Any]] = []
     highest_clue_ch = 0
     for part, ch in part_earliest_ch.items():
         if part in owned_all and ch > highest_clue_ch:
             highest_clue_ch = ch
-    for m in MISSIONS_LIST:
-        clues = m.get("clue_parts") or []
-        if clues and any(c in owned_all and part_earliest_ch.get(c) == m["chapter"] for c in clues):
-            clue_hits.append(m)
 
     unique_count = len(owned_all)
     if unique_count >= 135:
@@ -323,8 +318,9 @@ def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, boo
     else:
         count_ch = 1
 
-    inferred_ch = max(highest_clue_ch, count_ch) if clue_hits else count_ch
-    return inferred_ch, bool(clue_hits), clue_hits
+    has_clues = highest_clue_ch > 0
+    inferred_ch = max(highest_clue_ch, count_ch) if has_clues else count_ch
+    return inferred_ch, has_clues
 
 
 def infer_mission_progress(
@@ -333,11 +329,6 @@ def infer_mission_progress(
     owned: dict[str, list[str]],
 ) -> dict[str, Any]:
     """Infer current/next campaign mission from save flags with inventory fallback."""
-    id_to_mission: dict[int, dict[str, Any]] = {}
-    for m in MISSIONS_LIST:
-        for mid in m.get("save_mission_ids", []):
-            id_to_mission[mid] = m
-
     cleared_list: list[dict[str, Any]] = []
     open_list: list[dict[str, Any]] = []
     seen_cleared: set[str] = set()
@@ -360,7 +351,7 @@ def infer_mission_progress(
             open_list.append(m)
             seen_open.add(m["id"])
 
-    inferred_ch, has_clues, clue_hits = _infer_chapter_from_inventory(owned)
+    inferred_ch, has_clues = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
 
     # Use Tier 1 save_flags when open or cleared flags align with inventory chapter

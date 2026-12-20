@@ -313,6 +313,13 @@ def score_build(
         terrain_tags = (mission.get("terrain") or {}).get("tags") or []
         if "tight_corridor" in terrain_tags and stats.get("homingWeaponCount", 0) >= 3:
             adj -= 0.03
+
+        if use_mission_preset and archetype_id:
+            pref_archs = mission.get("preferred_archetypes") or []
+            if archetype_id in pref_archs:
+                adj += 0.06
+            elif pref_archs:
+                adj -= 0.10
     elif preset_id == "pve_boss":
         if stats.get("meleeCount", 0) >= 1 and not is_tank:
             adj += 0.04
@@ -1373,7 +1380,7 @@ def _resolve_mission_context(
     mission = get_mission(mission_id)
     if mission and use_mission_preset:
         eff_preset = mission["preset_base"]
-        base_w = custom_weights if custom_weights is not None else mission["weights"]
+        base_w = custom_weights if custom_weights else mission["weights"]
         weights = resolve_weights(eff_preset, base_w)
     else:
         eff_preset = preset_id
@@ -1467,7 +1474,7 @@ def optimize_builds(
             base_sc = None
             if baseline_stats["valid"]:
                 base_sc = score_build(baseline_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
-                base_sc = round(base_sc + _required_weapon_bonus(current_build, list((mission or {}).get("required_weapons") or [])), 2)
+                base_sc = round(base_sc + _required_weapon_bonus(current_build, req_avail), 2)
                 if eff_preset == "pve_auto" and base_arch in lock_boosted:
                     base_sc = round(base_sc + 6.0, 2)
             baseline = {

@@ -205,20 +205,22 @@ function renderMissionStatus() {
   if (!state.missionId) {
     badge.textContent = "Chế độ Tự do";
     badge.className = "mission-badge";
-  } else if (state.missionSelectionMode === "auto" && mp) {
-    if (mp.confidence === "high") {
-      badge.textContent = "Nhận diện từ Save";
-      badge.className = "mission-badge high";
-    } else {
-      badge.textContent = "Ước lượng theo kho đồ (Tự chọn)";
-      badge.className = "mission-badge inferred";
-    }
+    noteEl.textContent = "Đang dùng Preset và trọng số tự do (không gắn với Mission).";
   } else {
-    badge.textContent = state.useMissionPreset ? "Đã chọn tay" : "Chọn tay + Preset riêng";
-    badge.className = "mission-badge manual";
+    if (state.missionSelectionMode === "auto" && mp) {
+      if (mp.confidence === "high") {
+        badge.textContent = "Nhận diện từ Save";
+        badge.className = "mission-badge high";
+      } else {
+        badge.textContent = "Ước lượng theo kho đồ (Tự chọn)";
+        badge.className = "mission-badge inferred";
+      }
+    } else {
+      badge.textContent = state.useMissionPreset ? "Đã chọn tay" : "Chọn tay + Preset riêng";
+      badge.className = "mission-badge manual";
+    }
+    noteEl.textContent = (mp && mp.note) || "Chọn một màn để phân tích lối build phù hợp.";
   }
-
-  noteEl.textContent = (mp && mp.note) || "Chọn một màn để phân tích lối build phù hợp.";
 
   if (state.missionSelectionMode === "manual" && recId && recId !== state.missionId) {
     btnSave.classList.remove("hidden");
@@ -235,7 +237,8 @@ function renderMissionStatus() {
       const pill = document.createElement("button");
       pill.type = "button";
       pill.className = "candidate-pill" + (state.missionId === cid ? " active" : "");
-      pill.textContent = `${m.code}: ${m.name}`;
+      const cycleTag = m.ng_cycle && m.ng_cycle !== "NG" ? ` [${m.ng_cycle}]` : "";
+      pill.textContent = `${m.code}: ${m.name}${cycleTag}`;
       pill.onclick = () => selectMission(cid, { mode: "manual", triggerOptimize: true });
       candWrap.appendChild(pill);
     }

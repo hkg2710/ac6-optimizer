@@ -2006,7 +2006,7 @@
     "weights": {"ap": 70, "speed": 80, "stagger": 90, "damage": 95, "en": 80, "stability": 70},
     "preferred_archetypes": ["pulse_breaker", "melee_rush", "energy_spec", "mid_kinetic"],
     "score_profile": {
-      "ammo_importance": "medium",
+      "ammo_importance": "high",
       "aoe_bonus": 0.01,
       "shield_break_bonus": 0.20,
       "vertical_bonus": 0.05,

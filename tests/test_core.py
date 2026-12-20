@@ -648,6 +648,8 @@ class TestMissionsCatalog(unittest.TestCase):
             self.assertEqual(set(db.keys()), {"kinetic", "energy", "explosive"})
             self.assertGreaterEqual(sum(db.values()), 0.95)
             self.assertLessEqual(sum(db.values()), 1.05)
+            if m["length"] == "long":
+                self.assertEqual(m["score_profile"]["ammo_importance"], "high", f"{m['id']} long must have ammo_importance=high")
 
         ch1_ids = {mid for m in MISSIONS_LIST if m["chapter"] == 1 for mid in m.get("save_mission_ids", [])}
         self.assertTrue({2010, 7900, 7920, 7970, 7980}.issubset(ch1_ids))
@@ -951,6 +953,40 @@ class TestMissionOptimizer(unittest.TestCase):
         up_mid = compute_shop_upgrades(mid_no_needle, mission_id="ch3_destroy_the_ice_worm")
         self.assertIsNone(up_mid["error"])
         self.assertIn("VE-60SNA", [u["part"] for u in up_mid["single_upgrades"]])
+
+    def test_empty_custom_weights_baseline_exclude_and_ice_worm_archetype_order(self) -> None:
+        from backend.missions import get_mission
+
+        balteus = get_mission("ch1_attack_the_watchpoint")
+        res_empty_w = optimize_builds(
+            DEMO_PRESETS["midgame"]["owned"],
+            custom_weights={},
+            mission_id="ch1_attack_the_watchpoint",
+        )
+        self.assertEqual(res_empty_w["weights"], {k: float(v) for k, v in balteus["weights"].items()})
+
+        # Excluded required weapon must not inflate baseline score
+        b_worm = dict(DEMO_PRESETS["full"]["equipped"])
+        r_exc = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            excluded=["VE-60SNA"],
+            current_build=b_worm,
+            mission_id="ch3_destroy_the_ice_worm",
+            top_k=1,
+        )
+        r_inc = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            excluded=[],
+            current_build=b_worm,
+            mission_id="ch3_destroy_the_ice_worm",
+            top_k=1,
+        )
+        self.assertAlmostEqual(r_inc["baseline"]["score"] - r_exc["baseline"]["score"], 40.0, delta=0.1)
+
+        # Ice Worm #1 build on midgame should be one of mission's preferred_archetypes
+        worm = get_mission("ch3_destroy_the_ice_worm")
+        r_worm = optimize_builds(DEMO_PRESETS["midgame"]["owned"], mission_id="ch3_destroy_the_ice_worm", top_k=3)
+        self.assertIn(r_worm["builds"][0]["archetype"], worm["preferred_archetypes"])
 
 
 if __name__ == "__main__":
