@@ -202,8 +202,9 @@ def api_check_save(path: str) -> dict[str, Any]:
 
 @app.post("/api/saves/upload")
 async def api_upload_save(file: UploadFile = File(...)) -> dict[str, Any]:
-    buf = await file.read()
-    if len(buf) > 100 * 1024 * 1024:
+    max_bytes = 100 * 1024 * 1024
+    buf = await file.read(max_bytes + 1)
+    if len(buf) > max_bytes:
         raise HTTPException(status_code=400, detail="File quá lớn (> 100 MB).")
     try:
         return parse_save_bytes(buf, source_label=file.filename or "uploaded.sl2")

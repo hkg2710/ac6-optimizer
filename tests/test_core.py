@@ -138,8 +138,9 @@ class TestSaveParser(unittest.TestCase):
         def sec(name: str, payload: bytes) -> bytes:
             return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
 
-        eq = bytearray(0x2B0)
+        eq = bytearray(0x2E0)
         struct.pack_into("<I", eq, 0xF0, 10010100)  # R-Arm: RF-024 TURNER
+        struct.pack_into("<I", eq, 0xF8, 10010100)  # R-Back Weapon Bay: RF-024 TURNER
         struct.pack_into("<I", eq, 0x134, 50000000) # Head: HD-011 MELANDER
         struct.pack_into("<I", eq, 0x138, 51000000) # Core: BD-011 MELANDER
         struct.pack_into("<I", eq, 0x13C, 52000000) # Arms: AR-011 MELANDER
@@ -149,6 +150,9 @@ class TestSaveParser(unittest.TestCase):
         struct.pack_into("<I", eq, 0x150, 70000000) # FCS: FCS-G1/P01
         struct.pack_into("<IIII", eq, 0x290, 0x08000001, 10010100, 1, 1)
         struct.pack_into("<IIII", eq, 0x2A0, 0x18000002, 0x10000000 | 50000000, 1, 2)
+        struct.pack_into("<IIII", eq, 0x2B0, 0x58000003, 0x50000000 | 65000000, 1, 3)
+        struct.pack_into("<IIII", eq, 0x2C0, 0x68000004, 0x60000000 | 60070400, 1, 4)
+        struct.pack_into("<IIII", eq, 0x2D0, 0x78000005, 0x70000000 | 70000000, 1, 5)
 
         gdm_payload = sec("EquipData", bytes(eq)) + sec("OsReinforce", b"\x01" + b"\x00" * 79)
         pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", gdm_payload))
@@ -167,7 +171,11 @@ class TestSaveParser(unittest.TestCase):
         self.assertTrue(parsed["md5_ok"])
         self.assertEqual(parsed["os_status"], "present_manual")
         self.assertEqual(parsed["equipped"]["rightArm"], "RF-024 TURNER")
+        self.assertEqual(parsed["equipped"]["rightBack"], "RF-024 TURNER")
         self.assertIn("HD-011 MELANDER", parsed["owned"]["head"])
+        self.assertIn("AG-J-098 JOSO", parsed["owned"]["generator"])
+        self.assertIn("BST-G1/P10", parsed["owned"]["booster"])
+        self.assertIn("FCS-G1/P01", parsed["owned"]["fcs"])
 
     def test_real_save_if_present(self) -> None:
         saves = discover_save_files()
@@ -453,10 +461,73 @@ class TestOptimizer(unittest.TestCase):
         an_tank = analyze_build(tank_melee, compute_ac_stats(tank_melee))
         self.assertIn("Tank", " ".join(i["text"] for i in an_tank["issues"]))
 
+    def test_tight_en_recovery_uses_low_en_booster_and_fcs(self) -> None:
+        tight_owned = {
+            "rightArm": ["VE-66LRA"],
+            "leftArm": ["VE-66LRA"],
+            "rightBack": ["VP-60LCS"],
+            "leftBack": ["VP-60LCS"],
+            "head": ["AH-J-124 BASHO"],
+            "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"],
+            "legs": ["LG-011 MELANDER"],
+            "booster": ["IB-C03B: NGI 001", "BST-G1/P10"],
+            "fcs": ["IB-C03F: WLT 001", "FCS-G1/P01"],
+            "generator": ["VP-20C"],
+            "expansion": [],
+        }
+        res = optimize_builds(tight_owned, preset_id="pve_auto")
+        self.assertIsNone(res["error"])
+        self.assertEqual(len(res["builds"]), 1)
+        self.assertEqual(res["builds"][0]["build"]["booster"], "BST-G1/P10")
+        self.assertEqual(res["builds"][0]["build"]["fcs"], "FCS-G1/P01")
+
+    def test_pve_auto_baseline_and_upgrade_scores_consistent(self) -> None:
+        opt = optimize_builds(owned=None, preset_id="pve_auto", locked={"rightArm": "VE-66LRB"}, top_k=1)
+        b0 = opt["builds"][0]["build"]
+        cmp_res = optimize_builds(
+            owned=None,
+            preset_id="pve_auto",
+            locked={"rightArm": "VE-66LRB"},
+            current_build=b0,
+            top_k=1,
+        )
+        self.assertEqual(cmp_res["builds"][0]["score"], cmp_res["baseline"]["score"])
+
+        up = compute_shop_upgrades(
+            DEMO_PRESETS["midgame"]["owned"],
+            preset_id="pve_auto",
+            locked={"rightArm": "VP-66LR"},
+        )
+        self.assertGreater(len(up["single_upgrades"]), 0)
+        for u in up["single_upgrades"]:
+            self.assertAlmostEqual(
+                u["new_score"],
+                round(up["owned_best"]["score"] + u["score_delta"], 2),
+                delta=0.02,
+            )
+
+    def test_negative_score_diversity_floor(self) -> None:
+        from backend.optimizer import _select_diverse
+        base_b = dict(DEMO_PRESETS["chapter1"]["equipped"])
+        b1 = {**base_b, "head": "HD-011 MELANDER"}
+        b2 = {**base_b, "head": "HD-012 MELANDER C3", "core": "BD-011 MELANDER"}
+        b3 = {**base_b, "head": "VP-44S", "core": "VP-40S"}
+        st = compute_ac_stats(base_b)
+        pool = [
+            (-10.0, b1, st, "melee_rush"),
+            (-11.0, b2, st, "mid_kinetic"),
+            (-12.0, b3, st, "energy_spec"),
+        ]
+        picked = _select_diverse(pool, top_k=3, prefer_archetype_spread=True)
+        self.assertEqual(len(picked), 3)
+
 
 class TestAPI(unittest.TestCase):
     def test_endpoints_direct(self) -> None:
-        from fastapi import HTTPException
+        import asyncio
+        import io
+        from fastapi import HTTPException, UploadFile
         from backend.main import (
             OptimizeRequest,
             UpgradesRequest,
@@ -465,6 +536,7 @@ class TestAPI(unittest.TestCase):
             api_load_save,
             api_optimize,
             api_upgrades,
+            api_upload_save,
             get_meta,
             serve_index,
         )
@@ -480,6 +552,10 @@ class TestAPI(unittest.TestCase):
         self.assertIn("single_upgrades", up)
         idx = serve_index()
         self.assertTrue(Path(idx.path).is_file())
+
+        with self.assertRaises(HTTPException) as bad_up:
+            asyncio.run(api_upload_save(UploadFile(filename="bad.sl2", file=io.BytesIO(b"INVALID"))))
+        self.assertEqual(bad_up.exception.status_code, 400)
 
         with self.assertRaises(HTTPException) as ctx:
             api_check_save(r"C:\Windows\System32\drivers\etc\hosts")

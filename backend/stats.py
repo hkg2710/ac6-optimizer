@@ -16,6 +16,17 @@ UNIT_SLOTS = ("rightArm", "leftArm", "rightBack", "leftBack")
 FRAME_SLOTS = ("head", "core", "arms", "legs")
 INNER_SLOTS = ("booster", "fcs", "generator")
 ALL_SLOTS = UNIT_SLOTS + FRAME_SLOTS + INNER_SLOTS + ("expansion",)
+SLOT_TO_KIND: dict[str, str] = {
+    **{s: "Unit" for s in UNIT_SLOTS},
+    "head": "Head",
+    "core": "Core",
+    "arms": "Arms",
+    "legs": "Legs",
+    "booster": "Booster",
+    "fcs": "FCS",
+    "generator": "Generator",
+    "expansion": "Expansion",
+}
 
 SINGLE_BULLET_RAPID_FIRE_UNITS = {
     "45-091 ORBT",
@@ -208,13 +219,9 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_is_melee_spec"] = bool(u.get("IsMeleeSpec"))
     res["_is_ranged_melee"] = u["Name"] in ("IA-C01W2: MOONLIGHT", "IA-C01W7: ML-REDSHIFT")
     res["_range"] = float(u.get("IdealRange") or u.get("EffectiveRange") or 0.0)
-    res["_ideal_range"] = float(u.get("IdealRange") or 0.0)
-    res["_effective_range"] = float(u.get("EffectiveRange") or 0.0)
     res["_atk_type"] = u.get("AttackType") or ""
     res["_wtype"] = u.get("WeaponType") or ""
-    res["_is_missile"] = ("Missile" in desc) or ("Missle" in desc)
     res["_is_homing"] = res["_wtype"] == "Homing"
-    res["_is_autonomous"] = any(k in desc for k in ("Orbit", "Drone", "Turret"))
     # Patch 1.09 catalog provides exact IsEnergyFirearmSpec (includes Moonlight & Aurora, excludes Coral/Missiles/Drones)
     res["_is_en_weapon"] = bool(u.get("IsEnergyFirearmSpec"))
     res["_is_vertical_kinetic"] = desc == "Vertical Missile Launcher"
@@ -258,7 +265,6 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     else:
         res["_range_band"] = "mid"
     res["_damage_mit"] = float(u.get("DamageMitigation") or 0.0) if is_shield else 0.0
-    res["_impact_damp"] = float(u.get("ImpactDampening") or 0.0) if is_shield else 0.0
     res["_recoil"] = float(u.get("Recoil") or 0.0)
     res["_rf_norm"] = 0.0 if math.isnan(rf) else rf
     # Continuous recoil pressure (rapid-fire / dual-trigger weapons where Arm RecoilControl matters)
@@ -334,7 +340,7 @@ class PartsCatalog:
             is_back = bool(part.get("LeftBack")) and not bool(part.get("LeftArm"))
             is_bay = bool(part.get("LeftBack")) and bool(part.get("LeftArm"))
             return is_back or (weapon_bay and is_bay)
-        return kind == ("FCS" if slot == "fcs" else slot.capitalize())
+        return kind == SLOT_TO_KIND.get(slot)
 
     def all_part_names_by_slot(self, weapon_bay: bool = True) -> dict[str, list[str]]:
         res: dict[str, list[str]] = {}
@@ -344,8 +350,7 @@ class PartsCatalog:
             elif slot == "expansion":
                 res[slot] = [p["Name"] for p in self.by_kind["Expansion"]]
             else:
-                kind = "FCS" if slot == "fcs" else slot.capitalize()
-                res[slot] = [p["Name"] for p in self.by_kind[kind]]
+                res[slot] = [p["Name"] for p in self.by_kind[SLOT_TO_KIND[slot]]]
         return res
 
     def serialize_catalog(self) -> dict[str, Any]:
@@ -681,7 +686,6 @@ def analyze_build(
     units = [CATALOG.get("Unit", build.get(s)) for s in UNIT_SLOTS]
     offensive = [u for u in units if u["Name"] != "(NOTHING)" and not u.get("_is_shield")]
     fcs = CATALOG.get("FCS", build.get("fcs"))
-    legs = CATALOG.get("Legs", build.get("legs"))
     booster = CATALOG.get("Booster", build.get("booster"))
 
     leg_type = stats.get("legType", "")

@@ -10,6 +10,7 @@ from .stats import (
     CATALOG,
     FRAME_SLOTS,
     INNER_SLOTS,
+    SLOT_TO_KIND,
     UNIT_SLOTS,
     analyze_build,
     compute_ac_stats,
@@ -446,7 +447,7 @@ def _build_candidates(
             name = locked[slot]
             if name != "(NOTHING)" and name in excluded:
                 raise ValueError(f"Part '{name}' ở slot '{slot}' đang vừa bị Khóa vừa nằm trong danh sách Loại trừ.")
-            kind = "Unit" if slot in UNIT_SLOTS else ("Expansion" if slot == "expansion" else ("FCS" if slot == "fcs" else slot.capitalize()))
+            kind = SLOT_TO_KIND[slot]
             part = CATALOG.get(kind, name)
             if not part or (name != "(NOTHING)" and (kind, name) not in CATALOG.by_kind_name):
                 raise ValueError(f"Part khóa không hợp lệ cho slot '{slot}': {name}")
@@ -464,8 +465,7 @@ def _build_candidates(
             elif slot == "expansion":
                 pool = [p["Name"] for p in CATALOG.by_kind["Expansion"]]
             else:
-                kind = "FCS" if slot == "fcs" else slot.capitalize()
-                pool = [p["Name"] for p in CATALOG.by_kind[kind]]
+                pool = [p["Name"] for p in CATALOG.by_kind[SLOT_TO_KIND[slot]]]
         else:
             base_names = _owned_for_slot(owned, slot, weapon_bay)
             if slot in UNIT_SLOTS:
@@ -477,8 +477,7 @@ def _build_candidates(
             elif slot == "expansion":
                 pool = [n for n in base_names if n in {p["Name"] for p in CATALOG.by_kind["Expansion"]}]
             else:
-                kind = "FCS" if slot == "fcs" else slot.capitalize()
-                valid_set = {p["Name"] for p in CATALOG.by_kind[kind]}
+                valid_set = {p["Name"] for p in CATALOG.by_kind[SLOT_TO_KIND[slot]]}
                 pool = [n for n in base_names if n in valid_set]
 
         pool = [n for n in pool if n not in excluded]
@@ -857,7 +856,6 @@ def _weapon_profile(weapons: tuple[str, str, str, str]) -> dict[str, Any]:
     firearm_dps = sum(u["_dps"] for u in off if not u.get("_is_melee") and not u.get("_is_homing"))
     lunging_melee = sum(1 for u in off if u.get("_is_melee") and not u.get("_is_ranged_melee"))
     homing_cnt = sum(1 for u in off if u.get("_is_homing"))
-    non_homing = [u for u in off if not u.get("_is_homing") and not u.get("_is_melee")]
     recoil_load = sum(u.get("_recoil_load", 0.0) for u in off)
     w_close = sum(u["_dps"] + u["_acc_ips"] for u in off if u.get("_range_band") in ("close", "melee"))
     w_mid = sum(u["_dps"] + u["_acc_ips"] for u in off if u.get("_range_band") == "mid")
@@ -871,7 +869,6 @@ def _weapon_profile(weapons: tuple[str, str, str, str]) -> dict[str, Any]:
         "firearm_dps": firearm_dps,
         "lunging_melee": lunging_melee,
         "homing_cnt": homing_cnt,
-        "non_homing_cnt": len(non_homing),
         "recoil_load": recoil_load,
         "w_close": w_close,
         "w_mid": w_mid,
@@ -1108,18 +1105,30 @@ def _optimize_frame_for_weapons(
                 continue
 
             if not seed_stats["valid"]:
-                # Try recovering feasibility with high-OutputAdj/light core, lightest arms/head, or higher-output generator
+                # Try recovering feasibility with high-OutputAdj/light core, lightest arms/head, higher-output generator, or low-EN booster/FCS
+                b_low_en = min(b_list, key=lambda b: (CATALOG.get("Booster", b).get("ENLoad", 0.0), CATALOG.get("Booster", b).get("Weight", 0.0)))
+                f_low_en = min(sel["fcs"], key=lambda f: (CATALOG.get("FCS", f).get("ENLoad", 0.0), CATALOG.get("FCS", f).get("Weight", 0.0)))
+                b_tries = [b_list[0]] if b_low_en == b_list[0] else [b_list[0], b_low_en]
+                f_tries = [sel["fcs"][0]] if f_low_en == sel["fcs"][0] else [sel["fcs"][0], f_low_en]
                 recovered = False
                 for g_try in ([gen_seed] + gens_out):
                     for c_try in ([seed_core, cores_out[0]] + cores_light[:2]):
                         for a_try in (sel["arms"][0], arms_light[0]):
-                            seed["generator"] = g_try
-                            seed["core"] = c_try
-                            seed["arms"] = a_try
-                            seed["head"] = heads_light[0]
-                            seed_stats = compute_ac_stats(seed, os_tuning)
-                            if seed_stats["valid"]:
-                                recovered = True
+                            for b_try in b_tries:
+                                for f_try in f_tries:
+                                    seed["generator"] = g_try
+                                    seed["core"] = c_try
+                                    seed["arms"] = a_try
+                                    seed["head"] = heads_light[0]
+                                    seed["booster"] = b_try
+                                    seed["fcs"] = f_try
+                                    seed_stats = compute_ac_stats(seed, os_tuning)
+                                    if seed_stats["valid"]:
+                                        recovered = True
+                                        break
+                                if recovered:
+                                    break
+                            if recovered:
                                 break
                         if recovered:
                             break
@@ -1212,6 +1221,7 @@ def _select_diverse(
 
     if prefer_archetype_spread and pool:
         top_score = pool[0][0]
+        floor = top_score * 0.78 if top_score >= 0 else top_score * 1.22
         # First take the strongest representative from each distinct archetype (within reasonable quality floor)
         for item in pool:
             if len(chosen) >= top_k:
@@ -1220,7 +1230,7 @@ def _select_diverse(
             sig = _build_signature(item[1])
             if sig in seen_sigs or aid in used_archs:
                 continue
-            if item[0] < top_score * 0.78 and len(chosen) >= 2:
+            if item[0] < floor and len(chosen) >= 2:
                 continue
             if all(_build_diff_count(item[1], c[1]) >= 2 for c in chosen):
                 chosen.append(item)
@@ -1240,6 +1250,22 @@ def _select_diverse(
                 seen_sigs.add(sig)
     chosen.sort(key=lambda x: x[0], reverse=True)
     return chosen
+
+
+def _infer_archetype_id(stats: dict[str, Any]) -> str:
+    if stats.get("paWeaponCount", 0) >= 1 and stats.get("maxPAInterference", 0) >= 450:
+        return "pulse_breaker"
+    if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
+        return "energy_spec"
+    if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("legType") != "Tank":
+        return "melee_rush"
+    if stats.get("legType") == "Tetrapod" and (stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1):
+        return "tetra_artillery"
+    if stats.get("legType") == "Tank":
+        return "tank_juggernaut"
+    if stats.get("homingWeaponCount", 0) >= 2 and stats.get("primaryRangeBand") in ("missile", "long"):
+        return "missile_kite"
+    return "mid_kinetic"
 
 
 def optimize_builds(
@@ -1282,22 +1308,28 @@ def optimize_builds(
                 "error": f"Không có part hợp lệ nào cho slot '{slot}' sau khi áp dụng bộ lọc/loại trừ.",
             }
 
+    lock_boosted = set(_detect_lock_boosted_archetypes(locked_clean))
     baseline = None
     baseline_stats = None
     if current_build and all(current_build.get(s) for s in ("head", "core", "arms", "legs", "fcs", "generator")):
         try:
             baseline_stats = compute_ac_stats(current_build, os_t)
+            base_arch = _infer_archetype_id(baseline_stats)
+            base_sc = None
+            if baseline_stats["valid"]:
+                base_sc = score_build(baseline_stats, weights, preset_id, archetype_id=base_arch)
+                if preset_id == "pve_auto" and base_arch in lock_boosted:
+                    base_sc = round(base_sc + 6.0, 2)
             baseline = {
                 "build": current_build,
                 "stats": baseline_stats,
-                "score": score_build(baseline_stats, weights, preset_id) if baseline_stats["valid"] else None,
+                "score": base_sc,
                 "analysis": analyze_build(current_build, baseline_stats, os_t),
             }
         except ValueError:
             baseline = None
 
     active_archetypes = _select_active_archetypes(cands, preset_id, locked_clean)
-    lock_boosted = set(_detect_lock_boosted_archetypes(locked_clean))
     all_results: list[tuple[float, dict[str, str | None], dict[str, Any], str | None]] = []
 
     loadouts_per_arch = 4 if len(active_archetypes) >= 4 else 6
@@ -1393,6 +1425,8 @@ def compute_shop_upgrades(
     base_arch = base.get("archetype")
     # Re-score without lock-affinity offset so single-part deltas are apples-to-apples
     base_score = score_build(base_stats, weights, preset_id, archetype_id=base_arch)
+    lock_boosted = set(_detect_lock_boosted_archetypes(locked_clean))
+    lock_offset = 6.0 if (preset_id == "pve_auto" and base_arch in lock_boosted) else 0.0
 
     try:
         all_cands = _build_candidates(None, locked_clean, excluded_set, allowed_legs, os_t["weapon_bay"])
@@ -1472,15 +1506,14 @@ def compute_shop_upgrades(
                 continue
             delta = round(best_sc - base_score, 2)
             if delta > 0.15:
-                kind = "Unit" if slot in UNIT_SLOTS else ("FCS" if slot == "fcs" else slot.capitalize())
-                part_meta = CATALOG.get(kind, name)
+                part_meta = CATALOG.get(SLOT_TO_KIND[slot], name)
                 upgrades_list.append({
                     "slot": slot,
                     "part": name,
                     "replaces": base_build.get(slot),
                     "description": part_meta.get("Description", ""),
                     "manufacturer": part_meta.get("Manufacturer", ""),
-                    "new_score": best_sc,
+                    "new_score": round(best_sc + lock_offset, 2),
                     "score_delta": delta,
                     "delta_ap": best_st["ap"] - base_stats["ap"],
                     "delta_speed": round(best_st["boostSpeed"] - base_stats["boostSpeed"], 1),
@@ -1491,30 +1524,41 @@ def compute_shop_upgrades(
 
     upgrades = sorted(upgrades_list, key=lambda x: x["score_delta"], reverse=True)[:max_upgrades]
 
-    dream_res = optimize_builds(
-        owned=None,
-        preset_id=preset_id,
-        custom_weights=custom_weights,
-        locked=locked,
-        excluded=excluded,
-        leg_types=leg_types,
-        os_tuning=os_tuning,
-        current_build=base_build,
-        top_k=1,
+    owns_all_catalog = all(
+        n in _owned_for_slot(owned, s, os_t["weapon_bay"])
+        for s in ALL_SLOTS
+        if s != "expansion"
+        for n in all_cands[s]
+        if n != "(NOTHING)"
     )
-    dream_build = dream_res["builds"][0] if dream_res["builds"] else None
-    if dream_build:
-        missing_parts = []
-        for s in ALL_SLOTS:
-            if s == "expansion":
-                continue
-            pname = dream_build["build"].get(s)
-            if not pname or pname == "(NOTHING)":
-                continue
-            own_s = _owned_for_slot(owned, s, os_t["weapon_bay"])
-            if pname not in own_s:
-                missing_parts.append({"slot": s, "part": pname})
-        dream_build["missing_parts"] = missing_parts
+    if owns_all_catalog:
+        dream_build = dict(base)
+        dream_build["missing_parts"] = []
+    else:
+        dream_res = optimize_builds(
+            owned=None,
+            preset_id=preset_id,
+            custom_weights=custom_weights,
+            locked=locked,
+            excluded=excluded,
+            leg_types=leg_types,
+            os_tuning=os_tuning,
+            current_build=base_build,
+            top_k=1,
+        )
+        dream_build = dream_res["builds"][0] if dream_res["builds"] else None
+        if dream_build:
+            missing_parts = []
+            for s in ALL_SLOTS:
+                if s == "expansion":
+                    continue
+                pname = dream_build["build"].get(s)
+                if not pname or pname == "(NOTHING)":
+                    continue
+                own_s = _owned_for_slot(owned, s, os_t["weapon_bay"])
+                if pname not in own_s:
+                    missing_parts.append({"slot": s, "part": pname})
+            dream_build["missing_parts"] = missing_parts
 
     return {
         "owned_best": base,
