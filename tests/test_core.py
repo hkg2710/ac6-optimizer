@@ -578,5 +578,55 @@ class TestAPI(unittest.TestCase):
         self.assertIn(ctx2.exception.status_code, (403, 404))
 
 
+class TestMissionsCatalog(unittest.TestCase):
+    def test_missions_catalog_schema_and_coverage(self) -> None:
+        from backend.missions import (
+            MISSION_CATALOG,
+            MISSIONS_LIST,
+            get_mission,
+            summarize_mission,
+            validate_missions_catalog,
+        )
+        from backend.optimizer import ARCHETYPES, PRESETS
+
+        self.assertEqual(validate_missions_catalog(), [])
+        self.assertGreaterEqual(len(MISSIONS_LIST), 55)
+        self.assertEqual({m["chapter"] for m in MISSIONS_LIST}, {1, 2, 3, 4, 5})
+        self.assertEqual({m["ng_cycle"] for m in MISSIONS_LIST}, {"NG", "NG+", "NG++"})
+        self.assertTrue(any(m.get("branch_group") for m in MISSIONS_LIST))
+
+        ids = [m["id"] for m in MISSIONS_LIST]
+        orders = [m["order"] for m in MISSIONS_LIST]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(orders), len(set(orders)))
+
+        for m in MISSIONS_LIST:
+            self.assertIn(m["length"], {"short", "medium", "long"})
+            self.assertIn(m["preset_base"], PRESETS)
+            self.assertTrue(m["preferred_archetypes"])
+            for aid in m["preferred_archetypes"]:
+                self.assertIn(aid, ARCHETYPES)
+            db = m["score_profile"]["defense_bias"]
+            self.assertEqual(set(db.keys()), {"kinetic", "energy", "explosive"})
+            self.assertGreaterEqual(sum(db.values()), 0.95)
+            self.assertLessEqual(sum(db.values()), 1.05)
+
+        ch1_ids = {mid for m in MISSIONS_LIST if m["chapter"] == 1 for mid in m.get("save_mission_ids", [])}
+        self.assertTrue({2010, 7900, 7920, 7970, 7980}.issubset(ch1_ids))
+
+        balteus = get_mission("ch1_attack_the_watchpoint")
+        self.assertIsNotNone(balteus)
+        self.assertGreater(balteus["score_profile"]["shield_break_bonus"], 0.0)
+
+        ice_worm = get_mission("ch3_destroy_the_ice_worm")
+        self.assertIsNotNone(ice_worm)
+        self.assertIn("VE-60SNA", ice_worm["required_weapons"])
+
+        self.assertIsNone(get_mission("unknown_mission"))
+        summary = summarize_mission(MISSION_CATALOG["ch1_attack_the_watchpoint"])
+        self.assertEqual(summary["id"], "ch1_attack_the_watchpoint")
+        self.assertIn("tactical_summary", summary)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
