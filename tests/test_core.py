@@ -72,6 +72,12 @@ class TestCatalogAndStats(unittest.TestCase):
         self.assertGreater(s1["dps"], s0["dps"])
         self.assertGreater(s1["directDps"], s0["directDps"])
         self.assertAlmostEqual(s1["effectiveAP"] / s0["effectiveAP"], 1.15, delta=0.01)
+        # Verify exact AC6 damage-reduction EHP formula: AP / ((2000 - Defense) / 1000)
+        expected_k = round(s0["ap"] / ((2000.0 - s0["defKinetic"]) / 1000.0))
+        self.assertEqual(s0["effectiveAPKinetic"], expected_k)
+        # Assault Boost EN consumption is unscaled by Core BoosterEfficiencyAdj
+        self.assertGreater(s0["abENConsumption"], 0)
+        self.assertAlmostEqual(s0["maxABDuration"], s0["enCapacity"] / s0["abENConsumption"], delta=0.2)
         # Non-finite values must not crash int()
         s_inf = compute_ac_stats(b, {"kinetic": float("inf")})
         self.assertEqual(s_inf["dps"], s0["dps"])
@@ -1207,6 +1213,243 @@ class TestMissionOptimizer(unittest.TestCase):
         worm = get_mission("ch3_destroy_the_ice_worm")
         r_worm = optimize_builds(DEMO_PRESETS["midgame"]["owned"], mission_id="ch3_destroy_the_ice_worm", top_k=3)
         self.assertIn(r_worm["builds"][0]["archetype"], worm["preferred_archetypes"])
+
+
+class TestLogicAuditRegressions(unittest.TestCase):
+    def test_stats_and_diagnostics_audit_fixes(self) -> None:
+        from backend.stats import classify_archetype
+
+        # A1-1 VP-60LT turret mag (3 turrets, not 3/10) with realistic PvE hit factor
+        vp60lt = CATALOG.get("Unit", "VP-60LT")
+        self.assertGreater(vp60lt["_dps"], 180.0)
+        self.assertLess(vp60lt["_dps"], 320.0)
+
+        # A1-2 Overheat Orbits without ATKHeatBuildup include cooldown downtime
+        orbt = CATALOG.get("Unit", "45-091 ORBT")
+        huxley = CATALOG.get("Unit", "BO-044 HUXLEY")
+        self.assertLess(orbt["_dps"], orbt["_atk"] * orbt["RapidFire"])
+        self.assertLess(huxley["_dps"], huxley["_atk"] * huxley["RapidFire"])
+
+        # A1-4 HMMR is melee but not lunging melee
+        hmmr = CATALOG.get("Unit", "44-143 HMMR")
+        self.assertTrue(hmmr["_is_melee"])
+        self.assertFalse(hmmr["_is_lunging_melee"])
+
+        # A1-8 EARSHOT (16 total) flagged low ammo; VE-60LCB (32 uncharged) not falsely flagged
+        self.assertTrue(CATALOG.get("Unit", "EARSHOT")["_is_low_ammo"])
+        self.assertFalse(CATALOG.get("Unit", "VE-60LCB")["_is_low_ammo"])
+
+        # A1-3 Hybrid missile lock check + long-range FCS warning
+        b_hyb = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "(NOTHING)",
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G2/P03MLT-06",
+            "fcs": "IA-C01F: OCELLUS",
+        }
+        an_hyb = analyze_build(b_hyb, compute_ac_stats(b_hyb))
+        self.assertTrue(any("Missile Lock" in x["text"] for x in an_hyb["issues"]))
+
+        b_lng = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "(NOTHING)",
+            "leftArm": "(NOTHING)",
+            "rightBack": "VE-60LCB",
+            "leftBack": "VE-60SNA",
+            "fcs": "IA-C01F: OCELLUS",
+        }
+        an_lng = analyze_build(b_lng, compute_ac_stats(b_lng))
+        self.assertTrue(any("Long Assist" in x["text"] for x in an_lng["issues"]))
+
+        # A1-6 Tank 75k-80k must not show Deadweight
+        b_t76 = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "legs": "EL-TL-11 FORTALEZA",
+            "booster": "(NOTHING)",
+            "rightArm": "DF-GA-08 HU-BEN",
+            "leftArm": "DF-GA-08 HU-BEN",
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "generator": "VP-20C",
+        }
+        st_t76 = compute_ac_stats(b_t76)
+        self.assertGreater(st_t76["totalWeight"], 75000)
+        self.assertLess(st_t76["totalWeight"], 80000)
+        self.assertNotEqual(st_t76["weightClass"], "Deadweight")
+        self.assertFalse(st_t76["isDeadweight"])
+
+        # A1-7 Empty weapon build warns; unknown unit name raises ValueError
+        b_emp = {**DEMO_PRESETS["full"]["equipped"], "rightArm": "(NOTHING)", "leftArm": "(NOTHING)", "rightBack": "(NOTHING)", "leftBack": "(NOTHING)"}
+        st_emp = compute_ac_stats(b_emp)
+        self.assertEqual(classify_archetype(st_emp), "empty")
+        self.assertTrue(analyze_build(b_emp, st_emp)["issues"])
+        with self.assertRaises(ValueError):
+            compute_ac_stats({**b_emp, "rightArm": "NO_SUCH_UNIT"})
+
+    def test_search_and_constraint_audit_fixes(self) -> None:
+        from backend.optimizer import _build_candidates, _select_active_archetypes
+
+        # A2-1 Weapon Bay >= 2 arm weapons with empty back allows (NOTHING)
+        owned_wb = {
+            "rightArm": ["LR-037 HARRIS", "VE-66LRA"], "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": [], "leftBack": ["BML-G1/P20MLT-04"],
+            "head": ["HC-2000 FINDER EYE"], "core": ["CC-2000 ORBITER"],
+            "arms": ["AC-2000 TOOL ARM"], "legs": ["NACHTREIHER/42E"],
+            "booster": ["BST-G1/P10"], "fcs": ["FCS-G1/P01"],
+            "generator": ["DF-GN-02 LING-TAI"], "expansion": [],
+        }
+        r_wb = optimize_builds(owned=owned_wb, os_tuning={"weapon_bay": True})
+        self.assertIsNone(r_wb["error"])
+        self.assertGreaterEqual(len(r_wb["builds"]), 1)
+
+        # A2-2 ArmsLoadLimit budget respected
+        r_arm = optimize_builds(owned=None, locked={"arms": "LAMMERGEIER/46F", "rightArm": "44-142 KRSV"}, preset_id="pve_tank")
+        self.assertIsNone(r_arm["error"])
+        self.assertGreaterEqual(len(r_arm["builds"]), 1)
+
+        # A2-3 Downstream locked slot Weight/EN reserved
+        owned_dl = {
+            "rightArm": ["DF-GA-08 HU-BEN", "VE-66LRB", "LR-037 HARRIS", "HG-003 COQUILLETT"],
+            "leftArm": ["DF-GA-08 HU-BEN", "VE-66LRB", "LR-037 HARRIS", "HG-003 COQUILLETT"],
+            "rightBack": ["EARSHOT", "VE-60LCB", "BML-G1/P31DUO-02"], "leftBack": ["VE-60LCB"],
+            "head": ["HC-2000 FINDER EYE"], "core": ["CC-2000 ORBITER"],
+            "arms": ["AC-2000 TOOL ARM"], "legs": ["NACHTREIHER/42E"],
+            "booster": ["BST-G1/P10"], "fcs": ["FCS-G1/P01"],
+            "generator": ["AG-J-098 JOSO"], "expansion": [],
+        }
+        r_dl = optimize_builds(owned=owned_dl, locked={"leftBack": "VE-60LCB"}, preset_id="pve_boss")
+        self.assertIsNone(r_dl["error"])
+        self.assertGreaterEqual(len(r_dl["builds"]), 1)
+
+        # A2-4 Lightweight generator VP-20S retained
+        r_gen = optimize_builds(
+            owned=None,
+            locked={
+                "legs": "NACHTREIHER/42E",
+                "rightArm": "DF-GA-08 HU-BEN", "leftArm": "SG-027 ZIMMERMAN",
+                "rightBack": "EARSHOT", "leftBack": "SONGBIRDS",
+            },
+            preset_id="pve_boss",
+        )
+        self.assertIsNone(r_gen["error"])
+        self.assertEqual(r_gen["builds"][0]["build"]["generator"], "VP-20S")
+
+        # A2-5 Low-EN head recovery
+        owned_h = {
+            "rightArm": ["SG-027 ZIMMERMAN"], "leftArm": ["HI-32: BU-TT/A"],
+            "rightBack": ["SONGBIRDS"], "leftBack": ["SI-24: SU-Q5"],
+            "head": ["HD-033M VERRILL", "LAMMERGEIER/44F", "DF-HD-08 TIAN-QIANG"],
+            "core": ["CC-2000 ORBITER"], "arms": ["AC-2000 TOOL ARM"],
+            "legs": ["NACHTREIHER/42E"], "booster": ["BST-G1/P10"],
+            "fcs": ["FCS-G1/P01"], "generator": ["DF-GN-02 LING-TAI"], "expansion": [],
+        }
+        r_h = optimize_builds(owned=owned_h)
+        self.assertIsNone(r_h["error"])
+        self.assertEqual(r_h["builds"][0]["build"]["head"], "DF-HD-08 TIAN-QIANG")
+
+        # A2-7 Dual-wield archetype activation
+        owned_dw = dict(DEMO_PRESETS["midgame"]["owned"])
+        owned_dw["rightArm"] = ["VP-66LR"]
+        owned_dw["leftArm"] = ["VP-66LR"]
+        owned_dw["rightBack"] = ["BML-G1/P20MLT-04"]
+        owned_dw["leftBack"] = ["BML-G1/P20MLT-04"]
+        owned_dw["generator"] = ["VE-20B", "VP-20C"]
+        archs_dw = _select_active_archetypes(_build_candidates(owned_dw, {}, set(), None, False), "pve_auto", {})
+        self.assertIn("energy_spec", archs_dw)
+        self.assertIn("missile_kite", archs_dw)
+
+        # A2-8 Locked legs respect allowed_leg_types
+        r_leg_conflict = optimize_builds(owned=None, locked={"legs": "LG-022T BORNEMISSZA"}, leg_types=["Bipedal"])
+        self.assertEqual(r_leg_conflict["builds"], [])
+        self.assertIsNotNone(r_leg_conflict["error"])
+
+    def test_scoring_mission_and_upgrade_audit_fixes(self) -> None:
+        from backend.missions import get_mission
+        from backend.optimizer import _pick_expansion, _resolve_mission_context, _unit_quick_score
+        from backend.save_parser import infer_mission_progress
+
+        # A2-6 dream_build >= single_upgrades[0] on shield missions
+        for mid in ("ch1_attack_the_watchpoint", "ch5_shut_down_the_closure_satellite", "ch5_destroy_the_drive_block"):
+            up = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], mission_id=mid)
+            self.assertGreaterEqual(up["dream_build"]["score"], up["single_upgrades"][0]["new_score"] - 0.01)
+
+        # A3-1 use_mission_preset=False respects pve_shield scoring
+        rs = optimize_builds(None, preset_id="pve_shield", mission_id="ch1_destroy_the_tester_ac", use_mission_preset=False, top_k=3)
+        self.assertGreaterEqual(rs["builds"][0]["stats"]["maxPAInterference"], 450)
+        self.assertEqual(rs["builds"][0]["archetype"], "pulse_breaker")
+
+        # A3-2 Ch2 inventory with Ch1 flags does not misclassify as Ch1 high confidence
+        ch2_owned = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
+        ch2_owned["rightArm"].append("SG-027 ZIMMERMAN")
+        ch2_owned["rightBack"].append("SONGBIRDS")
+        mp2 = infer_mission_progress({2010: 1, 7900: 1, 7920: 1, 7970: 1, 7980: 1}, {}, ch2_owned)
+        self.assertEqual(mp2["detection_mode"], "inventory_inferred")
+        self.assertEqual(mp2["inferred_chapter"], 2)
+
+        # A3-3 Exact score equality when re-evaluating returned builds as baseline
+        for kw in ({"preset_id": "pve_auto"}, {"mission_id": "ch1_attack_the_watchpoint"}):
+            res = optimize_builds(None, top_k=5, **kw)
+            for b in res["builds"]:
+                cmp_res = optimize_builds(None, current_build=b["build"], top_k=1, **kw)
+                self.assertEqual(b["score"], cmp_res["baseline"]["score"])
+
+        # A3-6 aoe_bonus applies on medium mission during quick scoring
+        m_esc = get_mission("ch1_escort_the_weaponized_mining_ship")
+        w_esc = {k: float(v) for k, v in m_esc["weights"].items()}
+        m_noaoe = {**m_esc, "score_profile": {**m_esc["score_profile"], "aoe_bonus": 0.0}}
+        self.assertGreater(
+            _unit_quick_score("Vvc-760PR", w_esc, m_esc["preset_base"], "mid_kinetic", mission=m_esc),
+            _unit_quick_score("Vvc-760PR", w_esc, m_esc["preset_base"], "mid_kinetic", mission=m_noaoe),
+        )
+
+        # A3-7 Partial custom_weights preserves unspecified mission weights
+        _, w_part, _ = _resolve_mission_context("pve_auto", {"ap": 100}, "ch1_attack_the_watchpoint", True)
+        balteus = get_mission("ch1_attack_the_watchpoint")
+        self.assertEqual(w_part["ap"], 100.0)
+        self.assertEqual(w_part["stagger"], float(balteus["weights"]["stagger"]))
+        self.assertEqual(w_part["speed"], float(balteus["weights"]["speed"]))
+
+        # A3-8 _pick_expansion keeps TERMINAL ARMOR for tank_juggernaut under pve_boss
+        self.assertEqual(
+            _pick_expansion(["ASSAULT ARMOR", "PULSE ARMOR", "TERMINAL ARMOR"], "pve_boss", None, archetype_id="tank_juggernaut"),
+            "TERMINAL ARMOR",
+        )
+
+    def test_weapon_bay_autoswap_and_honest_brute_dream_dominance(self) -> None:
+        from backend.optimizer import _canonicalize_bay_arms
+
+        # Heavier arm weapon auto-swaps to back slot when unlocked under Weapon Bay
+        w_in = ("DF-GA-08 HU-BEN", "HI-32: BU-TT/A", "HG-003 COQUILLETT", "BML-G1/P20MLT-04")
+        self.assertEqual(_canonicalize_bay_arms(w_in, {}, False), w_in)
+        self.assertEqual(
+            _canonicalize_bay_arms(w_in, {}, True),
+            ("HG-003 COQUILLETT", "HI-32: BU-TT/A", "DF-GA-08 HU-BEN", "BML-G1/P20MLT-04"),
+        )
+        self.assertEqual(_canonicalize_bay_arms(w_in, {"rightArm": "DF-GA-08 HU-BEN"}, True), w_in)
+        w_empty_back = ("SG-027 ZIMMERMAN", "HI-32: BU-TT/A", "(NOTHING)", "BML-G1/P20MLT-04")
+        self.assertEqual(_canonicalize_bay_arms(w_empty_back, {}, True), w_empty_back)
+
+        # Low-utility back launchers must not block dual Weapon Bay arm guns on shoulders
+        owned_util_back = {
+            "rightArm": ["RF-024 TURNER", "SG-027 ZIMMERMAN", "HG-003 COQUILLETT"],
+            "leftArm": ["RF-024 TURNER", "SG-027 ZIMMERMAN", "HG-003 COQUILLETT"],
+            "rightBack": [],
+            "leftBack": ["MA-T-223 KYORIKU", "MA-T-222 KYORAI"],
+            "head": ["HD-011 MELANDER"], "core": ["BD-011 MELANDER"],
+            "arms": ["AR-011 MELANDER"], "legs": ["LG-011 MELANDER"],
+            "booster": ["BST-G1/P10"], "fcs": ["FCS-G1/P01"], "generator": ["VP-20C"], "expansion": [],
+        }
+        r_util = optimize_builds(owned=owned_util_back, os_tuning={"weapon_bay": True}, preset_id="pve_boss")
+        self.assertIsNone(r_util["error"])
+        self.assertNotIn(r_util["builds"][0]["build"]["leftBack"], ("MA-T-223 KYORIKU", "MA-T-222 KYORAI"))
+
+        # ch3_eliminate_honest_brute: dream_build must beat single HMMR upgrade on midgame
+        up_hb = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], mission_id="ch3_eliminate_honest_brute")
+        self.assertGreaterEqual(up_hb["dream_build"]["score"], up_hb["single_upgrades"][0]["new_score"] - 0.01)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,8 @@ const STAT_ROWS = [
   ["qbENConsumption", "QB EN Consumption", false, 0],
   ["maxConsecQB", "Max Consecutive QB", true, 0],
   ["abSpeed", "Assault Boost Speed", true, 1],
+  ["abENConsumption", "AB EN Consumption / s", false, 0],
+  ["maxABDuration", "Max Assault Boost (s)", true, 1],
   ["upwardSpeed", "Upward Speed", true, 1],
   ["enCapacity", "EN Capacity", true, 0],
   ["enOutput", "EN Output", true, 0],
@@ -333,6 +335,15 @@ function renderLegTypes() {
       if (state.legTypes.has(lt)) {
         if (state.legTypes.size === 1) return; // keep at least one
         state.legTypes.delete(lt);
+        if (state.locked.legs) {
+          const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
+          if (!state.legTypes.has(legMeta.get(state.locked.legs))) {
+            const dropped = state.locked.legs;
+            delete state.locked.legs;
+            renderLockSelectors();
+            showToast(`Đã bỏ khóa chân ${dropped} (khác loại chân đã chọn).`);
+          }
+        }
       } else {
         state.legTypes.add(lt);
       }
@@ -380,7 +391,9 @@ function renderOsControls() {
   const expWrap = $("osExpansions");
   expWrap.innerHTML = "";
   const isDemo = Boolean(state.saveData && state.saveData.is_demo);
-  const activeExp = new Set(state.osTuning.expansions || []);
+  const activeExp = new Set(
+    isDemo ? (state.saveData.owned.expansion || []) : (state.osTuning.expansions || [])
+  );
   for (const item of (state.meta.catalog.Expansion || [])) {
     const lbl = document.createElement("label");
     const cb = document.createElement("input");
@@ -421,6 +434,10 @@ function getSlotOptions(slot) {
   const list = Array.from(owned).sort();
   if (["rightArm", "leftArm", "rightBack", "leftBack", "expansion"].includes(slot)) {
     list.push("(NOTHING)");
+  } else if (slot === "booster") {
+    const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
+    const hasTank = (state.saveData.owned.legs || []).some((n) => legMeta.get(n) === "Tank");
+    if (hasTank) list.push("(NOTHING)");
   }
   return list;
 }
@@ -442,6 +459,30 @@ function renderLockSelectors() {
       if (sel.value) {
         state.locked[slot] = sel.value;
         if (state.excluded.delete(sel.value)) renderExcludeTags();
+        const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
+        if (slot === "legs") {
+          const lt = legMeta.get(sel.value);
+          if (lt === "Tank" && state.locked.booster && state.locked.booster !== "(NOTHING)") {
+            delete state.locked.booster;
+            renderLockSelectors();
+            showToast("Chân Tank không dùng Booster rời — đã tự bỏ khóa Booster.");
+          } else if (lt && lt !== "Tank" && state.locked.booster === "(NOTHING)") {
+            delete state.locked.booster;
+            renderLockSelectors();
+            showToast("Chân thường cần Booster — đã tự bỏ khóa (NOTHING).");
+          }
+        } else if (slot === "booster" && state.locked.legs) {
+          const lt = legMeta.get(state.locked.legs);
+          if (sel.value === "(NOTHING)" && lt !== "Tank") {
+            delete state.locked.legs;
+            renderLockSelectors();
+            showToast("Khóa Booster = (NOTHING) chỉ hợp lệ với chân Tank — đã bỏ khóa chân.");
+          } else if (sel.value !== "(NOTHING)" && lt === "Tank") {
+            delete state.locked.legs;
+            renderLockSelectors();
+            showToast("Khóa Booster rời không dùng với chân Tank — đã bỏ khóa chân.");
+          }
+        }
       } else {
         delete state.locked[slot];
       }

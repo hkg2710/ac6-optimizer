@@ -299,7 +299,7 @@
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.08,
       "tank_penalty": 0.07,
-      "defense_bias": {"kinetic": 0.20, "energy": 0.65, "explosive": 0.15}
+      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
     },
     "tactical_summary": "Màn đặc trưng leo cao trên sa mạc. Tránh Tank nặng ì ạch; ưu tiên Upward Speed, EN Capacity dồi dào và súng tầm trung bắn chính xác các điểm yếu."
   },
@@ -520,7 +520,7 @@
     "recommended_traits": ["vertical_mobility", "ammo_sustain", "explosive_damage"],
     "preset_base": "pve_mission",
     "weights": {"ap": 70, "speed": 70, "stagger": 85, "damage": 85, "en": 80, "stability": 65},
-    "preferred_archetypes": ["tetra_artillery", "missile_kite", "melee_rush", "mid_kinetic"],
+    "preferred_archetypes": ["tetra_artillery", "melee_rush", "mid_kinetic", "energy_spec"],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.04,
@@ -748,7 +748,7 @@
     "recommended_traits": ["mobility", "vertical_mobility"],
     "preset_base": "pve_mission",
     "weights": {"ap": 50, "speed": 95, "stagger": 65, "damage": 70, "en": 85, "stability": 50},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush", "missile_kite"],
+    "preferred_archetypes": ["mid_kinetic", "melee_rush", "energy_spec"],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.02,
@@ -844,7 +844,7 @@
     "clue_parts": ["VE-66LRB", "LR-037 HARRIS"],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "tight_corridor"],
+      "tags": ["vertical", "tight_corridor"],
       "summary": "Thành phố đổ nát xen lẫn tường chắn cao, kết bằng trận đánh trong sân hẹp."
     },
     "enemies": {
@@ -860,7 +860,7 @@
     "recommended_traits": ["ammo_sustain", "ap_sustain", "stagger_punish"],
     "preset_base": "pve_mission",
     "weights": {"ap": 75, "speed": 70, "stagger": 85, "damage": 85, "en": 75, "stability": 70},
-    "preferred_archetypes": ["mid_kinetic", "energy_spec", "melee_rush", "tank_juggernaut"],
+    "preferred_archetypes": ["mid_kinetic", "energy_spec", "pulse_breaker", "melee_rush", "tank_juggernaut"],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.04,
@@ -1280,7 +1280,7 @@
       "summary": "Đồng băng mênh mông rộng lớn, cần lướt nhanh để căn góc trước mặt đầu Sâu băng."
     },
     "enemies": {
-      "tags": ["gimmick_boss", "pulse_shield"],
+      "tags": ["gimmick_boss"],
       "summary": "Boss khổng lồ ICE WORM có khiên Coral bọc quanh thân và đàn drone/tên lửa Coral."
     },
     "boss": {
@@ -1296,7 +1296,7 @@
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.05,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
       "defense_bias": {"kinetic": 0.20, "energy": 0.50, "explosive": 0.30}
@@ -1339,7 +1339,7 @@
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.20, "energy": 0.60, "explosive": 0.20}
+      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
     },
     "tactical_summary": "Chú trọng kháng Energy tốt và EN Capacity/QB mượt để né tia laser dọc giếng trước khi dứt điểm lõi Nepenthes."
   },
@@ -1756,7 +1756,7 @@
     "clue_parts": ["AH-J-124/RC JAILBREAK"],
     "length": "medium",
     "terrain": {
-      "tags": ["tight_corridor", "open_sky"],
+      "tags": ["tight_corridor", "vertical"],
       "summary": "Ống cống hẹp rồi mở ra khu xưởng xác AC cũ."
     },
     "enemies": {
@@ -1923,7 +1923,7 @@
     "required_weapons": [],
     "recommended_traits": ["aerial_mobility", "stagger_punish", "burst_damage"],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 85, "stagger": 90, "damage": 95, "en": 40, "stability": 65},
+    "weights": {"ap": 65, "speed": 85, "stagger": 90, "damage": 95, "en": 0, "stability": 65},
     "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec", "missile_kite"],
     "score_profile": {
       "ammo_importance": "low",
@@ -2108,7 +2108,7 @@
     "clue_parts": ["IB-C03W2: WLT 101"],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "tight_corridor"],
+      "tags": ["open_sky", "vertical"],
       "summary": "Thân tàu Xylem kết hợp các khoang máy và sân boong ngoài."
     },
     "enemies": {
@@ -2146,7 +2146,7 @@
     "branch_group": null,
     "save_mission_ids": [],
     "clue_parts": ["IB-C03W3: NGI 006", "IB-C03W4: NGI 028"],
-    "length": "medium",
+    "length": "long",
     "terrain": {
       "tags": ["open_sky", "vertical"],
       "summary": "Không gian vũ trụ mênh mông đối đầu trùm cuối 3 giai đoạn."

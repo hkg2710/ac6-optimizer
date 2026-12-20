@@ -290,15 +290,16 @@ def parse_mission_sections(pt: bytes) -> tuple[dict[int, int], dict[int, int]]:
 
 def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool]:
     owned_all = {p for ps in owned.values() for p in ps}
+    # Starter weapons should not escalate chapter inference
+    starter_ignore = {"HI-32: BU-TT/A", "HC-2000 FINDER EYE", "RF-024 TURNER"}
     part_earliest_ch: dict[str, int] = {}
     for m in MISSIONS_LIST:
+        if m.get("ng_cycle") != "NG":
+            continue
         for c in m.get("clue_parts") or []:
-            if m.get("ng_cycle") == "NG":
-                if c not in part_earliest_ch or m["chapter"] < part_earliest_ch[c]:
-                    part_earliest_ch[c] = m["chapter"]
-    for m in MISSIONS_LIST:
-        for c in m.get("clue_parts") or []:
-            if c not in part_earliest_ch:
+            if c in starter_ignore:
+                continue
+            if c not in part_earliest_ch or m["chapter"] < part_earliest_ch[c]:
                 part_earliest_ch[c] = m["chapter"]
 
     highest_clue_ch = 0
@@ -354,19 +355,25 @@ def infer_mission_progress(
     inferred_ch, has_clues = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
 
-    # Use Tier 1 save_flags when open or cleared flags align with inventory chapter
+    # Use Tier 1 save_flags only when mapped IDs actually cover the inventory's chapter
+    mapped_chapters = {m["chapter"] for m in MISSIONS_LIST if m.get("save_mission_ids")}
     max_cleared_ch = max((m["chapter"] for m in cleared_list), default=0)
     max_open_ch = max((m["chapter"] for m in open_list), default=0)
-    open_matches_inv = bool(open_list) and inferred_ch <= max_open_ch + 1
-    cleared_matches_inv = bool(cleared_list) and not open_list and inferred_ch <= max_cleared_ch + 1
+    open_matches_inv = bool(open_list) and (
+        inferred_ch <= max_open_ch or (inferred_ch in mapped_chapters and inferred_ch <= max_open_ch + 1)
+    )
+    cleared_matches_inv = bool(cleared_list) and not open_list and (
+        inferred_ch <= max_cleared_ch or (inferred_ch in mapped_chapters and inferred_ch <= max_cleared_ch + 1)
+    )
     if open_matches_inv or cleared_matches_inv:
         open_sorted = sorted(open_list, key=lambda x: x["order"])
+        cleared_sorted = sorted(cleared_list, key=lambda x: x["order"])
         if open_sorted:
             rec = open_sorted[0]
         else:
-            max_order = max(m["order"] for m in cleared_list)
+            max_order = max(m["order"] for m in cleared_sorted)
             ng_after = [m for m in MISSIONS_LIST if m["ng_cycle"] == "NG" and m["order"] > max_order]
-            rec = ng_after[0] if ng_after else cleared_list[-1]
+            rec = ng_after[0] if ng_after else cleared_sorted[-1]
 
         candidates: list[str] = []
         for m in [rec, *open_sorted]:

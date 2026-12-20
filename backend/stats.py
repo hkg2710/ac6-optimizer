@@ -179,13 +179,22 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             if heat_per_shot > 0:
                 mag_size = max(bullet_group, (math.ceil(1000.0 / heat_per_shot) - 1) * bullet_group)
                 reload_time = cool_delay + heat_per_shot * (mag_size / bullet_group) / cool
+            elif heat <= 0.0:
+                # Deployable Orbits (ORBT, HUXLEY) omit ATKHeatBuildup in catalog JSON; model active burst + overheat cooldown.
+                active_time = 4.5
+                mag_size = max(bullet_group, round(active_time * rf) * bullet_group)
+                reload_time = cool_delay + 1000.0 / cool
 
     dps = 0.0
     ips = 0.0
     acc_ips = 0.0
     if not is_shield:
         if not math.isnan(rf) and rf > 0:
-            group_mag = mag_size / bullet_group if not math.isnan(mag_size) and mag_size > 0 else 1.0
+            # Laser Turret MagazineRounds counts deployed turrets (3), not individual turret bolts (10).
+            if desc == "Laser Turret" and not math.isnan(mag_size) and mag_size > 0:
+                group_mag = mag_size
+            else:
+                group_mag = mag_size / bullet_group if not math.isnan(mag_size) and mag_size > 0 else 1.0
             mag_dump = (group_mag - 1.0) / rf if group_mag > 1.0 else 0.0
             den = 0.0
             if not math.isnan(reload_time):
@@ -221,10 +230,12 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             dps = atk * 0.25
             ips = imp * 0.25
             acc_ips = acc * 0.25
-        # Utility/puddle launchers and slow active/cluster missiles rarely land 100% of theoretical damage on moving targets
+        # Utility/puddle launchers, turrets, and slow active/cluster missiles rarely land 100% on moving targets
         pve_hit_factor = 1.0
         if desc in ("Napalm Bomb Launcher", "Pulse Shield Launcher", "Jamming Bomb Launcher"):
             pve_hit_factor = 0.5
+        elif desc == "Laser Turret":
+            pve_hit_factor = 0.4
         elif desc == "Active Homing Missile Launcher":
             pve_hit_factor = 0.72
         elif desc == "Cluster Missile Launcher":
@@ -246,6 +257,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_is_melee"] = bool(u.get("IsMeleeSpec")) or is_melee
     res["_is_melee_spec"] = bool(u.get("IsMeleeSpec"))
     res["_is_ranged_melee"] = u["Name"] in ("IA-C01W2: MOONLIGHT", "IA-C01W7: ML-REDSHIFT")
+    res["_is_lunging_melee"] = res["_is_melee"] and not res["_is_ranged_melee"] and desc != "Plasma Thrower"
     res["_atk_type"] = u.get("AttackType") or ""
     res["_wtype"] = u.get("WeaponType") or ""
     res["_is_homing"] = res["_wtype"] == "Homing"
@@ -285,7 +297,11 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         not is_shield
         and not res["_is_melee"]
         and total_rounds > 0.0
-        and ((total_rounds / chg_ammo) <= 14.0 or (desc == "Laser Cannon" and total_rounds <= 24.0))
+        and (
+            total_rounds <= 18.0
+            or (chg_ammo > 1.0 and (total_rounds / chg_ammo) <= 10.0)
+            or (desc == "Laser Cannon" and total_rounds <= 24.0)
+        )
     )
     if is_shield:
         res["_range_band"] = "shield"
@@ -435,6 +451,10 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     if not (fcs and gen) or (not is_tank and (not booster or booster.get("Name") == "(NOTHING)")):
         raise ValueError("Thiếu Inner part hợp lệ (Booster/FCS/Generator).")
 
+    for s in UNIT_SLOTS:
+        uname = build.get(s)
+        if uname and uname != "(NOTHING)" and ("Unit", uname) not in CATALOG.by_kind_name:
+            raise ValueError(f"Vũ khí không hợp lệ ở slot '{s}': {uname}")
     units = [CATALOG.get("Unit", build.get(s)) for s in UNIT_SLOTS]
 
     weight_units = sum(u.get("Weight", 0.0) for u in units)
@@ -463,10 +483,12 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     def_x = head["AntiExplosiveDefense"] + core["AntiExplosiveDefense"] + arms["AntiExplosiveDefense"] + legs["AntiExplosiveDefense"]
 
     # OS Tuning ACS Dynamic Deflection Control reduces incoming damage by up to 15%
+    # AC6 incoming damage multiplier is (2000 - Defense) / 1000
     mit_mult = 1.0 + (os_t["mitigation"] * OS_STEP_PCT["mitigation"]) / 100.0
-    eff_ap_k = ap * def_k / 1000.0 * mit_mult
-    eff_ap_e = ap * def_e / 1000.0 * mit_mult
-    eff_ap_x = ap * def_x / 1000.0 * mit_mult
+    eff_ap_k, eff_ap_e, eff_ap_x = (
+        ap / max(0.1, (2000.0 - d) / 1000.0) * mit_mult
+        for d in (def_k, def_e, def_x)
+    )
     eff_ap_avg = (eff_ap_k + eff_ap_e + eff_ap_x) / 3.0
 
     # Slight durability bonus for equipped shield
@@ -505,7 +527,9 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         [(0.0, 1.0), (0.5, 1.1), (1.0, 1.3), (3.0, 3.0), (5.0, 3.5)],
     )
     qb_en = src["QBENConsumption"] * (2.0 - core["BoosterEfficiencyAdj"] / 100.0)
+    ab_en = float(src.get("ABENConsumption") or 0.0)
     en_capacity = gen["ENCapacity"]
+    max_ab_duration = en_capacity / ab_en if ab_en > 0 else 0.0
     en_supply_eff = 100.0 if en_shortfall else piecewise_linear(
         en_output - total_en_load,
         [(0.0, 1500.0), (1800.0, 9000.0), (3500.0, 16500.0)],
@@ -563,10 +587,12 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         # FCS range-band synergy
         if u.get("_is_homing"):
             syn = 0.75 + 0.0025 * (fcs["MissileLockCorrection"] + fcs["MultiLockCorrection"]) * 0.5
-        elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
+        elif u.get("_is_lunging_melee"):
             syn = 0.8 + 0.002 * fcs["CloseRangeAssist"] + 0.001 * (melee_boost / 5.0)
         elif u.get("_is_ranged_melee"):
             syn = 0.82 + 0.002 * fcs["MediumRangeAssist"]
+        elif u.get("_is_melee"):
+            syn = 0.8 + 0.002 * fcs["CloseRangeAssist"]
         else:
             rng = u.get("_range", 200.0)
             if rng < 140:
@@ -587,8 +613,10 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     fcs_avg = (fcs["CloseRangeAssist"] + fcs["MediumRangeAssist"] + fcs["LongRangeAssist"]) / 3.0
     offensive_units = [u for u in units if u["Name"] != "(NOTHING)" and not u.get("_is_shield")]
     melee_count = sum(1 for u in offensive_units if u.get("_is_melee"))
-    lunging_melee_count = sum(1 for u in offensive_units if u.get("_is_melee") and not u.get("_is_ranged_melee"))
+    lunging_melee_count = sum(1 for u in offensive_units if u.get("_is_lunging_melee"))
     homing_count = sum(1 for u in offensive_units if u.get("_is_homing"))
+    shield_count = sum(1 for u in units if u.get("_is_shield"))
+    vertical_kinetic_count = sum(1 for u in offensive_units if u.get("_is_vertical_kinetic"))
     aoe_count = sum(1 for u in offensive_units if u.get("_has_aoe"))
     low_ammo_count = sum(1 for u in offensive_units if u.get("_is_low_ammo"))
     hard_stance_count = sum(1 for u in offensive_units if u.get("_has_hard_stance"))
@@ -606,10 +634,10 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     en_weapon_ratio = (en_spec_dps / sum(u["_dps"] for u in offensive_units)) if offensive_units and sum(u["_dps"] for u in offensive_units) > 0 else 0.0
     recoil_load = sum(u.get("_recoil_load", 0.0) for u in offensive_units)
 
-    # Weight class breakpoints (dsaBOSS Weight Classes / Leg Types guides)
+    # Weight class breakpoints (dsaBOSS Weight Classes / Leg Types guides); Tanks have no deadweight cliff
     if total_weight < 65000.0:
         weight_class = "Lightweight"
-    elif total_weight <= 75000.0:
+    elif total_weight <= 75000.0 or (is_tank and total_weight < 80000.0):
         weight_class = "Midweight"
     elif total_weight < 80000.0:
         weight_class = "Deadweight"
@@ -656,6 +684,8 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "hoverQBSpeed": hover_qb_speed,
         "maxConsecQB": max_consec_qb,
         "abSpeed": round(ab_speed, 1),
+        "abENConsumption": round(ab_en),
+        "maxABDuration": round(max_ab_duration, 1),
         "upwardSpeed": round(upward_speed, 1),
         "meleeBoost": round(melee_boost, 1),
         "enCapacity": round(en_capacity),
@@ -696,6 +726,8 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "meleeCount": melee_count,
         "lungingMeleeCount": lunging_melee_count,
         "homingWeaponCount": homing_count,
+        "shieldCount": shield_count,
+        "verticalKineticCount": vertical_kinetic_count,
         "aoeWeaponCount": aoe_count,
         "lowAmmoCount": low_ammo_count,
         "hardStanceCount": hard_stance_count,
@@ -712,6 +744,39 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     }
 
 
+ARCHETYPE_DISPLAY_LABELS: dict[str, str] = {
+    "empty": "Chưa trang bị vũ khí",
+    "pulse_breaker": "Phá Pulse Shield (Pulse)",
+    "energy_spec": "Hỏa lực Energy (EN Firearm Spec)",
+    "tank_juggernaut": "Tank Càn quét (Brute-Force)",
+    "melee_rush": "Cận chiến Stagger & Melee Punish",
+    "tetra_artillery": "Tetrapod Hover Pháo hạng nặng",
+    "missile_kite": "Cơ động Missile / AoE Pressure",
+    "mid_kinetic": "Đa năng Tầm trung (All-Rounder)",
+}
+
+
+def classify_archetype(stats: dict[str, Any]) -> str:
+    """Single source of truth for classifying an AC build into its canonical archetype ID."""
+    if stats.get("equippedUnitCount", 0) == 0:
+        return "empty"
+    if stats.get("paWeaponCount", 0) >= 2 or (
+        stats.get("maxPAInterference", 0) >= 450 and stats.get("lungingMeleeCount", 0) == 0
+    ):
+        return "pulse_breaker"
+    if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
+        return "energy_spec"
+    if stats.get("legType") == "Tank":
+        return "tank_juggernaut"
+    if stats.get("lungingMeleeCount", 0) >= 1:
+        return "melee_rush"
+    if stats.get("legType") == "Tetrapod" and (stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1):
+        return "tetra_artillery"
+    if stats.get("homingWeaponCount", 0) >= 2 and stats.get("hardStanceCount", 0) == 0:
+        return "missile_kite"
+    return "mid_kinetic"
+
+
 def analyze_build(
     build: dict[str, str | None],
     stats: dict[str, Any],
@@ -726,26 +791,14 @@ def analyze_build(
     leg_type = stats.get("legType", "")
     gen_type = stats.get("generatorType", "")
 
-    # Classify archetype / core idea
-    if stats.get("paWeaponCount", 0) >= 1 and stats.get("maxPAInterference", 0) >= 450:
-        archetype = "Phá Pulse Shield (Pulse)"
-    elif leg_type == "Tank":
-        archetype = "Tank Càn quét (Brute-Force)"
-    elif stats.get("lungingMeleeCount", 0) >= 1:
-        archetype = "Cận chiến Stagger & Melee Punish"
-    elif stats.get("enWeaponRatio", 0.0) >= 0.45:
-        archetype = "Hỏa lực Energy (EN Firearm Spec)"
-    elif leg_type == "Tetrapod" and (stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1):
-        archetype = "Tetrapod Hover Pháo hạng nặng"
-    elif stats.get("homingWeaponCount", 0) >= 2 and stats.get("primaryRangeBand") in ("missile", "long"):
-        archetype = "Cơ động Missile / AoE Pressure"
-    elif stats.get("primaryRangeBand") == "close":
-        archetype = "Áp sát Phá Stagger Cận chiến"
-    else:
-        archetype = "Đa năng Tầm trung (All-Rounder)"
+    archetype_id = classify_archetype(stats)
+    archetype = ARCHETYPE_DISPLAY_LABELS.get(archetype_id, ARCHETYPE_DISPLAY_LABELS["mid_kinetic"])
 
     strengths: list[str] = []
     issues: list[dict[str, str]] = []
+
+    if stats.get("equippedUnitCount", 0) == 0:
+        issues.append({"severity": "warn", "text": "Chưa trang bị vũ khí nào trên cả 4 slot."})
 
     # Hard validity errors
     if stats.get("overburdened"):
@@ -788,7 +841,12 @@ def analyze_build(
                     "severity": "warn",
                     "text": f"Vũ khí tầm trung (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Medium Assist chỉ {fcs['MediumRangeAssist']} — nên dùng P05 / WLT 001 / TALBOT.",
                 })
-        elif stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
+            elif avg_rng >= 260 and fcs["LongRangeAssist"] < 50:
+                issues.append({
+                    "severity": "warn",
+                    "text": f"Vũ khí tầm xa (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Long Assist chỉ {fcs['LongRangeAssist']} — nên dùng VE-21A / VE-21B / WLT 001.",
+                })
+        if stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
             issues.append({
                 "severity": "tip",
                 "text": f"Build dùng nhiều Missile/Drone nhưng FCS {fcs['Name']} khóa hơi chậm (Missile Lock {fcs['MissileLockCorrection']}) — cân nhắc P10SLT / P12SML.",
@@ -832,7 +890,7 @@ def analyze_build(
         if leg_type == "Tank":
             issues.append({
                 "severity": "warn",
-                "text": "Chân Tank không có Booster (Melee Thrust = 0), rất khó áp sát tung đòn Melee cận chiến — nên dùng chân Bipedal/RJ hoặc đổi sang súng/pháo.",
+                "text": "Chân Tank không có Booster rời nên khó lướt áp sát để chém Melee — nên dùng chân Bipedal/RJ hoặc đổi sang súng/pháo.",
             })
         elif booster and booster.get("Name") != "(NOTHING)":
             m_thrust = float(booster.get("MeleeAttackThrust") or 0.0)

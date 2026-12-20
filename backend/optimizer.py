@@ -14,6 +14,7 @@ from .stats import (
     SLOT_TO_KIND,
     UNIT_SLOTS,
     analyze_build,
+    classify_archetype,
     compute_ac_stats,
     normalize_os_tuning,
 )
@@ -156,7 +157,9 @@ def score_build(
     is_tank = leg_type == "Tank"
     is_tetra = leg_type == "Tetrapod"
 
-    s_ap = stats["effectiveAP"] / NORM_REF["effectiveAP"] + 0.08 * (stats["shieldMitigation"] / 100.0)
+    ap_ratio = stats["effectiveAP"] / NORM_REF["effectiveAP"]
+    # Soft-compress extreme Tank AP above 1.0 so AP weight stays balanced against mobility/offense
+    s_ap = (ap_ratio if ap_ratio <= 1.0 else 1.0 + 0.45 * (ap_ratio - 1.0)) + 0.08 * (stats["shieldMitigation"] / 100.0)
     s_stab = (stats["attitudeStability"] / NORM_REF["stability"]) + 0.12 * (stats["attitudeRecovery"] / 150.0)
 
     # Mobility: Tetrapod hover speed + QB duration matter in real play; Tank upward/QB reload lag matters
@@ -179,13 +182,16 @@ def score_build(
 
     # Coral generators operate by redlining rather than passive Supply Efficiency
     if stats.get("generatorType") == "Coral":
-        redline_factor = max(0.3, 1.15 - stats.get("enRedlineDelay", 3.5) / 4.2)
+        redline_factor = max(0.35, 1.25 - stats.get("enRedlineDelay", 3.5) / 4.2)
         post_ratio = min(1.0, stats.get("postRecoveryENSupply", 0) / max(1.0, stats["enCapacity"]))
         sup_adj_bonus = 0.08 if stats.get("coreSupplyAdj", 100) >= 106 else 0.0
-        s_en = 0.35 * (stats["enCapacity"] / NORM_REF["enCapacity"]) + 0.35 * post_ratio + 0.30 * redline_factor + sup_adj_bonus
+        sup_pen = 0.0 if stats["enSupplyEfficiency"] >= 2500 else -0.08 * (1.0 - stats["enSupplyEfficiency"] / 2500.0)
+        s_en = 0.35 * (stats["enCapacity"] / NORM_REF["enCapacity"]) + 0.35 * post_ratio + 0.30 * redline_factor + sup_adj_bonus + sup_pen
     else:
+        eff_ratio = stats["enSupplyEfficiency"] / NORM_REF["enSupply"]
+        eff_score = eff_ratio if eff_ratio <= 1.0 else 1.0 + 0.25 * (eff_ratio - 1.0)
         s_en = (
-            0.50 * (stats["enSupplyEfficiency"] / NORM_REF["enSupply"])
+            0.50 * eff_score
             + 0.25 * (stats["enCapacity"] / NORM_REF["enCapacity"])
             + 0.25 * max(0.0, 1.25 - stats["fullRechargeTime"] / NORM_REF["fullRecharge"])
         )
@@ -204,9 +210,9 @@ def score_build(
     # Synergy & real-assembly adjustments (grounded in playlist guides)
     adj = 0.0
 
-    # 1. Weight breakpoint: avoid 75k-80k deadweight cliff on non-Tank builds
+    # 1. Weight breakpoint: avoid 75k-80k deadweight cliff on non-Tank builds (scaled by speed priority)
     if stats.get("isDeadweight"):
-        adj -= 0.08
+        adj -= 0.08 * min(1.0, max(0.0, weights["speed"] / 65.0))
 
     # 2. Firing-stance penalty on Biped / RJ (max 1 hard-stance weapon for punish)
     eff_stance = stats.get("effectiveFiringStance", 0)
@@ -245,7 +251,10 @@ def score_build(
         elif not is_tank and stats.get("meleeBoost", 0.0) < 280.0:
             adj -= 0.02
 
-    non_melee_firearms = max(0, stats["equippedUnitCount"] - stats.get("meleeCount", 0) - stats.get("homingWeaponCount", 0))
+    non_melee_firearms = max(
+        0,
+        stats["equippedUnitCount"] - stats.get("meleeCount", 0) - stats.get("homingWeaponCount", 0) - stats.get("shieldCount", 0),
+    )
     if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < 80:
         # Low Firearm Spec arms (BASHO 53, WRECKER 26) hurt tracking whenever ranged guns/lasers do the work
         if stats.get("primaryRangeBand") in ("mid", "long") or is_en_focused:
@@ -262,7 +271,7 @@ def score_build(
         over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"]) - 1.0)
         adj -= 0.035 * over_ratio
 
-    # 6. Mission-specific profile (replaces generic preset bonuses to avoid double-stacking)
+    # 6. Mission-specific profile vs user-selected preset (avoid double-stacking)
     if mission:
         sp = mission.get("score_profile") or {}
         db = sp.get("defense_bias") or {}
@@ -274,94 +283,96 @@ def score_build(
             )
             adj += 0.06 * ((mission_eff_ap - stats["effectiveAP"]) / NORM_REF["effectiveAP"])
 
-        ammo_imp = sp.get("ammo_importance", "medium")
-        if ammo_imp == "high" or mission.get("length") == "long":
-            if stats.get("lowAmmoCount", 0) >= 2:
-                adj -= 0.14
-            elif stats.get("lowAmmoCount", 0) == 1:
-                adj -= 0.05
-        elif ammo_imp == "medium" and stats.get("lowAmmoCount", 0) >= 2:
-            adj -= 0.05
-
-        aoe_b = float(sp.get("aoe_bonus", 0.0))
-        if aoe_b > 0.0 and stats.get("aoeWeaponCount", 0) >= 1:
-            adj += aoe_b * min(1.5, 0.7 + 0.3 * stats["aoeWeaponCount"])
-
-        sh_b = float(sp.get("shield_break_bonus", 0.0))
-        if sh_b > 0.0:
-            pa = stats.get("maxPAInterference", 0.0)
-            if pa >= 450.0:
-                adj += sh_b * 1.15
-            elif pa >= 200.0:
-                adj += sh_b * 0.85
-            elif pa >= 140.0:
-                adj += sh_b * 0.35
-            elif sh_b >= 0.12:
-                adj -= 0.12
-
-        vert_b = float(sp.get("vertical_bonus", 0.0))
-        if vert_b > 0.0:
-            vert_delta = max(-0.5, min(1.2, (stats.get("upwardSpeed", 250.0) - 260.0) / 140.0))
-            adj += vert_b * vert_delta
-            if is_tetra and stats.get("hoverSpeed"):
-                adj += min(0.03, vert_b * 0.4)
-
-        tank_pen = float(sp.get("tank_penalty", 0.0))
-        if not use_mission_preset and preset_id == "pve_tank":
-            if is_tank:
-                adj += 0.12
-        elif tank_pen > 0.0 and is_tank and eff_boost < 325.0:
-            adj -= tank_pen
-
         terrain_tags = (mission.get("terrain") or {}).get("tags") or []
-        if "tight_corridor" in terrain_tags and stats.get("homingWeaponCount", 0) >= 3:
-            adj -= 0.03
+        if "tight_corridor" in terrain_tags:
+            if stats.get("homingWeaponCount", 0) >= 3:
+                adj -= 0.03
+            if stats.get("verticalKineticCount", 0) >= 1:
+                adj -= 0.08 * stats["verticalKineticCount"]
 
-        if use_mission_preset and archetype_id:
-            pref_archs = mission.get("preferred_archetypes") or []
-            if archetype_id in pref_archs:
+        if use_mission_preset:
+            ammo_imp = sp.get("ammo_importance", "medium")
+            if ammo_imp == "high" or mission.get("length") == "long":
+                if stats.get("lowAmmoCount", 0) >= 2:
+                    adj -= 0.14
+                elif stats.get("lowAmmoCount", 0) == 1:
+                    adj -= 0.05
+            elif ammo_imp == "medium" and stats.get("lowAmmoCount", 0) >= 2:
+                adj -= 0.05
+
+            aoe_b = float(sp.get("aoe_bonus", 0.0))
+            if aoe_b > 0.0 and stats.get("aoeWeaponCount", 0) >= 1:
+                adj += aoe_b * min(1.5, 0.7 + 0.3 * stats["aoeWeaponCount"])
+
+            sh_b = float(sp.get("shield_break_bonus", 0.0))
+            if sh_b > 0.0:
+                pa = stats.get("maxPAInterference", 0.0)
+                if pa >= 450.0:
+                    adj += sh_b * 1.15
+                elif pa >= 200.0:
+                    adj += sh_b * 0.85
+                elif pa >= 140.0:
+                    adj += sh_b * 0.35
+                elif sh_b >= 0.12:
+                    adj -= 0.12
+
+            vert_b = float(sp.get("vertical_bonus", 0.0))
+            if vert_b > 0.0:
+                vert_delta = max(-0.5, min(1.2, (stats.get("upwardSpeed", 250.0) - 260.0) / 140.0))
+                adj += vert_b * vert_delta
+                if is_tetra and stats.get("hoverSpeed"):
+                    adj += min(0.03, vert_b * 0.4)
+
+            tank_pen = float(sp.get("tank_penalty", 0.0))
+            if tank_pen > 0.0 and is_tank and eff_boost < 325.0:
+                adj -= tank_pen
+
+            if archetype_id:
+                pref_archs = mission.get("preferred_archetypes") or []
+                if archetype_id in pref_archs:
+                    adj += 0.06
+                elif pref_archs:
+                    adj -= 0.10
+
+    if (not mission) or (not use_mission_preset):
+        if preset_id == "pve_boss":
+            if stats.get("meleeCount", 0) >= 1 and not is_tank:
+                adj += 0.04
+            if is_tank and eff_boost < 320.0:
+                adj -= 0.07
+            if eff_boost >= 325.0:
+                adj += 0.03
+        elif preset_id == "pve_mission":
+            if stats.get("aoeWeaponCount", 0) >= 1:
+                adj += 0.04
+            if stats.get("lowAmmoCount", 0) >= 2:
+                adj -= 0.11
+            elif stats.get("lowAmmoCount", 0) == 1:
+                adj -= 0.04
+            if eff_boost >= 325.0:
+                adj += 0.04
+            elif is_tank and eff_boost < 310.0:
+                adj -= 0.05
+        elif preset_id == "pve_tank":
+            if is_tank:
+                adj += 0.12 if mission else 0.10
+            elif is_tetra and stats["totalWeight"] >= 80000:
+                adj += 0.04
+            if archetype_id == "tank_juggernaut":
+                adj += 0.07
+        elif preset_id == "pve_shield":
+            if stats.get("maxPAInterference", 0.0) >= 450.0:
+                adj += 0.24
+            elif stats.get("maxPAInterference", 0.0) >= 200.0:
+                adj += 0.16
+            elif stats.get("maxPAInterference", 0.0) >= 140.0:
                 adj += 0.06
-            elif pref_archs:
-                adj -= 0.10
-    elif preset_id == "pve_boss":
-        if stats.get("meleeCount", 0) >= 1 and not is_tank:
-            adj += 0.04
-        if is_tank and eff_boost < 320.0:
-            # Heavy tanks struggle to chase fast vertical bosses / S-Rank timers
-            adj -= 0.07
-        if eff_boost >= 325.0:
-            adj += 0.03
-    elif preset_id == "pve_mission":
-        if stats.get("aoeWeaponCount", 0) >= 1:
-            adj += 0.04
-        if stats.get("lowAmmoCount", 0) >= 2:
-            adj -= 0.11
-        elif stats.get("lowAmmoCount", 0) == 1:
-            adj -= 0.04
-        if eff_boost >= 325.0:
-            adj += 0.04
-        elif is_tank and eff_boost < 310.0:
-            adj -= 0.05
-    elif preset_id == "pve_tank":
-        if is_tank:
-            adj += 0.10
-        elif is_tetra and stats["totalWeight"] >= 80000:
-            adj += 0.04
-        if archetype_id == "tank_juggernaut":
-            adj += 0.07
-    elif preset_id == "pve_shield":
-        if stats.get("maxPAInterference", 0.0) >= 450.0:
-            adj += 0.24
-        elif stats.get("maxPAInterference", 0.0) >= 200.0:
-            adj += 0.16
-        elif stats.get("maxPAInterference", 0.0) >= 140.0:
-            adj += 0.06
-        else:
-            adj -= 0.15
-        if archetype_id == "pulse_breaker" and stats.get("maxPAInterference", 0.0) >= 200.0:
-            adj += 0.06
-        if stats.get("directDps", 0.0) >= 1700.0:
-            adj += 0.04
+            else:
+                adj -= 0.15
+            if archetype_id == "pulse_breaker" and stats.get("maxPAInterference", 0.0) >= 200.0:
+                adj += 0.14
+            if stats.get("directDps", 0.0) >= 1700.0:
+                adj += 0.04
 
     if archetype_id == "tetra_artillery":
         if is_tetra:
@@ -486,11 +497,18 @@ def _pick_expansion(
     preset_id: str,
     locked_exp: str | None,
     archetype_id: str | None = None,
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
 ) -> str:
     if locked_exp is not None:
         return locked_exp
-    if preset_id in ("pve_tank", "pve_shield", "pve_boss"):
-        pref = PRESETS[preset_id]["preferred_expansion"]
+    sh_b = float(((mission or {}).get("score_profile") or {}).get("shield_break_bonus", 0.0))
+    if mission and use_mission_preset and sh_b >= 0.08:
+        pref = "ASSAULT ARMOR"
+    elif preset_id == "pve_tank" or archetype_id == "tank_juggernaut":
+        pref = "TERMINAL ARMOR"
+    elif preset_id == "pve_shield":
+        pref = "ASSAULT ARMOR"
     elif archetype_id and archetype_id in ARCHETYPES:
         pref = ARCHETYPES[archetype_id]["preferred_expansion"]
     else:
@@ -541,6 +559,8 @@ def _build_candidates(
                 continue
             if not CATALOG.can_fit_slot(part, slot, weapon_bay):
                 raise ValueError(f"Part '{name}' không thể gắn vào slot '{slot}' với cấu hình hiện tại.")
+            if slot == "legs" and allowed_leg_types and part.get("LegType") not in allowed_leg_types:
+                raise ValueError(f"Chân khóa '{name}' ({part.get('LegType')}) không nằm trong bộ lọc loại chân hiện tại.")
             cands[slot] = [name]  # type: ignore[list-item]
             continue
 
@@ -573,17 +593,39 @@ def _build_candidates(
 
         cands[slot] = sorted(pool)
 
-    if weapon_bay:
+    if weapon_bay and owned is not None:
         for arm_s, back_s in (("rightArm", "rightBack"), ("leftArm", "leftBack")):
-            for s, other in ((back_s, arm_s), (arm_s, back_s)):
-                if s not in locked and "(NOTHING)" not in cands[s]:
-                    if len(cands[s]) <= 1 and set(cands[s]).issubset(set(cands[other])):
-                        cands[s].append("(NOTHING)")
+            if back_s not in locked and "(NOTHING)" not in cands[back_s]:
+                if not owned.get(back_s) or set(cands[back_s]).issubset(set(cands[arm_s])):
+                    cands[back_s].append("(NOTHING)")
+            if arm_s not in locked and "(NOTHING)" not in cands[arm_s]:
+                if len(cands[arm_s]) <= 1 and set(cands[arm_s]).issubset(set(cands[back_s])):
+                    cands[arm_s].append("(NOTHING)")
     if locked.get("booster") == "(NOTHING)":
         cands["legs"] = [n for n in cands["legs"] if CATALOG.get("Legs", n).get("LegType") == "Tank"]
     elif locked.get("booster"):
         cands["legs"] = [n for n in cands["legs"] if CATALOG.get("Legs", n).get("LegType") != "Tank"]
     return cands
+
+
+def _pa_quick_bonus(
+    u: dict[str, Any],
+    preset_id: str,
+    mission: dict[str, Any] | None,
+    use_mission_preset: bool,
+) -> float:
+    pa = u.get("_pa_interference", 0.0)
+    if pa < 140.0:
+        return 0.0
+    mult = 1.15 if pa >= 450.0 else (0.85 if pa >= 200.0 else 0.35)
+    if mission and use_mission_preset:
+        sh_b = float((mission.get("score_profile") or {}).get("shield_break_bonus", 0.0))
+        if sh_b <= 0.0:
+            return 0.0
+        return 130.0 * mult * min(1.5, sh_b / 0.16)
+    if preset_id == "pve_shield" and ((not mission) or (not use_mission_preset)):
+        return 120.0 * mult
+    return 0.0
 
 
 def _unit_quick_score(
@@ -592,6 +634,8 @@ def _unit_quick_score(
     preset_id: str = "pve_mission",
     archetype_id: str | None = None,
     mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
+    include_pa_bonus: bool = True,
 ) -> float:
     if name == "(NOTHING)":
         return -50.0
@@ -609,26 +653,31 @@ def _unit_quick_score(
 
     # Universal PvE sanity adjustments
     if u.get("_is_vertical_kinetic"):
-        score -= 140.0  # Hits ceilings indoors
+        terrain_tags = ((mission or {}).get("terrain") or {}).get("tags") or []
+        if "tight_corridor" in terrain_tags:
+            score -= 140.0  # Hits ceilings indoors
+        elif not mission:
+            score -= 60.0
     if u.get("_is_low_pve_utility"):
         score -= 110.0
     if mission:
         sp = mission.get("score_profile") or {}
         if name in (mission.get("required_weapons") or []):
             score += 240.0
-        if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
-            if u.get("_is_low_ammo"):
-                score -= 85.0
-            if u.get("_has_aoe"):
-                score += 40.0 * (1.0 + float(sp.get("aoe_bonus", 0.0)) * 5.0)
-        sh_b = float(sp.get("shield_break_bonus", 0.0))
-        if sh_b >= 0.08 and u.get("_pa_interference", 0.0) >= 200.0:
-            score += 130.0 * min(1.5, u["_pa_interference"] / 500.0) * (sh_b / 0.16)
-    elif preset_id == "pve_mission":
+        if use_mission_preset:
+            if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
+                if u.get("_is_low_ammo"):
+                    score -= 85.0
+            aoe_b = float(sp.get("aoe_bonus", 0.0))
+            if aoe_b > 0.0 and u.get("_has_aoe"):
+                score += 40.0 * (1.0 + aoe_b * 5.0)
+    if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
         if u.get("_is_low_ammo"):
             score -= 65.0
         if u.get("_has_aoe"):
             score += 28.0
+    if include_pa_bonus:
+        score += _pa_quick_bonus(u, preset_id, mission, use_mission_preset)
 
     # Archetype-specific weapon affinity
     desc = u.get("Description") or ""
@@ -637,10 +686,12 @@ def _unit_quick_score(
     melee_punish_bonus = min(75.0, (chg_atk * (u["_dh_adj"] / 100.0)) / 120.0) if u.get("_is_melee") else 0.0
 
     if archetype_id == "melee_rush":
-        if u.get("_is_melee") and not u.get("_is_ranged_melee"):
+        if u.get("_is_lunging_melee"):
             # Agile melee rush favors true blades/bunkers over stationary Whip/Chainsaw trap on fast bosses
-            whip_adj = -35.0 if desc == "Plasma Thrower" else (-20.0 if name == "WB-0010 DOUBLE TROUBLE" else 25.0)
+            whip_adj = -20.0 if name == "WB-0010 DOUBLE TROUBLE" else 25.0
             score += 90.0 + melee_punish_bonus + whip_adj
+        elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
+            score += 35.0
         elif u.get("_range_band") == "close":
             score += 55.0 + 0.08 * u["_acc_ips"]
         elif u.get("_is_homing") and not u.get("_has_hard_stance"):
@@ -666,7 +717,8 @@ def _unit_quick_score(
         elif u.get("_atk_type") == "Energy":
             score += 35.0
         elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
-            score -= 55.0
+            # Plasma Thrower (HMMR) works as a ranged defensive whip without breaking Energy Spec builds
+            score += 0.0 if desc == "Plasma Thrower" else -55.0
         else:
             score -= 45.0
     elif archetype_id == "tetra_artillery":
@@ -688,18 +740,16 @@ def _unit_quick_score(
             score -= 70.0
     elif archetype_id == "pulse_breaker":
         if u.get("_pa_interference", 0.0) >= 450.0:
-            score += 155.0
+            score += 155.0 if include_pa_bonus else 25.0
         elif u.get("_pa_interference", 0.0) >= 200.0:
-            score += 120.0
+            score += 120.0 if include_pa_bonus else 15.0
         elif u.get("_is_melee") and name != "WB-0010 DOUBLE TROUBLE":
             score += 35.0 + melee_punish_bonus
         elif u["_dh_adj"] >= 180.0 or u["_acc_ips"] >= 200.0:
             score += 35.0
 
-    if not mission:
-        if preset_id == "pve_shield" and u.get("_pa_interference", 0.0) >= 200.0 and archetype_id != "melee_rush":
-            score += 120.0 * min(1.5, u["_pa_interference"] / 500.0)
-        elif preset_id == "pve_boss" and u.get("_is_melee") and archetype_id not in ("tank_juggernaut", "missile_kite", "mid_kinetic"):
+    if ((not mission) or (not use_mission_preset)) and preset_id == "pve_boss":
+        if u.get("_is_melee") and archetype_id not in ("tank_juggernaut", "missile_kite", "mid_kinetic"):
             score += 15.0 + 0.3 * melee_punish_bonus
 
     return score
@@ -716,7 +766,8 @@ def _estimate_capacity_budget(
     if not leg_names:
         leg_names = list(all_legs)
     if not leg_names or not cands.get("generator") or not cands.get("core"):
-        return {"weapon_weight_cap": 1e9, "weapon_en_cap": 1e9, "min_non_unit_weight": 0.0}
+        arms_cap = max((CATALOG.get("Arms", a)["ArmsLoadLimit"] for a in cands.get("arms", [])), default=1e9)
+        return {"weapon_weight_cap": 1e9, "weapon_en_cap": 1e9, "arms_weight_cap": arms_cap, "min_non_unit_weight": 0.0}
 
     leg_objs = [CATALOG.get("Legs", n) for n in leg_names]
     min_common_w = 0.0
@@ -743,11 +794,13 @@ def _estimate_capacity_budget(
 
     weapon_weight_cap = max(l["LoadLimit"] - leg_bst_w(l) for l in leg_objs) - min_common_w
     weapon_en_cap = max_en_output - min(l["ENLoad"] + leg_bst_en(l) for l in leg_objs) - min_common_en
+    arms_weight_cap = max((CATALOG.get("Arms", a)["ArmsLoadLimit"] for a in cands.get("arms", [])), default=1e9)
     min_non_unit_w = min(l["Weight"] + leg_bst_w(l) for l in leg_objs) + min_common_w
 
     return {
         "weapon_weight_cap": max(0.0, weapon_weight_cap),
         "weapon_en_cap": max(0.0, weapon_en_cap),
+        "arms_weight_cap": max(0.0, arms_weight_cap),
         "min_non_unit_weight": min_non_unit_w,
     }
 
@@ -760,6 +813,7 @@ def _generate_weapon_loadouts(
     archetype_id: str | None = None,
     locked: dict[str, str | None] | None = None,
     mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
 ) -> list[tuple[str, str, str, str]]:
     """Beam-search diverse, synergistic 4-weapon loadouts for the target archetype."""
     locked = locked or {}
@@ -773,12 +827,42 @@ def _generate_weapon_loadouts(
     req_weapons = set((mission or {}).get("required_weapons") or [])
     budget = _estimate_capacity_budget(cands, archetype_id)
 
+    # Reserve Weight / EN / ArmsLoad for locked slots downstream so earlier slots don't starve them
+    locked_rem_w = [
+        sum(CATALOG.get("Unit", locked[s]).get("Weight", 0.0) for s in UNIT_SLOTS[i + 1 :] if locked.get(s))
+        for i in range(len(UNIT_SLOTS))
+    ]
+    locked_rem_en = [
+        sum(CATALOG.get("Unit", locked[s]).get("ENLoad", 0.0) for s in UNIT_SLOTS[i + 1 :] if locked.get(s))
+        for i in range(len(UNIT_SLOTS))
+    ]
+    locked_left_arm_w = CATALOG.get("Unit", locked["leftArm"]).get("Weight", 0.0) if locked.get("leftArm") else 0.0
+
+    def is_arm_only_bay_weapon(name: str) -> bool:
+        u = CATALOG.get("Unit", name)
+        return name != "(NOTHING)" and bool(u.get("RightArm") or u.get("LeftArm")) and not u.get("_is_melee")
+
     ranked: dict[str, list[str]] = {}
     for slot in UNIT_SLOTS:
         pool = list(cands[slot])
-        pool.sort(key=lambda n: _unit_quick_score(n, weights, preset_id, archetype_id, mission=mission), reverse=True)
+        pool.sort(
+            key=lambda n: _unit_quick_score(n, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset),
+            reverse=True,
+        )
         top = pool[:10]
         if len(pool) > 10:
+            # Ensure non-PA punishers/stagger weapons also stay visible on shield missions
+            non_pa = [
+                n for n in sorted(
+                    pool,
+                    key=lambda n: _unit_quick_score(
+                        n, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset, include_pa_bonus=False
+                    ),
+                    reverse=True,
+                )
+                if n not in top
+            ][:4]
+            top.extend(non_pa)
             light = sorted(pool, key=lambda n: CATALOG.get("Unit", n).get("Weight", 0.0) + CATALOG.get("Unit", n).get("ENLoad", 0.0) * 8.0)[:4]
             for n in light:
                 if n not in top:
@@ -788,28 +872,45 @@ def _generate_weapon_loadouts(
                     top.append(req)
         ranked[slot] = top if top else ["(NOTHING)"]
 
-    def is_arm_only_bay_weapon(name: str) -> bool:
-        u = CATALOG.get("Unit", name)
-        return name != "(NOTHING)" and bool(u.get("RightArm") or u.get("LeftArm")) and not u.get("_is_melee")
+    terrain_tags = ((mission or {}).get("terrain") or {}).get("tags") or []
+    tight_corridor = "tight_corridor" in terrain_tags
+    dedicated_back_cnt = {
+        bs: sum(
+            1 for n in cands[bs]
+            if n != "(NOTHING)"
+            and not is_arm_only_bay_weapon(n)
+            and not CATALOG.get("Unit", n).get("_is_low_pve_utility")
+            and not (tight_corridor and CATALOG.get("Unit", n).get("_is_vertical_kinetic"))
+        )
+        for bs in ("rightBack", "leftBack")
+    }
 
     beam: list[tuple[float, tuple[str, ...]]] = [(0.0, ())]
-    beam_width = 36
+    beam_width = 40
     for idx, slot in enumerate(UNIT_SLOTS):
         next_beam: list[tuple[float, tuple[str, ...]]] = []
+        bay_cap = 2 if dedicated_back_cnt.get(slot, 0) < 2 else 1
         for acc_score, combo in beam:
             cur_stance = sum(1 for n in combo if CATALOG.get("Unit", n).get("_has_hard_stance"))
-            cur_lunging = sum(
-                1 for n in combo
-                if CATALOG.get("Unit", n).get("_is_melee") and not CATALOG.get("Unit", n).get("_is_ranged_melee")
-            )
+            cur_lunging = sum(1 for n in combo if CATALOG.get("Unit", n).get("_is_lunging_melee"))
             cur_shotguns = sum(1 for n in combo if CATALOG.get("Unit", n).get("Description") == "Shotgun")
             cur_bay_guns = sum(
                 1 for s_i, n in enumerate(combo)
                 if UNIT_SLOTS[s_i] in ("rightBack", "leftBack") and is_arm_only_bay_weapon(n)
             )
             cur_pulse = sum(1 for n in combo if CATALOG.get("Unit", n).get("_pa_interference", 0.0) >= 200.0)
+            cur_low_ammo = sum(1 for n in combo if CATALOG.get("Unit", n).get("_is_low_ammo"))
+            cur_max_pa_bonus = max(
+                (_pa_quick_bonus(CATALOG.get("Unit", n), preset_id, mission, use_mission_preset) for n in combo if n != "(NOTHING)"),
+                default=0.0,
+            )
             cur_w = sum(CATALOG.get("Unit", n).get("Weight", 0.0) for n in combo)
             cur_en = sum(CATALOG.get("Unit", n).get("ENLoad", 0.0) for n in combo)
+            cur_arm_w = sum(
+                CATALOG.get("Unit", n).get("Weight", 0.0)
+                for s_i, n in enumerate(combo)
+                if UNIT_SLOTS[s_i] in ("rightArm", "leftArm")
+            )
 
             for name in ranked[slot]:
                 if slot == "rightBack" and name != "(NOTHING)" and name == combo[0]:
@@ -821,25 +922,48 @@ def _generate_weapon_loadouts(
                 is_locked_slot = slot in locked and locked[slot] == name
 
                 if not is_locked_slot:
-                    if cur_w + u.get("Weight", 0.0) > budget["weapon_weight_cap"] or cur_en + u.get("ENLoad", 0.0) > budget["weapon_en_cap"]:
+                    if cur_w + u.get("Weight", 0.0) + locked_rem_w[idx] > budget["weapon_weight_cap"]:
                         continue
+                    if cur_en + u.get("ENLoad", 0.0) + locked_rem_en[idx] > budget["weapon_en_cap"]:
+                        continue
+                    if slot in ("rightArm", "leftArm"):
+                        rem_arm = locked_left_arm_w if slot == "rightArm" else 0.0
+                        if cur_arm_w + u.get("Weight", 0.0) + rem_arm > budget["arms_weight_cap"]:
+                            continue
                     if u.get("_has_hard_stance") and (cur_stance + 1) > stance_cap:
                         continue
-                    is_lunging = bool(u.get("_is_melee") and not u.get("_is_ranged_melee"))
-                    if is_lunging and cur_lunging >= 1:
+                    if u.get("_is_lunging_melee") and cur_lunging >= 1:
                         prev_names = set(combo)
                         if "VE-67LLA" not in prev_names and name != "VE-67LLA":
                             continue
                     if u.get("Description") == "Shotgun" and cur_shotguns >= 2:
                         continue
-                    # Cap Weapon Bay arm-guns in back slots to at most 1 (shoulders should carry missiles/cannons/melee)
-                    if slot in ("rightBack", "leftBack") and is_arm_only_bay_weapon(name) and cur_bay_guns >= 1:
+                    if slot in ("rightBack", "leftBack") and is_arm_only_bay_weapon(name) and cur_bay_guns >= bay_cap:
                         continue
                     # Pulse breaker wants 1-2 pulse weapons + 2 direct-hit punishers, never 4 bubble guns
                     if archetype_id == "pulse_breaker" and u.get("_pa_interference", 0.0) >= 200.0 and cur_pulse >= 2:
                         continue
 
-                s = _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission)
+                # Score marginal PA bonus only (score_build uses maxPAInterference, not sum)
+                s = _unit_quick_score(
+                    name, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset, include_pa_bonus=False
+                )
+                pa_b = _pa_quick_bonus(u, preset_id, mission, use_mission_preset)
+                if pa_b > cur_max_pa_bonus:
+                    s += pa_b - cur_max_pa_bonus
+                elif pa_b > 0.0 and archetype_id != "pulse_breaker":
+                    # Avoid crowding both back slots with redundant pulse weapons when 1 already maximizes shield break
+                    s -= 15.0
+                # Mirror score_build's medium-mission penalty for stacking >=2 low-ammo weapons
+                if (
+                    mission
+                    and use_mission_preset
+                    and (mission.get("score_profile") or {}).get("ammo_importance") == "medium"
+                    and u.get("_is_low_ammo")
+                    and cur_low_ammo >= 1
+                ):
+                    s -= 35.0
+
                 if archetype_id in ("melee_rush", "missile_kite", "mid_kinetic") and name != "(NOTHING)":
                     est_total = cur_w + u.get("Weight", 0.0) + budget["min_non_unit_weight"]
                     if est_total > 75000.0:
@@ -847,10 +971,13 @@ def _generate_weapon_loadouts(
                 if idx >= 1 and name != "(NOTHING)":
                     prev_units = [CATALOG.get("Unit", p) for p in combo if p != "(NOTHING)"]
                     has_high_stagger = any(pu["_acc_ips"] >= 160 for pu in prev_units)
-                    is_lunging = bool(u.get("_is_melee") and not u.get("_is_ranged_melee"))
-                    if is_lunging and has_high_stagger:
+                    if u.get("_is_lunging_melee") and has_high_stagger:
+                        s += 45.0
+                    elif u["_acc_ips"] >= 160 and any(pu.get("_is_lunging_melee") for pu in prev_units):
                         s += 45.0
                     if u.get("_dh_adj", 100.0) >= 190.0 and has_high_stagger:
+                        s += 30.0
+                    elif u["_acc_ips"] >= 160 and any(pu.get("_dh_adj", 100.0) >= 190.0 for pu in prev_units):
                         s += 30.0
                     if not u.get("_is_homing") and not u.get("_is_melee") and u.get("_range", 0.0) > 0:
                         for pu in prev_units:
@@ -865,9 +992,14 @@ def _generate_weapon_loadouts(
                 key=lambda n: (CATALOG.get("Unit", n).get("Weight", 0.0), CATALOG.get("Unit", n).get("ENLoad", 0.0)),
             )[:3]
             fb_pool = list(dict.fromkeys(fb_light + ranked[slot][:1]))
-            for enforce_stance in (True, False):
+            for enforce_stance, enforce_arms in ((True, True), (False, True), (False, False)):
                 for acc_score, combo in beam:
                     cur_stance = sum(1 for n in combo if CATALOG.get("Unit", n).get("_has_hard_stance"))
+                    cur_arm_w = sum(
+                        CATALOG.get("Unit", n).get("Weight", 0.0)
+                        for s_i, n in enumerate(combo)
+                        if UNIT_SLOTS[s_i] in ("rightArm", "leftArm")
+                    )
                     for name in fb_pool:
                         if (slot == "rightBack" and name != "(NOTHING)" and name == combo[0]) or (
                             slot == "leftBack" and name != "(NOTHING)" and name == combo[1]
@@ -877,7 +1009,14 @@ def _generate_weapon_loadouts(
                         is_locked_slot = slot in locked and locked[slot] == name
                         if enforce_stance and not is_locked_slot and u.get("_has_hard_stance") and (cur_stance + 1) > stance_cap:
                             continue
-                        next_beam.append((acc_score + _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission), combo + (name,)))
+                        if enforce_arms and not is_locked_slot and slot in ("rightArm", "leftArm"):
+                            rem_arm = locked_left_arm_w if slot == "rightArm" else 0.0
+                            if cur_arm_w + u.get("Weight", 0.0) + rem_arm > budget["arms_weight_cap"]:
+                                continue
+                        next_beam.append((
+                            acc_score + _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset),
+                            combo + (name,),
+                        ))
                 if next_beam:
                     break
         next_beam.sort(key=lambda x: x[0], reverse=True)
@@ -894,23 +1033,29 @@ def _generate_weapon_loadouts(
         if archetype_id == "energy_spec":
             return sum(1 for u in us if u.get("_is_en_weapon")) >= 2
         if archetype_id == "melee_rush":
-            return any(u.get("_is_melee") and not u.get("_is_ranged_melee") for u in us)
+            return any(u.get("_is_lunging_melee") for u in us)
         if archetype_id == "pulse_breaker":
             return any(u.get("_pa_interference", 0.0) >= 200.0 for u in us)
         return True
 
     chosen: list[tuple[str, str, str, str]] = []
-    seen_set: set[tuple[str, str, str, str]] = set()
+    seen_set: set[Any] = set()
+    has_unit_locks = any(locked.get(s) for s in UNIT_SLOTS)
     for strict in (True, False):
         for _, combo in beam:
             c4 = (combo[0], combo[1], combo[2], combo[3])
-            if c4 in seen_set:
+            if has_unit_locks:
+                sig: Any = c4
+            else:
+                # Collapse R/L arm swaps and R/L shoulder swaps so loadouts_per_arch covers distinct weapon combos
+                sig = (frozenset((c4[0], c4[1])), frozenset((c4[2], c4[3])))
+            if sig in seen_set:
                 continue
             if strict and not fits_archetype_identity(c4):
                 continue
             if len(chosen) < 3 or all(sum(a != b for a, b in zip(c4, prev)) >= 2 for prev in chosen[:10]):
                 chosen.append(c4)
-                seen_set.add(c4)
+                seen_set.add(sig)
             if len(chosen) >= max_loadouts:
                 break
         if len(chosen) >= max_loadouts:
@@ -922,7 +1067,8 @@ def _generate_weapon_loadouts(
         min(ranked["rightBack"], key=lambda n: CATALOG.get("Unit", n).get("Weight", 0.0)),
         min(ranked["leftBack"], key=lambda n: CATALOG.get("Unit", n).get("Weight", 0.0)),
     )
-    if not chosen and lightest not in seen_set and (lightest[0] == "(NOTHING)" or lightest[0] != lightest[2]) and (lightest[1] == "(NOTHING)" or lightest[1] != lightest[3]):
+    light_sig: Any = lightest if has_unit_locks else (frozenset((lightest[0], lightest[1])), frozenset((lightest[2], lightest[3])))
+    if not chosen and light_sig not in seen_set and (lightest[0] == "(NOTHING)" or lightest[0] != lightest[2]) and (lightest[1] == "(NOTHING)" or lightest[1] != lightest[3]):
         chosen.append(lightest)
     return chosen
 
@@ -930,7 +1076,7 @@ def _generate_weapon_loadouts(
 def _detect_lock_boosted_archetypes(locked: dict[str, str | None]) -> list[str]:
     boost: list[str] = []
     locked_units = [CATALOG.get("Unit", locked[s]) for s in UNIT_SLOTS if locked.get(s) and locked[s] != "(NOTHING)"]
-    if any(u.get("_is_melee") and not u.get("_is_ranged_melee") for u in locked_units):
+    if any(u.get("_is_lunging_melee") for u in locked_units):
         boost.append("melee_rush")
     if any(u.get("_is_en_weapon") for u in locked_units) or (
         locked.get("generator") and CATALOG.get("Generator", locked["generator"]).get("EnergyFirearmSpec", 100) >= 120
@@ -962,10 +1108,12 @@ def _select_active_archetypes(
 ) -> list[str]:
     """Infer the best PvE archetypes from inventory, leg filter, locks, preset, and mission."""
     avail_leg_types = {CATALOG.get("Legs", n).get("LegType") for n in cands["legs"]}
-    all_unit_names = set(cands["rightArm"]) | set(cands["leftArm"]) | set(cands["rightBack"]) | set(cands["leftBack"])
-    all_units = [CATALOG.get("Unit", n) for n in all_unit_names if n != "(NOTHING)"]
+    # Count dual-wieldable copies across left/right sides without double-counting Weapon Bay mirrors
+    right_names = (set(cands["rightArm"]) | set(cands["rightBack"])) - {"(NOTHING)"}
+    left_names = (set(cands["leftArm"]) | set(cands["leftBack"])) - {"(NOTHING)"}
+    all_units = [CATALOG.get("Unit", n) for n in right_names] + [CATALOG.get("Unit", n) for n in left_names]
 
-    has_lunging_melee = any(u.get("_is_melee") and not u.get("_is_ranged_melee") for u in all_units)
+    has_lunging_melee = any(u.get("_is_lunging_melee") for u in all_units)
     has_en_firearms = sum(1 for u in all_units if u.get("_is_en_weapon")) >= 2 and any(
         CATALOG.get("Generator", g).get("EnergyFirearmSpec", 100) >= 120 for g in cands["generator"]
     )
@@ -1031,7 +1179,7 @@ def _weapon_profile(weapons: tuple[str, str, str, str]) -> dict[str, Any]:
     en_dps = sum(u["_dps"] for u in off if u.get("_is_en_weapon"))
     melee_dps = sum(u["_dps"] for u in off if u.get("_is_melee"))
     firearm_dps = sum(u["_dps"] for u in off if not u.get("_is_melee") and not u.get("_is_homing"))
-    lunging_melee = sum(1 for u in off if u.get("_is_melee") and not u.get("_is_ranged_melee"))
+    lunging_melee = sum(1 for u in off if u.get("_is_lunging_melee"))
     homing_cnt = sum(1 for u in off if u.get("_is_homing"))
     recoil_load = sum(u.get("_recoil_load", 0.0) for u in off)
     w_close = sum(u["_dps"] + u["_acc_ips"] for u in off if u.get("_range_band") in ("close", "melee"))
@@ -1152,7 +1300,11 @@ def _select_frame_inner_for_weapons(
         return base
 
     gens_picked = sorted(cands["generator"], key=gen_key, reverse=True)[:5]
-    for extra in sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"], reverse=True)[:2]:
+    for extra in (
+        sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"], reverse=True)[:2]
+        + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["Weight"])[:1]
+        + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"] / max(1.0, CATALOG.get("Generator", n)["Weight"]), reverse=True)[:1]
+    ):
         if extra not in gens_picked:
             gens_picked.append(extra)
 
@@ -1225,6 +1377,27 @@ def _matching_core_for_gen(gen_name: str, cores: list[str]) -> str:
     return cores[0]
 
 
+def _canonicalize_bay_arms(
+    weapons: tuple[str, str, str, str],
+    locked: dict[str, str | None] | None,
+    weapon_bay: bool,
+) -> tuple[str, str, str, str]:
+    """Place the lighter weapon in the arm slot when Weapon Bay allows swapping an unlocked pair."""
+    if not weapon_bay:
+        return weapons
+    locked = locked or {}
+    w = list(weapons)
+    for arm_i, back_i, arm_s, back_s in ((0, 2, "rightArm", "rightBack"), (1, 3, "leftArm", "leftBack")):
+        if locked.get(arm_s) or locked.get(back_s):
+            continue
+        arm_u = CATALOG.get("Unit", w[arm_i])
+        back_u = CATALOG.get("Unit", w[back_i])
+        if back_u["Name"] != "(NOTHING)" and back_u.get("Weight", 0.0) < arm_u.get("Weight", 0.0):
+            if CATALOG.can_fit_slot(back_u, arm_s, weapon_bay=True) and CATALOG.can_fit_slot(arm_u, back_s, weapon_bay=True):
+                w[arm_i], w[back_i] = w[back_i], w[arm_i]
+    return (w[0], w[1], w[2], w[3])
+
+
 def _optimize_frame_for_weapons(
     weapons: tuple[str, str, str, str],
     cands: dict[str, list[str]],
@@ -1236,8 +1409,11 @@ def _optimize_frame_for_weapons(
     max_results: int = 2,
     mission: dict[str, Any] | None = None,
     use_mission_preset: bool = True,
+    locked: dict[str, str | None] | None = None,
 ) -> list[tuple[float, dict[str, str | None], dict[str, Any], str | None]]:
     """Multi-seed coordinate-ascent optimizer pairing Generator+Core+Booster+FCS to the weapons."""
+    os_t = normalize_os_tuning(os_tuning)
+    weapons = _canonicalize_bay_arms(weapons, locked, os_t["weapon_bay"])
     wp = _weapon_profile(weapons)
     arch = archetype_id or "mid_kinetic"
     sel = _select_frame_inner_for_weapons(cands, wp, arch, weights)
@@ -1252,7 +1428,10 @@ def _optimize_frame_for_weapons(
     cores_out = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["GeneratorOutputAdj"], reverse=True)
     cores_sup = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["GeneratorSupplyAdj"], reverse=True)
     cores_light = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["Weight"])
+    cores_eff = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["BoosterEfficiencyAdj"], reverse=True)
+    cores_ap = sorted(sel["core"], key=lambda c: CATALOG.get("Core", c)["AP"] + CATALOG.get("Core", c)["AttitudeStability"] * 2.0, reverse=True)
     gens_out = sorted(sel["generator"], key=lambda g: CATALOG.get("Generator", g)["ENOutput"], reverse=True)
+    gens_light = sorted(sel["generator"], key=lambda g: CATALOG.get("Generator", g)["Weight"])
     coral_gens = [g for g in sel["generator"] if CATALOG.get("Generator", g).get("GeneratorType") == "Coral"]
     best_en_spec_gen = max(sel["generator"], key=lambda g: CATALOG.get("Generator", g).get("EnergyFirearmSpec", 100))
 
@@ -1286,7 +1465,14 @@ def _optimize_frame_for_weapons(
         except ValueError:
             return None
         sc = (
-            score_build(st, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset)
+            score_build(
+                st,
+                weights,
+                preset_id,
+                classify_archetype(st),
+                mission=mission,
+                use_mission_preset=use_mission_preset,
+            )
             if st["valid"]
             else -1e9
         )
@@ -1321,17 +1507,21 @@ def _optimize_frame_for_weapons(
                 valid_seeds.append((ev[0], seed, ev[1]))
 
         if not valid_seeds:
-            # Try recovering feasibility with high-OutputAdj/light core, lightest arms/head, higher-output generator, or low-EN booster/FCS
+            # Try recovering feasibility with high-OutputAdj/light core, lightest/lowest-EN head & arms, higher-output/light gen, or low-EN booster/FCS
             b_low_en = min(b_list, key=lambda b: (CATALOG.get("Booster", b).get("ENLoad", 0.0), CATALOG.get("Booster", b).get("Weight", 0.0)))
             f_low_en = min(sel["fcs"], key=lambda f: (CATALOG.get("FCS", f).get("ENLoad", 0.0), CATALOG.get("FCS", f).get("Weight", 0.0)))
-            b_tries = [b_list[0]] if b_low_en == b_list[0] else [b_list[0], b_low_en]
-            f_tries = [sel["fcs"][0]] if f_low_en == sel["fcs"][0] else [sel["fcs"][0], f_low_en]
+            h_low_en = min(sel["head"], key=lambda h: (CATALOG.get("Head", h).get("ENLoad", 0.0), CATALOG.get("Head", h).get("Weight", 0.0)))
+            a_low_en = min(sel["arms"], key=lambda a: (CATALOG.get("Arms", a).get("ENLoad", 0.0), CATALOG.get("Arms", a).get("Weight", 0.0)))
+            b_tries = list(dict.fromkeys((b_list[0], b_low_en)))
+            f_tries = list(dict.fromkeys((sel["fcs"][0], f_low_en)))
+            h_tries = list(dict.fromkeys((heads_light[0], h_low_en)))
+            a_tries = list(dict.fromkeys((sel["arms"][0], arms_light[0], a_low_en)))
             rec_seed: dict[str, str | None] = {
                 "rightArm": weapons[0],
                 "leftArm": weapons[1],
                 "rightBack": weapons[2],
                 "leftBack": weapons[3],
-                "head": heads_light[0],
+                "head": h_tries[0],
                 "core": cores_out[0],
                 "arms": sel["arms"][0],
                 "legs": leg,
@@ -1343,18 +1533,22 @@ def _optimize_frame_for_weapons(
             recovered = False
             for g_try in dict.fromkeys([cg_seeds[0][1]] + gens_out):
                 for c_try in dict.fromkeys([cg_seeds[0][0], cores_out[0]] + cores_light[:2]):
-                    for a_try in dict.fromkeys((sel["arms"][0], arms_light[0])):
-                        for b_try in b_tries:
-                            for f_try in f_tries:
-                                rec_seed["generator"] = g_try
-                                rec_seed["core"] = c_try
-                                rec_seed["arms"] = a_try
-                                rec_seed["booster"] = b_try
-                                rec_seed["fcs"] = f_try
-                                ev = eval_build(rec_seed)
-                                if ev is not None and ev[1]["valid"]:
-                                    valid_seeds.append((ev[0], rec_seed, ev[1]))
-                                    recovered = True
+                    for a_try in a_tries:
+                        for h_try in h_tries:
+                            for b_try in b_tries:
+                                for f_try in f_tries:
+                                    rec_seed["generator"] = g_try
+                                    rec_seed["core"] = c_try
+                                    rec_seed["arms"] = a_try
+                                    rec_seed["head"] = h_try
+                                    rec_seed["booster"] = b_try
+                                    rec_seed["fcs"] = f_try
+                                    ev = eval_build(rec_seed)
+                                    if ev is not None and ev[1]["valid"]:
+                                        valid_seeds.append((ev[0], rec_seed, ev[1]))
+                                        recovered = True
+                                        break
+                                if recovered:
                                     break
                             if recovered:
                                 break
@@ -1402,14 +1596,16 @@ def _optimize_frame_for_weapons(
                         cur_stats = best_st
                         improved = True
 
-                # Joint (core, generator) scan after pass 0 to escape 1-slot local optima
+                # Joint (core, generator) scan after pass 0 across diverse cores & generators
                 if pass_idx == 0 and len(sel["core"]) >= 2 and len(sel["generator"]) >= 2:
                     best_pair = (cur["core"], cur["generator"])
                     best_sc = cur_score
                     best_st = cur_stats
                     orig_c, orig_g = best_pair
-                    for c_try in sel["core"][:4]:
-                        for g_try in sel["generator"][:4]:
+                    pair_cores = list(dict.fromkeys(cores_out[:2] + cores_sup[:1] + cores_light[:1] + cores_eff[:1] + cores_ap[:1]))[:6]
+                    pair_gens = list(dict.fromkeys(sel["generator"][:3] + gens_out[:2] + gens_light[:1]))[:6]
+                    for c_try in pair_cores:
+                        for g_try in pair_gens:
                             if (c_try, g_try) == (orig_c, orig_g):
                                 continue
                             cur["core"] = c_try
@@ -1501,22 +1697,6 @@ def _select_diverse(
     return chosen
 
 
-def _infer_archetype_id(stats: dict[str, Any]) -> str:
-    if stats.get("paWeaponCount", 0) >= 1 and stats.get("maxPAInterference", 0) >= 450:
-        return "pulse_breaker"
-    if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
-        return "energy_spec"
-    if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("legType") != "Tank":
-        return "melee_rush"
-    if stats.get("legType") == "Tetrapod" and (stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1):
-        return "tetra_artillery"
-    if stats.get("legType") == "Tank":
-        return "tank_juggernaut"
-    if stats.get("homingWeaponCount", 0) >= 2 and stats.get("primaryRangeBand") in ("missile", "long"):
-        return "missile_kite"
-    return "mid_kinetic"
-
-
 def _resolve_mission_context(
     preset_id: str,
     custom_weights: dict[str, Any] | None,
@@ -1528,7 +1708,9 @@ def _resolve_mission_context(
     mission = get_mission(mission_id)
     if mission and use_mission_preset:
         eff_preset = mission["preset_base"]
-        base_w = custom_weights if custom_weights else mission["weights"]
+        base_w = dict(mission["weights"])
+        if custom_weights:
+            base_w.update({k: v for k, v in custom_weights.items() if v is not None})
         weights = resolve_weights(eff_preset, base_w)
     else:
         eff_preset = preset_id
@@ -1612,19 +1794,16 @@ def optimize_builds(
             }
 
     req_avail, mission_warnings = _mission_required_info(mission, cands, excluded_set)
-    lock_boosted = set(_detect_lock_boosted_archetypes(locked_clean))
     baseline = None
     baseline_stats = None
     if current_build and all(current_build.get(s) for s in ("head", "core", "arms", "legs", "fcs", "generator")):
         try:
             baseline_stats = compute_ac_stats(current_build, os_t)
-            base_arch = _infer_archetype_id(baseline_stats)
+            base_arch = classify_archetype(baseline_stats)
             base_sc = None
             if baseline_stats["valid"]:
                 base_sc = score_build(baseline_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
                 base_sc = round(base_sc + _required_weapon_bonus(current_build, req_avail), 2)
-                if eff_preset == "pve_auto" and base_arch in lock_boosted:
-                    base_sc = round(base_sc + 6.0, 2)
             baseline = {
                 "build": current_build,
                 "stats": baseline_stats,
@@ -1641,20 +1820,24 @@ def optimize_builds(
 
     loadouts_per_arch = 4 if len(active_archetypes) >= 4 else 6
     for aid in active_archetypes:
-        exp_name = _pick_expansion(cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=aid)
+        exp_name = _pick_expansion(
+            cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=aid, mission=mission, use_mission_preset=use_mission_preset
+        )
         w_loadouts = _generate_weapon_loadouts(
-            cands, weights, max_loadouts=loadouts_per_arch, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission
+            cands, weights, max_loadouts=loadouts_per_arch, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset
         )
         for w4 in w_loadouts:
             arch_res = _optimize_frame_for_weapons(
-                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset
+                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean
             )
-            if req_avail:
-                arch_res = [(round(sc + _required_weapon_bonus(b, req_avail), 2), b, st, a) for sc, b, st, a in arch_res]
-            if eff_preset == "pve_auto" and aid in lock_boosted:
-                # Reward builds whose archetype directly fulfills a user-locked signature part
-                arch_res = [(round(sc + 6.0, 2), b, st, a) for sc, b, st, a in arch_res]
-            all_results.extend(arch_res)
+            # Re-classify and re-score with canonical archetype so result scores exactly match baseline / upgrades
+            res_canon = []
+            for _, b, st, _ in arch_res:
+                real_arch = classify_archetype(st)
+                canon_sc = score_build(st, weights, eff_preset, archetype_id=real_arch, mission=mission, use_mission_preset=use_mission_preset)
+                canon_sc = round(canon_sc + _required_weapon_bonus(b, req_avail), 2)
+                res_canon.append((canon_sc, b, st, real_arch))
+            all_results.extend(res_canon)
 
     diverse = _select_diverse(all_results, top_k=top_k, prefer_archetype_spread=(eff_preset != "pve_tank"))
     if diverse and req_avail and not any(any(r in b.values() for r in req_avail) for _, b, _, _ in diverse):
@@ -1747,13 +1930,10 @@ def compute_shop_upgrades(
     base = owned_res["builds"][0]
     base_build = base["build"]
     base_stats = base["stats"]
-    base_arch = base.get("archetype")
+    base_arch = classify_archetype(base_stats)
     req_names = list((mission or {}).get("required_weapons") or [])
-    # Re-score without lock-affinity offset so single-part deltas are apples-to-apples
     base_score = score_build(base_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
     base_score += _required_weapon_bonus(base_build, req_names)
-    lock_boosted = set(_detect_lock_boosted_archetypes(locked_clean))
-    lock_offset = 6.0 if (eff_preset == "pve_auto" and base_arch in lock_boosted) else 0.0
 
     try:
         all_cands = _build_candidates(None, locked_clean, excluded_set, allowed_legs, os_t["weapon_bay"])
@@ -1767,6 +1947,7 @@ def compute_shop_upgrades(
             "error": str(exc),
         }
     upgrades_list: list[dict[str, Any]] = []
+    best_single: dict[str, Any] | None = None
     locked_booster = locked_clean.get("booster")
 
     for slot in ALL_SLOTS:
@@ -1819,6 +2000,8 @@ def compute_shop_upgrades(
 
             best_st = None
             best_sc = -1e9
+            best_trial: dict[str, str | None] | None = None
+            best_arch: str | None = None
             for trial in trial_candidates:
                 try:
                     st = compute_ac_stats(trial, os_t)
@@ -1826,24 +2009,28 @@ def compute_shop_upgrades(
                     continue
                 if not st["valid"]:
                     continue
-                sc = score_build(st, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
+                trial_arch = classify_archetype(st)
+                sc = score_build(st, weights, eff_preset, archetype_id=trial_arch, mission=mission, use_mission_preset=use_mission_preset)
                 sc += _required_weapon_bonus(trial, req_names)
                 if sc > best_sc:
                     best_sc = sc
                     best_st = st
+                    best_trial = trial
+                    best_arch = trial_arch
 
-            if best_st is None:
+            if best_st is None or best_trial is None:
                 continue
             delta = round(best_sc - base_score, 2)
             if delta > 0.15:
                 part_meta = CATALOG.get(SLOT_TO_KIND[slot], name)
+                new_sc_rounded = round(best_sc, 2)
                 upgrades_list.append({
                     "slot": slot,
                     "part": name,
                     "replaces": base_build.get(slot),
                     "description": part_meta.get("Description", ""),
                     "manufacturer": part_meta.get("Manufacturer", ""),
-                    "new_score": round(best_sc + lock_offset, 2),
+                    "new_score": new_sc_rounded,
                     "score_delta": delta,
                     "delta_ap": best_st["ap"] - base_stats["ap"],
                     "delta_speed": round(best_st["boostSpeed"] - base_stats["boostSpeed"], 1),
@@ -1851,6 +2038,15 @@ def compute_shop_upgrades(
                     "delta_stagger": round(best_st["accImpactPerSec"] - base_stats["accImpactPerSec"], 1),
                     "delta_en": best_st["enSupplyEfficiency"] - base_stats["enSupplyEfficiency"],
                 })
+                if best_single is None or new_sc_rounded > best_single["score"]:
+                    best_single = {
+                        "rank": 1,
+                        "score": new_sc_rounded,
+                        "archetype": best_arch,
+                        "archetype_label": ARCHETYPES[best_arch]["label"] if best_arch in ARCHETYPES else "",
+                        "build": dict(best_trial),
+                        "stats": best_st,
+                    }
 
     upgrades = sorted(upgrades_list, key=lambda x: x["score_delta"], reverse=True)[:max_upgrades]
 
@@ -1862,7 +2058,9 @@ def compute_shop_upgrades(
     if owns_all_catalog:
         dream_build = {**base, "build": dict(base["build"]), "missing_parts": []}
         if dream_build["build"].get("expansion") in (None, "(NOTHING)") and locked_clean.get("expansion") != "(NOTHING)":
-            picked_exp = _pick_expansion(all_cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=base_arch)
+            picked_exp = _pick_expansion(
+                all_cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset
+            )
             dream_build["build"]["expansion"] = picked_exp
             dream_build["stats"] = {**dream_build["stats"], "expansion": picked_exp}
     else:
@@ -1880,6 +2078,13 @@ def compute_shop_upgrades(
             use_mission_preset=use_mission_preset,
         )
         dream_build = dream_res["builds"][0] if dream_res["builds"] else None
+        # Guarantee dream_build never scores strictly lower than a single-part purchase already found
+        if best_single and (dream_build is None or best_single["score"] > dream_build["score"]):
+            dream_build = {
+                **best_single,
+                "reasons": _explain_build(best_single["build"], best_single["stats"], eff_preset, best_single["archetype"], base_stats, mission=mission),
+                "analysis": analyze_build(best_single["build"], best_single["stats"], os_t),
+            }
         if dream_build:
             missing_parts = []
             for s in ALL_SLOTS:
