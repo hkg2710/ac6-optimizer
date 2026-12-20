@@ -577,6 +577,44 @@ class TestAPI(unittest.TestCase):
             api_load_save(r"C:\Windows\System32\drivers\etc\hosts")
         self.assertIn(ctx2.exception.status_code, (403, 404))
 
+    def test_mission_api_endpoints(self) -> None:
+        from backend.main import OptimizeRequest, UpgradesRequest, api_get_demo, api_optimize, api_upgrades, get_meta
+
+        meta = get_meta()
+        self.assertEqual(meta["chapters"], [1, 2, 3, 4, 5])
+        self.assertGreaterEqual(len(meta["missions"]), 55)
+        first_m = meta["missions"][0]
+        for k in ("id", "chapter", "weights", "preset_base", "tactical_summary"):
+            self.assertIn(k, first_m)
+
+        demo_ch1 = api_get_demo("chapter1")
+        self.assertEqual(demo_ch1["mission_progress"]["detection_mode"], "inventory_inferred")
+        self.assertEqual(demo_ch1["mission_progress"]["inferred_chapter"], 1)
+
+        demo_mid = api_get_demo("midgame")
+        self.assertEqual(demo_mid["mission_progress"]["detection_mode"], "inventory_inferred")
+        self.assertTrue(demo_mid["mission_progress"]["recommended_mission_id"])
+
+        opt = api_optimize(
+            OptimizeRequest(
+                owned=demo_mid["owned"],
+                preset="pve_tank",
+                mission_id="ch1_attack_the_watchpoint",
+                use_mission_preset=False,
+            )
+        )
+        self.assertEqual(opt["mission"]["id"], "ch1_attack_the_watchpoint")
+        self.assertGreaterEqual(len(opt["builds"]), 1)
+
+        up = api_upgrades(
+            UpgradesRequest(
+                owned=demo_ch1["owned"],
+                mission_id="ch3_destroy_the_ice_worm",
+            )
+        )
+        self.assertEqual(up["mission"]["id"], "ch3_destroy_the_ice_worm")
+        self.assertTrue(any("VE-60SNA" in w for w in up["mission_warnings"]))
+
 
 class TestMissionsCatalog(unittest.TestCase):
     def test_missions_catalog_schema_and_coverage(self) -> None:

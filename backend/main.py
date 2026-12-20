@@ -10,8 +10,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .missions import MISSIONS_LIST, summarize_mission
 from .optimizer import PRESETS, compute_shop_upgrades, optimize_builds
-from .save_parser import discover_save_files, parse_save_bytes, parse_save_file
+from .save_parser import discover_save_files, infer_mission_progress, parse_save_bytes, parse_save_file
 from .stats import CATALOG, DEFAULT_OS_TUNING
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -137,6 +138,8 @@ class OptimizeRequest(BaseModel):
     os_tuning: dict[str, Any] = Field(default_factory=lambda: dict(DEFAULT_OS_TUNING))
     current_build: dict[str, str | None] | None = None
     top_k: int = 5
+    mission_id: str | None = None
+    use_mission_preset: bool = True
 
 
 class UpgradesRequest(BaseModel):
@@ -147,6 +150,8 @@ class UpgradesRequest(BaseModel):
     excluded: list[str] = Field(default_factory=list)
     leg_types: list[str] | None = None
     os_tuning: dict[str, Any] = Field(default_factory=lambda: dict(DEFAULT_OS_TUNING))
+    mission_id: str | None = None
+    use_mission_preset: bool = True
 
 
 @app.get("/api/meta")
@@ -156,6 +161,8 @@ def get_meta() -> dict[str, Any]:
         "leg_types": CATALOG.leg_types,
         "default_os_tuning": DEFAULT_OS_TUNING,
         "catalog": CATALOG.serialize_catalog(),
+        "chapters": [1, 2, 3, 4, 5],
+        "missions": [summarize_mission(m) for m in MISSIONS_LIST],
         "demo_presets": [
             {"id": d["id"], "label": d["label"]} for d in DEMO_PRESETS.values()
         ],
@@ -228,6 +235,7 @@ def api_get_demo(demo_id: str) -> dict[str, Any]:
         "equipped": d["equipped"],
         "os_status": "demo",
         "os_message": "Chế độ Demo/Sandbox — bạn có thể tự chỉnh OS Tuning bên dưới.",
+        "mission_progress": infer_mission_progress({}, {}, d["owned"]),
         "warnings": [],
     }
 
@@ -244,6 +252,8 @@ def api_optimize(req: OptimizeRequest) -> dict[str, Any]:
         os_tuning=req.os_tuning,
         current_build=req.current_build,
         top_k=max(1, min(10, req.top_k)),
+        mission_id=req.mission_id,
+        use_mission_preset=req.use_mission_preset,
     )
 
 
@@ -257,6 +267,8 @@ def api_upgrades(req: UpgradesRequest) -> dict[str, Any]:
         excluded=req.excluded,
         leg_types=req.leg_types,
         os_tuning=req.os_tuning,
+        mission_id=req.mission_id,
+        use_mission_preset=req.use_mission_preset,
     )
 
 
