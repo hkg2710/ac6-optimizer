@@ -860,13 +860,26 @@ def _generate_weapon_loadouts(
 
                 next_beam.append((acc_score + s, combo + (name,)))
         if not next_beam:
-            for acc_score, combo in beam:
-                for name in ranked[slot][:3]:
-                    if (slot == "rightBack" and name != "(NOTHING)" and name == combo[0]) or (
-                        slot == "leftBack" and name != "(NOTHING)" and name == combo[1]
-                    ):
-                        continue
-                    next_beam.append((acc_score + _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission), combo + (name,)))
+            fb_light = sorted(
+                ranked[slot],
+                key=lambda n: (CATALOG.get("Unit", n).get("Weight", 0.0), CATALOG.get("Unit", n).get("ENLoad", 0.0)),
+            )[:3]
+            fb_pool = list(dict.fromkeys(fb_light + ranked[slot][:1]))
+            for enforce_stance in (True, False):
+                for acc_score, combo in beam:
+                    cur_stance = sum(1 for n in combo if CATALOG.get("Unit", n).get("_has_hard_stance"))
+                    for name in fb_pool:
+                        if (slot == "rightBack" and name != "(NOTHING)" and name == combo[0]) or (
+                            slot == "leftBack" and name != "(NOTHING)" and name == combo[1]
+                        ):
+                            continue
+                        u = CATALOG.get("Unit", name)
+                        is_locked_slot = slot in locked and locked[slot] == name
+                        if enforce_stance and not is_locked_slot and u.get("_has_hard_stance") and (cur_stance + 1) > stance_cap:
+                            continue
+                        next_beam.append((acc_score + _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission), combo + (name,)))
+                if next_beam:
+                    break
         next_beam.sort(key=lambda x: x[0], reverse=True)
         beam = next_beam[:beam_width]
 
@@ -1072,11 +1085,14 @@ def _select_frame_inner_for_weapons(
         return sc
 
     leg_pool_sorted = sorted(leg_pool, key=leg_key, reverse=True)
-    legs_picked = leg_pool_sorted[:5]
+    legs_picked = leg_pool_sorted[:3]
     for extra in (
-        sorted(leg_pool, key=lambda n: CATALOG.get("Legs", n)["LoadLimit"], reverse=True)[:2]
-        + sorted(leg_pool, key=lambda n: CATALOG.get("Legs", n)["Weight"])[:2]
+        sorted(leg_pool, key=lambda n: CATALOG.get("Legs", n)["LoadLimit"], reverse=True)[:1]
+        + sorted(leg_pool, key=lambda n: CATALOG.get("Legs", n)["Weight"])[:1]
+        + leg_pool_sorted[3:]
     ):
+        if len(legs_picked) >= 5:
+            break
         if extra not in legs_picked:
             legs_picked.append(extra)
 

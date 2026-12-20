@@ -783,7 +783,7 @@ def analyze_build(
                     "severity": "warn",
                     "text": f"Vũ khí cận chiến (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Close Assist chỉ {fcs['CloseRangeAssist']} — nên dùng OCELLUS / ABBOT / TALBOT.",
                 })
-            elif 140 <= avg_rng <= 259 and fcs["MediumRangeAssist"] < 50:
+            elif 140 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
                 issues.append({
                     "severity": "warn",
                     "text": f"Vũ khí tầm trung (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Medium Assist chỉ {fcs['MediumRangeAssist']} — nên dùng P05 / WLT 001 / TALBOT.",
