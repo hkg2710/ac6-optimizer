@@ -67,7 +67,7 @@ def _make_demo_inventories() -> dict[str, dict[str, Any]]:
     return {
         "chapter1": {
             "id": "chapter1",
-            "label": "Demo: Đầu game (Chapter 1)",
+            "label": "Demo: Early Game (Chapter 1)",
             "owned": starter_owned,
             "equipped": {
                 "rightArm": "RF-024 TURNER",
@@ -86,7 +86,7 @@ def _make_demo_inventories() -> dict[str, dict[str, Any]]:
         },
         "midgame": {
             "id": "midgame",
-            "label": "Demo: Giữa game (Chapter 3-4)",
+            "label": "Demo: Mid Game (Chapter 3-4)",
             "owned": midgame_owned,
             "equipped": {
                 "rightArm": "SG-027 ZIMMERMAN",
@@ -172,13 +172,13 @@ def get_meta() -> dict[str, Any]:
 def _validate_discovered_save(path: str | None) -> str:
     saves = discover_save_files()
     if not saves:
-        raise HTTPException(status_code=404, detail="Không tìm thấy AC60000.sl2 trong %APPDATA%\\ArmoredCore6.")
+        raise HTTPException(status_code=404, detail="AC60000.sl2 not found in %APPDATA%\\ArmoredCore6.")
     if not path:
         return saves[0]["path"]
     target = Path(path).resolve()
     allowed = {Path(s["path"]).resolve() for s in saves}
     if target not in allowed:
-        raise HTTPException(status_code=403, detail="Chỉ cho phép truy cập file save trong thư mục Steam AC6 mặc định.")
+        raise HTTPException(status_code=403, detail="Only save files inside the default AC6 Steam directory are allowed.")
     return str(target)
 
 
@@ -192,7 +192,7 @@ def api_load_save(path: str | None = None) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OSError as exc:
-        raise HTTPException(status_code=503, detail="Không thể đọc AC60000.sl2 lúc này (có thể game đang ghi file). Hãy thử lại.") from exc
+        raise HTTPException(status_code=503, detail="Cannot read AC60000.sl2 right now (the game may be writing to it). Please try again.") from exc
 
 
 @app.get("/api/saves/check")
@@ -212,7 +212,7 @@ async def api_upload_save(file: UploadFile = File(...)) -> dict[str, Any]:
     max_bytes = 100 * 1024 * 1024
     buf = await file.read(max_bytes + 1)
     if len(buf) > max_bytes:
-        raise HTTPException(status_code=400, detail="File quá lớn (> 100 MB).")
+        raise HTTPException(status_code=400, detail="File too large (> 100 MB).")
     try:
         return parse_save_bytes(buf, source_label=file.filename or "uploaded.sl2")
     except ValueError as exc:
@@ -222,7 +222,7 @@ async def api_upload_save(file: UploadFile = File(...)) -> dict[str, Any]:
 @app.get("/api/demo/{demo_id}")
 def api_get_demo(demo_id: str) -> dict[str, Any]:
     if demo_id not in DEMO_PRESETS:
-        raise HTTPException(status_code=404, detail="Không tìm thấy chế độ Demo.")
+        raise HTTPException(status_code=404, detail="Demo preset not found.")
     d = DEMO_PRESETS[demo_id]
     unique_count = len({n for vs in d["owned"].values() for n in vs})
     return {
@@ -234,7 +234,7 @@ def api_get_demo(demo_id: str) -> dict[str, Any]:
         "unique_parts_count": unique_count,
         "equipped": d["equipped"],
         "os_status": "demo",
-        "os_message": "Chế độ Demo/Sandbox — bạn có thể tự chỉnh OS Tuning bên dưới.",
+        "os_message": "Demo/Sandbox mode — you can adjust OS Tuning manually below.",
         "mission_progress": infer_mission_progress({}, {}, d["owned"]),
         "warnings": [],
     }

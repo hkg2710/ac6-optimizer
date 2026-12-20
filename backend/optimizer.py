@@ -22,36 +22,36 @@ from .stats import (
 PRESETS: dict[str, dict[str, Any]] = {
     "pve_auto": {
         "id": "pve_auto",
-        "label": "Tự phân tích PvE",
-        "description": "Tự phân tích kho đồ & part đã khóa để đề xuất các archetype PvE chuẩn meta (Stagger-Punish, Energy VE-20, Tetrapod Hover, Tank, Cơ động).",
+        "label": "Auto PvE Analysis",
+        "description": "Analyzes your inventory & locked parts to recommend meta PvE archetypes (Stagger-Punish, Energy VE-20, Tetrapod Hover, Tank, Mobile).",
         "weights": {"ap": 60, "speed": 65, "stagger": 85, "damage": 90, "en": 70, "stability": 60},
         "preferred_expansion": "ASSAULT ARMOR",
     },
     "pve_boss": {
         "id": "pve_boss",
         "label": "Boss / S-Rank",
-        "description": "Ưu tiên phá Stagger nhanh + Direct Hit / Melee punish + cơ động cao để diệt boss và lấy S-Rank.",
+        "description": "Prioritizes fast Stagger buildup, Direct Hit / Melee punish, and high mobility for bosses and S-Ranks.",
         "weights": {"ap": 40, "speed": 75, "stagger": 95, "damage": 95, "en": 65, "stability": 50},
         "preferred_expansion": "ASSAULT ARMOR",
     },
     "pve_mission": {
         "id": "pve_mission",
-        "label": "Cày Mission / Đa năng",
-        "description": "Cân bằng AP, sát thương duy trì, nhiều đạn/AoE dọn lính, hồi EN mượt để qua màn dài ít tốn Repair Kit.",
+        "label": "Mission / All-Rounder",
+        "description": "Balances AP, sustained DPS, generous ammo/AoE for adds, and smooth EN regen to clear long missions with fewer Repair Kits.",
         "weights": {"ap": 75, "speed": 65, "stagger": 70, "damage": 75, "en": 75, "stability": 65},
         "preferred_expansion": "PULSE ARMOR",
     },
     "pve_tank": {
         "id": "pve_tank",
         "label": "Tank / Brute-Force",
-        "description": "Tối đa AP, Stability & tải trọng Tank (Bornemissza / VE-42B / Fortaleza), xả hỏa lực nặng không bị khựng.",
+        "description": "Maximizes AP, Stability, and Tank load capacity (Bornemissza / VE-42B / Fortaleza) to fire heavy weapons without stance lock.",
         "weights": {"ap": 100, "speed": 20, "stagger": 75, "damage": 95, "en": 55, "stability": 95},
         "preferred_expansion": "TERMINAL ARMOR",
     },
     "pve_shield": {
         "id": "pve_shield",
-        "label": "Phá Shield (Pulse)",
-        "description": "Ưu tiên vũ khí PA Interference cao (Pulse Gun / Pulse Blade / Kranich) kết hợp Direct Hit punish cho Balteus & boss có khiên.",
+        "label": "Shield Breaker (Pulse)",
+        "description": "Prioritizes high PA Interference weapons (Pulse Gun / Pulse Blade / Kranich) with Direct Hit punish for Balteus and shielded bosses.",
         "weights": {"ap": 55, "speed": 70, "stagger": 75, "damage": 90, "en": 75, "stability": 55},
         "preferred_expansion": "ASSAULT ARMOR",
     },
@@ -60,49 +60,49 @@ PRESETS: dict[str, dict[str, Any]] = {
 ARCHETYPES: dict[str, dict[str, Any]] = {
     "melee_rush": {
         "id": "melee_rush",
-        "label": "Cận chiến Stagger & Melee",
+        "label": "Close-Range Stagger & Melee",
         "leg_types": {"Bipedal", "Reverse-Joint"},
         "preferred_expansion": "ASSAULT ARMOR",
         "max_hard_stance": 1,
     },
     "mid_kinetic": {
         "id": "mid_kinetic",
-        "label": "Song súng Tầm trung / S-Rank",
+        "label": "Dual-Gun Mid-Range / S-Rank",
         "leg_types": {"Bipedal", "Reverse-Joint", "Tetrapod"},
         "preferred_expansion": "PULSE ARMOR",
         "max_hard_stance": 1,
     },
     "energy_spec": {
         "id": "energy_spec",
-        "label": "Chuyên gia Energy (VE-20)",
+        "label": "Energy Specialist (VE-20)",
         "leg_types": {"Bipedal", "Tetrapod", "Reverse-Joint", "Tank"},
         "preferred_expansion": "PULSE ARMOR",
         "max_hard_stance": 2,
     },
     "tetra_artillery": {
         "id": "tetra_artillery",
-        "label": "Tetrapod Hover Pháo nặng",
+        "label": "Tetrapod Hover Heavy Artillery",
         "leg_types": {"Tetrapod"},
         "preferred_expansion": "PULSE ARMOR",
         "max_hard_stance": 4,
     },
     "tank_juggernaut": {
         "id": "tank_juggernaut",
-        "label": "Tank Càn quét (Brute-Force)",
+        "label": "Tank Juggernaut (Brute-Force)",
         "leg_types": {"Tank"},
         "preferred_expansion": "TERMINAL ARMOR",
         "max_hard_stance": 4,
     },
     "missile_kite": {
         "id": "missile_kite",
-        "label": "Cơ động Missile / AoE",
+        "label": "Mobile Missile / AoE",
         "leg_types": {"Reverse-Joint", "Bipedal", "Tetrapod"},
         "preferred_expansion": "PULSE ARMOR",
         "max_hard_stance": 0,
     },
     "pulse_breaker": {
         "id": "pulse_breaker",
-        "label": "Phá Pulse Shield",
+        "label": "Pulse Shield Breaker",
         "leg_types": {"Bipedal", "Reverse-Joint", "Tetrapod", "Tank"},
         "preferred_expansion": "ASSAULT ARMOR",
         "max_hard_stance": 2,
@@ -428,50 +428,50 @@ def _explain_build(
 ) -> list[str]:
     reasons: list[str] = []
     if archetype_id and archetype_id in ARCHETYPES:
-        reasons.append(f"Lối chơi: {ARCHETYPES[archetype_id]['label']} ({stats['weightClass']}, {stats['totalWeight']:,})")
+        reasons.append(f"Archetype: {ARCHETYPES[archetype_id]['label']} ({stats['weightClass']}, {stats['totalWeight']:,})")
 
     if mission:
         sp = mission.get("score_profile") or {}
         req_w = [w for w in mission.get("required_weapons", []) if w in build.values()]
         if req_w:
-            reasons.append(f"Trang bị vũ khí đặc thù màn: {', '.join(req_w)}")
+            reasons.append(f"Equips required mission weapon: {', '.join(req_w)}")
         boss_name = (mission.get("boss") or {}).get("name") or mission["name"]
         if sp.get("shield_break_bonus", 0.0) >= 0.08 and stats["maxPAInterference"] >= 140:
-            reasons.append(f"Phá Pulse Shield của {boss_name} hiệu quả (PA Interference {stats['maxPAInterference']:.0f})")
+            reasons.append(f"Strong Pulse Shield break against {boss_name} (PA Interference {stats['maxPAInterference']:.0f})")
         if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
             if stats.get("lowAmmoCount", 0) == 0:
-                aoe_txt = " + AoE dọn lính" if stats.get("aoeWeaponCount", 0) >= 1 else ""
-                reasons.append(f"Đủ đạn đánh màn dài{aoe_txt}")
+                aoe_txt = " + AoE clear" if stats.get("aoeWeaponCount", 0) >= 1 else ""
+                reasons.append(f"Enough ammo for a long mission{aoe_txt}")
         if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
-            reasons.append("Cơ động đứng/Hover tốt, hợp địa hình bay cao của màn")
+            reasons.append("Strong vertical/hover mobility for aerial terrain")
     elif stats["maxPAInterference"] >= 200 and preset_id == "pve_shield":
-        reasons.append(f"Phá Pulse Shield nhanh (PA Interference {stats['maxPAInterference']:.0f})")
+        reasons.append(f"Fast Pulse Shield break (PA Interference {stats['maxPAInterference']:.0f})")
 
     if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
         bonus_pct = round((stats["enFirearmSpec"] - 100) * 0.5)
         reasons.append(f"Gen {build.get('generator')} (+{bonus_pct}% Energy dmg) + Core {build.get('core')} (Output Adj {stats['coreOutputAdj']})")
     elif stats.get("generatorType") == "Coral" and stats.get("coreSupplyAdj", 100) >= 106:
-        reasons.append(f"Coral Gen {build.get('generator')} + Core Supply Adj {stats['coreSupplyAdj']} hồi redline nhanh")
+        reasons.append(f"Coral Gen {build.get('generator')} + Core Supply Adj {stats['coreSupplyAdj']} for fast redline recovery")
 
     if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("armsMeleeSpec", 100) >= 125:
-        reasons.append(f"Tay {build.get('arms')} (Melee {stats['armsMeleeSpec']}) + Booster {build.get('booster')} tối ưu đòn cận chiến")
+        reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) + Booster {build.get('booster')} amplify melee strikes")
 
     if stats["accImpactPerSec"] >= 420 and stats["directDps"] >= 1900:
-        reasons.append(f"Stagger → Punish mạnh (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
+        reasons.append(f"Strong Stagger → Punish (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
     elif stats["accImpactPerSec"] >= 420:
-        reasons.append(f"Gây Stagger nhanh (Acc. Impact {stats['accImpactPerSec']:.0f}/s)")
+        reasons.append(f"Fast Stagger buildup (Acc. Impact {stats['accImpactPerSec']:.0f}/s)")
     elif stats["directDps"] >= 1900:
-        reasons.append(f"Direct Hit bùng nổ ({stats['directDps']:.0f} DPS khi staggered)")
+        reasons.append(f"High Direct Hit burst ({stats['directDps']:.0f} DPS while staggered)")
 
     if stats["legType"] == "Tetrapod" and stats.get("hoverSpeed"):
-        reasons.append(f"Tetrapod Hover {stats['hoverSpeed']:.0f} tốc độ bay, triệt tiêu khựng vũ khí nặng")
+        reasons.append(f"Tetrapod Hover speed {stats['hoverSpeed']:.0f}, negates heavy Firing Stance")
     elif stats["legType"] == "Tank":
-        reasons.append(f"Chân Tank AP {stats['ap']:,} / Stability {stats['attitudeStability']} bắn vũ khí nặng không khựng")
+        reasons.append(f"Tank legs AP {stats['ap']:,} / Stability {stats['attitudeStability']}, fires heavy weapons without stance lock")
     elif stats["boostSpeed"] >= 340:
-        reasons.append(f"Cơ động cao (Boost {stats['boostSpeed']:.0f}, QB {stats['qbSpeed']:.0f})")
+        reasons.append(f"High mobility (Boost {stats['boostSpeed']:.0f}, QB {stats['qbSpeed']:.0f})")
 
     if stats["rangeSynergy"] >= 0.96 and build.get("fcs"):
-        reasons.append(f"FCS {build['fcs']} khớp tầm vũ khí")
+        reasons.append(f"FCS {build['fcs']} matches weapon range band")
 
     if baseline_stats:
         d_ap = stats["ap"] - baseline_stats["ap"]
@@ -485,10 +485,10 @@ def _explain_build(
         if abs(d_dps) >= 120:
             deltas.append(f"Direct DPS {d_dps:+.0f}")
         if deltas:
-            reasons.append("So với hiện tại: " + ", ".join(deltas))
+            reasons.append("vs. current: " + ", ".join(deltas))
 
     if not reasons:
-        reasons.append("Cân bằng tối ưu trong giới hạn Weight / EN Load hiện có.")
+        reasons.append("Well-balanced within current Weight / EN Load limits.")
     return reasons[:4]
 
 
@@ -542,25 +542,25 @@ def _build_candidates(
     for arm_s, back_s in (("rightArm", "rightBack"), ("leftArm", "leftBack")):
         la, lb = locked.get(arm_s), locked.get(back_s)
         if la and lb and la != "(NOTHING)" and la == lb:
-            raise ValueError(f"Không thể khóa trùng vũ khí '{la}' cho cả {arm_s} và {back_s} (luật Weapon Bay).")
+            raise ValueError(f"Cannot lock the same weapon '{la}' on both {arm_s} and {back_s} (Weapon Bay rule).")
 
     cands: dict[str, list[str]] = {}
     for slot in ALL_SLOTS:
         if slot in locked and locked[slot] is not None:
             name = locked[slot]
             if name != "(NOTHING)" and name in excluded:
-                raise ValueError(f"Part '{name}' ở slot '{slot}' đang vừa bị Khóa vừa nằm trong danh sách Loại trừ.")
+                raise ValueError(f"Part '{name}' in slot '{slot}' is both Locked and Excluded.")
             kind = SLOT_TO_KIND[slot]
             part = CATALOG.get(kind, name)
             if not part or (name != "(NOTHING)" and (kind, name) not in CATALOG.by_kind_name):
-                raise ValueError(f"Part khóa không hợp lệ cho slot '{slot}': {name}")
+                raise ValueError(f"Invalid locked part for slot '{slot}': {name}")
             if slot == "booster" and name == "(NOTHING)":
                 cands[slot] = ["(NOTHING)"]
                 continue
             if not CATALOG.can_fit_slot(part, slot, weapon_bay):
-                raise ValueError(f"Part '{name}' không thể gắn vào slot '{slot}' với cấu hình hiện tại.")
+                raise ValueError(f"Part '{name}' cannot be equipped in slot '{slot}' with the current settings.")
             if slot == "legs" and allowed_leg_types and part.get("LegType") not in allowed_leg_types:
-                raise ValueError(f"Chân khóa '{name}' ({part.get('LegType')}) không nằm trong bộ lọc loại chân hiện tại.")
+                raise ValueError(f"Locked legs '{name}' ({part.get('LegType')}) are not included in the active leg type filter.")
             cands[slot] = [name]  # type: ignore[list-item]
             continue
 
@@ -1735,9 +1735,9 @@ def _mission_required_info(
         if req in avail_in_cands:
             available.append(req)
         elif req in excluded_set:
-            warnings.append(f"Màn {mission['name']} khuyến nghị bắt buộc {req}, nhưng bạn đang loại trừ (Exclude) part này.")
+            warnings.append(f"Mission {mission['name']} strongly recommends {req}, but it is currently excluded.")
         else:
-            warnings.append(f"Màn {mission['name']} khuyến nghị bắt buộc {req} (chưa có trong kho đồ hoặc đang bị khóa slot chặn).")
+            warnings.append(f"Mission {mission['name']} strongly recommends {req} (not owned or blocked by slot locks).")
     return available, warnings
 
 
@@ -1790,7 +1790,7 @@ def optimize_builds(
                 "baseline": None,
                 "mission": mission_summary,
                 "mission_warnings": [],
-                "error": f"Không có part hợp lệ nào cho slot '{slot}' sau khi áp dụng bộ lọc/loại trừ.",
+                "error": f"No valid part available for slot '{slot}' after applying filters/exclusions.",
             }
 
     req_avail, mission_warnings = _mission_required_info(mission, cands, excluded_set)
@@ -1842,7 +1842,7 @@ def optimize_builds(
     diverse = _select_diverse(all_results, top_k=top_k, prefer_archetype_spread=(eff_preset != "pve_tank"))
     if diverse and req_avail and not any(any(r in b.values() for r in req_avail) for _, b, _, _ in diverse):
         mission_warnings.append(
-            f"Màn {mission['name']} khuyến nghị bắt buộc {', '.join(req_avail)}, nhưng ràng buộc khóa/tải trọng hiện tại không ghép được vào build hợp lệ."
+            f"Mission {mission['name']} strongly recommends {', '.join(req_avail)}, but current locks/load limits prevented fitting it into a legal build."
         )
     if not diverse:
         return {
@@ -1853,8 +1853,8 @@ def optimize_builds(
             "mission": mission_summary,
             "mission_warnings": mission_warnings,
             "error": (
-                "Không tìm thấy build hợp lệ (không bị Overburdened / Arms Overburdened / EN Shortfall) "
-                "với ràng buộc hiện tại. Hãy thử mở khóa bớt part hoặc chọn thêm loại chân khác."
+                "No legal build found (without Overburdened / Arms Overburdened / EN Shortfall) "
+                "under the current constraints. Try unlocking parts or allowing more leg types."
             ),
         }
 
@@ -1924,7 +1924,7 @@ def compute_shop_upgrades(
             "dream_build": None,
             "mission": mission_summary,
             "mission_warnings": mission_warnings,
-            "error": owned_res.get("error") or "Không thể tạo build nền từ kho đồ hiện tại.",
+            "error": owned_res.get("error") or "Could not generate a baseline build from your current inventory.",
         }
 
     base = owned_res["builds"][0]
@@ -2105,8 +2105,8 @@ def compute_shop_upgrades(
         "mission": mission_summary,
         "mission_warnings": mission_warnings,
         "note": (
-            "Bảng so sánh dựa trên toàn bộ database patch 1.09 (cập nhật từ ac6-advanced-garage). "
-            "Giá COAM và điều kiện mở khóa trong Shop chưa được tích hợp sẵn."
+            "Comparisons use the full patch 1.09 parts database (from ac6-advanced-garage). "
+            "COAM prices and Shop unlock conditions are not integrated yet."
         ),
         "error": None,
     }

@@ -5,39 +5,67 @@
     "chapter": 1,
     "code": "M01",
     "name": "Illegal Entry",
-    "name_vi": "Xâm nhập trái phép",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [2010],
-    "clue_parts": ["HC-2000 FINDER EYE", "RF-024 TURNER"],
+    "save_mission_ids": [
+      2010
+    ],
+    "clue_parts": [
+      "HC-2000 FINDER EYE",
+      "RF-024 TURNER"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Khu cảng công nghiệp nhiều mái nhà và cần cẩu cao, khoảng trống rộng để bay áp sát trực thăng."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Industrial harbor with high rooftops, cranes, and open airspace to close in on the helicopter."
     },
     "enemies": {
-      "tags": ["mt_swarm", "aerial_boss"],
-      "summary": "Lính MT, pháo phòng thủ và Boss AH12: HC Helicopter bay cao xả tên lửa."
+      "tags": [
+        "mt_swarm",
+        "aerial_boss"
+      ],
+      "summary": "MTs, defense turrets, and boss AH12: HC Helicopter firing missiles from above."
     },
     "boss": {
       "name": "AH12: HC HELICOPTER",
       "damage_profile": "kinetic_explosive",
-      "notes": "Khá trâu nếu bắn xa từ mặt đất; áp sát bằng Assault Boost và chém Pulse Blade gây Stagger rất nhanh."
+      "notes": "Durable if poked from the ground at long range; Assault Boost in and slash with the Pulse Blade for fast Stagger."
     },
     "required_weapons": [],
-    "recommended_traits": ["melee_punish", "aerial_mobility"],
+    "recommended_traits": [
+      "melee_punish",
+      "aerial_mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 50, "speed": 75, "stagger": 90, "damage": 90, "en": 75, "stability": 50},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "missile_kite"],
+    "weights": {
+      "ap": 50,
+      "speed": 75,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 50
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "missile_kite"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.01,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.06,
       "tank_penalty": 0.05,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.15, "explosive": 0.40}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.15,
+        "explosive": 0.4
+      }
     },
-    "tactical_summary": "Màn mở đầu đụng trực thăng HC Helicopter. Ưu tiên cơ động lên cao nhanh, dùng Pulse Blade và súng bắn bồi để phá Stagger thay vì đứng xa tỉa."
+    "tactical_summary": "Opening mission featuring the HC Helicopter. Prioritize fast vertical mobility and close in with the Pulse Blade plus follow-up gunfire instead of sniping from afar."
   },
   {
     "id": "ch1_destroy_artillery_installations",
@@ -45,35 +73,61 @@
     "chapter": 1,
     "code": "M02",
     "name": "Destroy Artillery Installations",
-    "name_vi": "Phá hủy các ụ pháo",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [7900],
-    "clue_parts": ["HD-011 MELANDER"],
+    "save_mission_ids": [
+      7900
+    ],
+    "clue_parts": [
+      "HD-011 MELANDER"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Sườn núi tuyết thoáng, các ụ pháo nằm rải trên bậc cao."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Open snowy mountainside with artillery emplacements staggered along high ledges."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "Ụ pháo tầm xa và nhóm MT canh gác nhẹ."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "Long-range artillery turrets and light MT guards."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility", "mid_range"],
+    "recommended_traits": [
+      "mobility",
+      "mid_range"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 60, "speed": 75, "stagger": 65, "damage": 75, "en": 75, "stability": 55},
-    "preferred_archetypes": ["mid_kinetic", "missile_kite", "melee_rush"],
+    "weights": {
+      "ap": 60,
+      "speed": 75,
+      "stagger": 65,
+      "damage": 75,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.15, "explosive": 0.35}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.15,
+        "explosive": 0.35
+      }
     },
-    "tactical_summary": "Màn ngắn dọn mục tiêu tĩnh và MT thưa. Build nhẹ/trung bình di chuyển nhanh và tên lửa đa mục tiêu dọn rất gọn."
+    "tactical_summary": "Short mission clearing static targets and sparse MTs. A fast light/medium build with multi-lock missiles clears it cleanly."
   },
   {
     "id": "ch1_grid_135_cleanup",
@@ -81,35 +135,61 @@
     "chapter": 1,
     "code": "M03",
     "name": "Grid 135 Cleanup",
-    "name_vi": "Dọn sạch Grid 135",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [7920],
-    "clue_parts": ["HD-011 MELANDER"],
+    "save_mission_ids": [
+      7920
+    ],
+    "clue_parts": [
+      "HD-011 MELANDER"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["vertical", "ground_flat"],
-      "summary": "Các giàn thép công nghiệp nhiều tầng gần nhau."
+      "tags": [
+        "vertical",
+        "ground_flat"
+      ],
+      "summary": "Multi-tiered industrial steel platforms spaced close together."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "MT và máy bay nhỏ rải theo cụm."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "MTs and light aircraft scattered in small clusters."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility", "aoe_clear"],
+    "recommended_traits": [
+      "mobility",
+      "aoe_clear"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 55, "speed": 80, "stagger": 65, "damage": 75, "en": 75, "stability": 55},
-    "preferred_archetypes": ["mid_kinetic", "missile_kite", "melee_rush"],
+    "weights": {
+      "ap": 55,
+      "speed": 80,
+      "stagger": 65,
+      "damage": 75,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.60, "energy": 0.20, "explosive": 0.20}
+      "defense_bias": {
+        "kinetic": 0.6,
+        "energy": 0.2,
+        "explosive": 0.2
+      }
     },
-    "tactical_summary": "Màn ngắn dọn lính quanh Grid 135. Tốc độ Boost tốt giúp chạy S-Rank nhanh và né đạn dễ dàng."
+    "tactical_summary": "Short cleanup mission around Grid 135. Good Boost Speed makes S-Ranking fast and dodging easy."
   },
   {
     "id": "ch1_destroy_the_transport_helicopters",
@@ -117,35 +197,61 @@
     "chapter": 1,
     "code": "M04",
     "name": "Destroy the Transport Helicopters",
-    "name_vi": "Phá hủy trực thăng vận tải",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["MG-014 LUDLOW", "LR-036 CURTIS"],
+    "clue_parts": [
+      "MG-014 LUDLOW",
+      "LR-036 CURTIS"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Khu cầu vượt lớn nhiều tầng độ cao để nhảy qua các bãi đáp."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Large multi-level highway overpass connecting raised landing pads."
     },
     "enemies": {
-      "tags": ["mt_swarm", "tetrapod"],
-      "summary": "Trực thăng vận tải, MT và một Tetrapod MT canh bãi cuối."
+      "tags": [
+        "mt_swarm",
+        "tetrapod"
+      ],
+      "summary": "Transport helicopters, MTs, and a Tetrapod MT guarding the final pad."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["vertical_mobility", "stagger_punish"],
+    "recommended_traits": [
+      "vertical_mobility",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 60, "speed": 80, "stagger": 75, "damage": 80, "en": 75, "stability": 55},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "missile_kite"],
+    "weights": {
+      "ap": 60,
+      "speed": 80,
+      "stagger": 75,
+      "damage": 80,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "missile_kite"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.20, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.2,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Cần leo tầng nhanh phá trực thăng và xử lý con Tetrapod MT bằng combo Stagger + Melee hoặc súng nổ."
+    "tactical_summary": "Climb levels quickly to take out the helicopters, then burst the Tetrapod MT with Stagger + Melee or explosive weapons."
   },
   {
     "id": "ch1_destroy_the_tester_ac",
@@ -153,39 +259,65 @@
     "chapter": 1,
     "code": "M05",
     "name": "Destroy the Tester AC",
-    "name_vi": "Tiêu diệt AC thử nghiệm",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [7970],
-    "clue_parts": ["DF-BA-06 XUAN-GE"],
+    "save_mission_ids": [
+      7970
+    ],
+    "clue_parts": [
+      "DF-BA-06 XUAN-GE"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["ground_flat", "open_sky"],
-      "summary": "Lòng chảo mở rộng rãi, ít vật cản."
+      "tags": [
+        "ground_flat",
+        "open_sky"
+      ],
+      "summary": "Wide open basin with minimal cover."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "1v1 với Tester AC (Student Pilot) trang bị súng trường và tên lửa cơ bản."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "1v1 against the Tester AC (Student Pilot) equipped with a basic rifle and missiles."
     },
     "boss": {
       "name": "TESTER AC (Dafeng)",
       "damage_profile": "kinetic_explosive",
-      "notes": "AC nhẹ dễ bị Stagger nhanh; dồn combo Melee hoặc Bazooka là kết thúc gọn."
+      "notes": "Light AC that staggers easily; a quick Melee or Bazooka combo ends it fast."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "melee_punish"],
+    "recommended_traits": [
+      "stagger_punish",
+      "melee_punish"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 50, "speed": 75, "stagger": 90, "damage": 90, "en": 70, "stability": 55},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "missile_kite"],
+    "weights": {
+      "ap": 50,
+      "speed": 75,
+      "stagger": 90,
+      "damage": 90,
+      "en": 70,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "missile_kite"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.55, "energy": 0.15, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.55,
+        "energy": 0.15,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Trận 1v1 AC đầu game. Build dồn Stagger cao kết hợp Pulse Blade hoặc Bazooka cho tốc độ hạ gục cực nhanh."
+    "tactical_summary": "Early 1v1 AC duel. High Stagger buildup paired with the Pulse Blade or a Bazooka finishes it quickly."
   },
   {
     "id": "ch1_attack_the_dam_complex",
@@ -193,35 +325,65 @@
     "chapter": 1,
     "code": "M06",
     "name": "Attack the Dam Complex",
-    "name_vi": "Tấn công Tổ hợp Đập thủy điện",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [7980],
-    "clue_parts": ["DF-HD-08 TIAN-QIANG", "DF-LG-08 TIAN-QIANG"],
+    "save_mission_ids": [
+      7980
+    ],
+    "clue_parts": [
+      "DF-HD-08 TIAN-QIANG",
+      "DF-LG-08 TIAN-QIANG"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thung lũng đập tuyết rộng, nhiều dốc trượt và tháp máy phát ở các cao độ khác nhau."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Wide snowy dam valley with slopes and generator towers at varied elevations."
     },
     "enemies": {
-      "tags": ["mt_swarm", "tetrapod", "ac_duel"],
-      "summary": "Nhóm MT, 1 Tetrapod MT và lính canh quanh 4 máy phát điện."
+      "tags": [
+        "mt_swarm",
+        "tetrapod",
+        "ac_duel"
+      ],
+      "summary": "MT squads, 1 Tetrapod MT, and guards around 4 generators."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility", "stagger_punish"],
+    "recommended_traits": [
+      "mobility",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 75, "stagger": 75, "damage": 80, "en": 75, "stability": 60},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush", "missile_kite", "tank_juggernaut"],
+    "weights": {
+      "ap": 65,
+      "speed": 75,
+      "stagger": 75,
+      "damage": 80,
+      "en": 75,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.20, "explosive": 0.35}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.2,
+        "explosive": 0.35
+      }
     },
-    "tactical_summary": "Màn rộng cần di chuyển liên tục giữa các ụ phát điện cùng đồng đội Redguns. Giữ tốc độ Assault Boost tốt và đủ đạn xử lý Tetrapod."
+    "tactical_summary": "Large map requiring steady movement between generators alongside the Redguns. Keep good Assault Boost speed and enough ammo for the Tetrapod."
   },
   {
     "id": "ch1_attack_the_dam_complex_alt",
@@ -229,39 +391,67 @@
     "chapter": 1,
     "code": "M06-ALT",
     "name": "Attack the Dam Complex (ALT)",
-    "name_vi": "Tấn công Đập thủy điện (Nhánh phản bội)",
     "ng_cycle": "NG+",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["SG-027 ZIMMERMAN", "PB-033M ASHMEAD"],
+    "clue_parts": [
+      "SG-027 ZIMMERMAN",
+      "PB-033M ASHMEAD"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Mặt đập rộng rãi nhưng dễ bị kẹp 2v1 nếu không dùng địa hình tách mục tiêu."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Wide dam surface where you can quickly get pincered 2v1 without using terrain to split targets."
     },
     "enemies": {
-      "tags": ["ac_duel", "mt_swarm"],
-      "summary": "Phải đấu 2 AC Redguns (G4 Volta Tank nặng + G5 Iguazu có khiên) sau khi phản bội."
+      "tags": [
+        "ac_duel",
+        "mt_swarm"
+      ],
+      "summary": "2v1 against Redguns ACs (heavy Tank G4 Volta + shielded G5 Iguazu) after turning on them."
     },
     "boss": {
       "name": "G4 VOLTA & G5 IGUAZU",
       "damage_profile": "kinetic_explosive",
-      "notes": "Volta cực trâu và xả Songbirds/Bazooka rất rát; nên hạ Iguazu nhanh trước hoặc kite tách đôi."
+      "notes": "Volta is very tanky and hits hard with Songbirds/Bazooka; burst down Iguazu first or kite to separate them."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "burst_damage", "ap_sustain"],
+    "recommended_traits": [
+      "stagger_punish",
+      "burst_damage",
+      "ap_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 75, "stagger": 90, "damage": 95, "en": 70, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut", "pulse_breaker"],
+    "weights": {
+      "ap": 75,
+      "speed": 75,
+      "stagger": 90,
+      "damage": 95,
+      "en": 70,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut",
+      "pulse_breaker"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.01,
       "shield_break_bonus": 0.06,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.10, "explosive": 0.45}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.1,
+        "explosive": 0.45
+      }
     },
-    "tactical_summary": "Trận 2v1 khó ở NG+. Cần burst damage cực mạnh để tiễn một AC sớm trước khi bị G4 Volta ép góc bằng hỏa lực nổ."
+    "tactical_summary": "Tough NG+ 2v1 fight. Bring heavy burst damage to drop one AC quickly before G4 Volta corners you with explosives."
   },
   {
     "id": "ch1_destroy_the_weaponized_mining_ship",
@@ -269,39 +459,66 @@
     "chapter": 1,
     "code": "M07",
     "name": "Destroy the Weaponized Mining Ship",
-    "name_vi": "Tiêu diệt Tàu khai thác vũ trang (Strider)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["BST-G2/P04", "VP-424"],
+    "clue_parts": [
+      "BST-G2/P04",
+      "VP-424"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Sa mạc mở rộng lớn, phải leo lên lưng cỗ máy khổng lồ Strider để phá các khớp chân và Mắt laser."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Vast open desert where you climb the giant Strider mining ship to destroy its leg joints and Eye laser."
     },
     "enemies": {
-      "tags": ["gimmick_boss", "mt_swarm"],
-      "summary": "Cỗ máy khổng lồ Strider với pháo laser Eye quét tầm xa."
+      "tags": [
+        "gimmick_boss",
+        "mt_swarm"
+      ],
+      "summary": "Colossal Strider mining ship with a long-range Eye laser cannon."
     },
     "boss": {
       "name": "STRIDER (EYE)",
       "damage_profile": "energy_explosive",
-      "notes": "Chỉ cần phá 4 điểm yếu/máy phát rồi đánh vào Eye. Đòi hỏi Upward Speed / EN Capacity tốt để leo boong tàu."
+      "notes": "Destroy the 4 weak points/sub-generators to expose the Eye. Good Upward Speed and EN Capacity are key for climbing the deck."
     },
     "required_weapons": [],
-    "recommended_traits": ["vertical_mobility", "en_sustain"],
+    "recommended_traits": [
+      "vertical_mobility",
+      "en_sustain"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 55, "speed": 85, "stagger": 65, "damage": 80, "en": 85, "stability": 50},
-    "preferred_archetypes": ["mid_kinetic", "missile_kite", "tetra_artillery", "melee_rush"],
+    "weights": {
+      "ap": 55,
+      "speed": 85,
+      "stagger": 65,
+      "damage": 80,
+      "en": 85,
+      "stability": 50
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "tetra_artillery",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.01,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.08,
       "tank_penalty": 0.07,
-      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.15,
+        "energy": 0.55,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Màn đặc trưng leo cao trên sa mạc. Tránh Tank nặng ì ạch; ưu tiên Upward Speed, EN Capacity dồi dào và súng tầm trung bắn chính xác các điểm yếu."
+    "tactical_summary": "Signature desert vertical-climb mission. Avoid sluggish heavy Tanks; prioritize Upward Speed, EN Capacity, and accurate mid-range guns for weak points."
   },
   {
     "id": "ch1_escort_the_weaponized_mining_ship",
@@ -309,35 +526,61 @@
     "chapter": 1,
     "code": "M07-NG2",
     "name": "Escort the Weaponized Mining Ship",
-    "name_vi": "Hộ tống Tàu khai thác Strider",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03G: NGI 000"],
+    "clue_parts": [
+      "IB-C03G: NGI 000"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Sa mạc phẳng rộng, địch lao vào từ nhiều hướng."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Flat open desert with enemies rushing in from multiple directions."
     },
     "enemies": {
-      "tags": ["mt_swarm", "gimmick_boss"],
-      "summary": "Bầy C-Weapon Grinder Wheel bọc giáp Kinetic cứng và máy bay Coral."
+      "tags": [
+        "mt_swarm",
+        "gimmick_boss"
+      ],
+      "summary": "Swarms of Kinetic-resistant C-Weapon Grinder Wheels and Coral aircraft."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["explosive_damage", "aerial_mobility"],
+    "recommended_traits": [
+      "explosive_damage",
+      "aerial_mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 70, "speed": 80, "stagger": 85, "damage": 90, "en": 80, "stability": 65},
-    "preferred_archetypes": ["missile_kite", "tetra_artillery", "tank_juggernaut", "mid_kinetic"],
+    "weights": {
+      "ap": 70,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 90,
+      "en": 80,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "missile_kite",
+      "tetra_artillery",
+      "tank_juggernaut",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.08,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.45, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.45,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Đám bánh xe C-Weapon cực nhạy với sát thương Nổ (Explosive/Missiles) và khó chịu với súng đạn thường. Dùng tên lửa AoE hoặc Tetrapod Hover bắn từ trên cao rất nhàn."
+    "tactical_summary": "C-Weapon wheels are extremely weak to Explosive/Missile damage and shrug off regular bullets. AoE missiles or hovering on Tetrapod legs makes this much easier."
   },
   {
     "id": "ch1_operation_wallclimber",
@@ -345,39 +588,68 @@
     "chapter": 1,
     "code": "M08",
     "name": "Operation Wallclimber",
-    "name_vi": "Chiến dịch Leo tường thành",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["BML-G1/P01VTC-04", "VP-424"],
+    "clue_parts": [
+      "BML-G1/P01VTC-04",
+      "VP-424"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["vertical", "open_sky"],
-      "summary": "Khu pháo đài nhiều tầng cao dẫn lên sân thượng rộng đối đầu Juggernaut."
+      "tags": [
+        "vertical",
+        "open_sky"
+      ],
+      "summary": "Multi-tiered fortress climb leading to a wide rooftop arena against the Juggernaut."
     },
     "enemies": {
-      "tags": ["mt_swarm", "tetrapod", "gimmick_boss"],
-      "summary": "Pháo tầm xa, Tetrapod MT và Boss JUGGERNAUT có giáp chắn mặt trước miễn nhiễm đạn."
+      "tags": [
+        "mt_swarm",
+        "tetrapod",
+        "gimmick_boss"
+      ],
+      "summary": "Long-range artillery, a Tetrapod MT, and boss JUGGERNAUT with an impervious front armor plate."
     },
     "boss": {
       "name": "JUGGERNAUT",
       "damage_profile": "kinetic_explosive",
-      "notes": "Mặt trước bọc giáp hoàn toàn; cần bay vòng ra sau lưng hoặc dùng tên lửa dọc/nổ từ trên cao."
+      "notes": "Front armor deflects head-on fire; boost over/behind it or hit it from above with vertical/explosive weapons."
     },
     "required_weapons": [],
-    "recommended_traits": ["vertical_mobility", "explosive_damage", "ammo_sustain"],
+    "recommended_traits": [
+      "vertical_mobility",
+      "explosive_damage",
+      "ammo_sustain"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 80, "stagger": 85, "damage": 85, "en": 80, "stability": 65},
-    "preferred_archetypes": ["missile_kite", "melee_rush", "tetra_artillery", "mid_kinetic"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 85,
+      "en": 80,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "missile_kite",
+      "melee_rush",
+      "tetra_artillery",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.04,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.06,
       "tank_penalty": 0.05,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.10, "explosive": 0.50}
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.1,
+        "explosive": 0.5
+      }
     },
-    "tactical_summary": "Màn leo tường dài và kết bằng Juggernaut. Cần đủ đạn qua cổng tường thành, tốc độ bay tốt để vòng sau lưng boss, và tên lửa/vũ khí nổ đánh từ trên xuống."
+    "tactical_summary": "Long fortress ascent ending with Juggernaut. Bring enough ammo to clear the gate, good flight speed to flank the boss, and explosives/missiles for top-down hits."
   },
   {
     "id": "ch1_retrieve_combat_logs",
@@ -385,35 +657,60 @@
     "chapter": 1,
     "code": "M09",
     "name": "Retrieve Combat Logs",
-    "name_vi": "Thu hồi Nhật ký chiến đấu",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["FCS-G2/P05"],
+    "clue_parts": [
+      "FCS-G2/P05"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Khu đổ nát nhiều cao độ với máy bay và MT rải rác."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Ruined multi-elevation district with aircraft and scattered MTs."
     },
     "enemies": {
-      "tags": ["mt_swarm", "tetrapod"],
-      "summary": "Nhiều cụm MT và hai Tetrapod MT giữ xác AC."
+      "tags": [
+        "mt_swarm",
+        "tetrapod"
+      ],
+      "summary": "Multiple MT groups and two Tetrapod MTs guarding AC wrecks."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility", "stagger_punish"],
+    "recommended_traits": [
+      "mobility",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 80, "stagger": 75, "damage": 80, "en": 80, "stability": 60},
-    "preferred_archetypes": ["mid_kinetic", "missile_kite", "melee_rush"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 75,
+      "damage": 80,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.25, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.25,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn thu thập log cần di chuyển nhanh giữa các góc bản đồ và hạ gọn Tetrapod canh xác."
+    "tactical_summary": "Log-hunt mission rewarding fast traversal across map corners and clean bursts against the guarding Tetrapods."
   },
   {
     "id": "ch1_investigate_baws_arsenal_no_2",
@@ -421,35 +718,60 @@
     "chapter": 1,
     "code": "M10",
     "name": "Investigate BAWS Arsenal No. 2",
-    "name_vi": "Điều tra Xưởng vũ khí BAWS số 2",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VE-44B"],
+    "clue_parts": [
+      "VE-44B"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["tight_corridor", "vertical"],
-      "summary": "Nhà xưởng ngầm tối và hành lang kín nhiều trụ đứng."
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Dark underground factory and tight pillared corridors."
     },
     "enemies": {
-      "tags": ["stealth_ghost", "mt_swarm"],
-      "summary": "Các Ghost mech tàng hình di chuyển nhanh, bắn laser tỉa và quất roi plasma ở giếng cuối."
+      "tags": [
+        "stealth_ghost",
+        "mt_swarm"
+      ],
+      "summary": "Stealthy, agile Ghost mechs with sniper lasers and plasma whips at the final shaft."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["close_range", "burst_stagger"],
+    "recommended_traits": [
+      "close_range",
+      "burst_stagger"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 80, "stagger": 85, "damage": 85, "en": 75, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 85,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.60, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.6,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Hành lang tối hẹp và địch tàng hình nhảy liên tục. Súng tầm gần/shotgun + FCS Close/Mid và kháng Energy tốt rất hiệu quả; hạn chế tên lửa dọc dễ đập trần."
+    "tactical_summary": "Tight, dark corridors with teleporting stealth enemies. Close-range guns/shotguns, a Close/Mid FCS, and solid Energy defense shine; avoid vertical missiles that clip ceilings."
   },
   {
     "id": "ch1_attack_the_watchpoint",
@@ -457,39 +779,69 @@
     "chapter": 1,
     "code": "M11",
     "name": "Attack the Watchpoint",
-    "name_vi": "Đột kích Trạm Canh Gác (Balteus)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["HI-16: GU-Q1", "HI-32: BU-TT/A"],
+    "clue_parts": [
+      "HI-16: GU-Q1",
+      "HI-32: BU-TT/A"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Công trình ven biển nhiều tầng trước khi đấu Boss trên sân tròn rộng thoáng."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Multi-tiered coastal facility leading to a wide circular boss arena."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel", "pulse_shield", "aerial_boss"],
-      "summary": "AC Sulla (nhanh, bắn Javelin/Pulse) và Boss cuối AAP07: BALTEUS (Pulse Shield dày)."
+      "tags": [
+        "mt_swarm",
+        "ac_duel",
+        "pulse_shield",
+        "aerial_boss"
+      ],
+      "summary": "AC Sulla (agile, Javelin/Pulse) and final boss AAP07: BALTEUS (thick Pulse Shield)."
     },
     "boss": {
       "name": "AAP07: BALTEUS",
       "damage_profile": "explosive_energy",
-      "notes": "Có Pulse Shield hồi lại nhiều lần, xả mưa tên lửa và kiếm lửa. Vũ khí PA Interference cao (Pulse Gun / Pulse Blade) phá khiên cực nhanh."
+      "notes": "Refreshes a heavy Pulse Shield multiple times while firing missile barrages and flame blades. High PA Interference weapons (Pulse Gun / Pulse Blade) shred it."
     },
     "required_weapons": [],
-    "recommended_traits": ["pulse_shield_break", "stagger_punish", "aerial_mobility"],
+    "recommended_traits": [
+      "pulse_shield_break",
+      "stagger_punish",
+      "aerial_mobility"
+    ],
     "preset_base": "pve_shield",
-    "weights": {"ap": 55, "speed": 75, "stagger": 85, "damage": 90, "en": 75, "stability": 55},
-    "preferred_archetypes": ["pulse_breaker", "melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 85,
+      "damage": 90,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.01,
-      "shield_break_bonus": 0.20,
+      "shield_break_bonus": 0.2,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.20, "energy": 0.35, "explosive": 0.45}
+      "defense_bias": {
+        "kinetic": 0.2,
+        "energy": 0.35,
+        "explosive": 0.45
+      }
     },
-    "tactical_summary": "Chốt chặn Chapter 1 gồm Sulla và Balteus. Ưu tiên vũ khí có PA Interference cao để xé Pulse Shield, kết hợp đòn Direct Hit/Melee mạnh và QB mượt để lướt qua bão tên lửa."
+    "tactical_summary": "Chapter 1 wall featuring Sulla and Balteus. Prioritize high PA Interference to strip Pulse Shields fast, paired with strong Direct Hit/Melee punish and crisp QBs through missile storms."
   },
   {
     "id": "ch2_infiltrate_grid_086",
@@ -497,39 +849,68 @@
     "chapter": 2,
     "code": "M12",
     "name": "Infiltrate Grid 086",
-    "name_vi": "Thâm nhập Grid 086 (Smart Cleaner)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["SG-027 ZIMMERMAN", "SONGBIRDS"],
+    "clue_parts": [
+      "SG-027 ZIMMERMAN",
+      "SONGBIRDS"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["vertical", "tight_corridor"],
-      "summary": "Lò luyện kim nhiều tầng ống khói và hành lang thép dẫn tới sàn đấu Smart Cleaner."
+      "tags": [
+        "vertical",
+        "tight_corridor"
+      ],
+      "summary": "Multi-tiered foundry with smokestacks and steel walkways leading to Smart Cleaner."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel", "gimmick_boss"],
-      "summary": "AC Rummy (Mad Stomp), nhiều cụm MT và Boss SMART CLEANER bọc giáp dày."
+      "tags": [
+        "mt_swarm",
+        "ac_duel",
+        "gimmick_boss"
+      ],
+      "summary": "AC Rummy (Mad Stomp), numerous MT squads, and heavily armored boss SMART CLEANER."
     },
     "boss": {
       "name": "EC-0804 SMART CLEANER",
       "damage_profile": "explosive_kinetic",
-      "notes": "Thân giáp cứng, điểm yếu nằm ở ống khói trên đỉnh và cửa lò phía trước. Tetrapod Hover hoặc build bay cao bắn xuống cực dễ."
+      "notes": "Hard outer hull; weak points are the top smokestack and front furnace hatch. Tetrapod Hover or high-altitude builds fire straight into the top stack effortlessly."
     },
     "required_weapons": [],
-    "recommended_traits": ["vertical_mobility", "ammo_sustain", "explosive_damage"],
+    "recommended_traits": [
+      "vertical_mobility",
+      "ammo_sustain",
+      "explosive_damage"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 70, "speed": 70, "stagger": 85, "damage": 85, "en": 80, "stability": 65},
-    "preferred_archetypes": ["tetra_artillery", "melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 70,
+      "speed": 70,
+      "stagger": 85,
+      "damage": 85,
+      "en": 80,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "tetra_artillery",
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.04,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.07,
       "tank_penalty": 0.04,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.10, "explosive": 0.45}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.1,
+        "explosive": 0.45
+      }
     },
-    "tactical_summary": "Màn dài nhiều Combat Log và Boss Smart Cleaner. Cần súng đủ đạn đi hết khu lò luyện và khả năng bay/Hover giữ độ cao bắn thẳng vào miệng ống khói boss."
+    "tactical_summary": "Long mission packed with Combat Logs and Smart Cleaner. Bring enough ammo for the foundry and strong flight/hover to target the top smokestack."
   },
   {
     "id": "ch2_eliminate_the_doser_faction",
@@ -537,35 +918,58 @@
     "chapter": 2,
     "code": "M13",
     "name": "Eliminate the Doser Faction",
-    "name_vi": "Tiêu diệt phe Doser",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VP-44D"],
+    "clue_parts": [
+      "VP-44D"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["tight_corridor"],
-      "summary": "Kho hàng chật hẹp nhiều bục máy móc che khuất."
+      "tags": [
+        "tight_corridor"
+      ],
+      "summary": "Cramped warehouse with machinery cover."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "Địch Doser và MT phục kích tầm gần."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "Doser enemies and ambushing MTs at close range."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["close_range", "mobility"],
+    "recommended_traits": [
+      "close_range",
+      "mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 75, "stagger": 75, "damage": 80, "en": 70, "stability": 60},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 75,
+      "stagger": 75,
+      "damage": 80,
+      "en": 70,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.01,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.20, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.2,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Màn ngắn giao tranh tầm gần trong kho kín. Shotgun, súng tiểu liên và cận chiến xử lý cực gọn."
+    "tactical_summary": "Short close-quarters warehouse sweep. Shotguns, SMGs, and melee clean it up quickly."
   },
   {
     "id": "ch2_ocean_crossing",
@@ -573,39 +977,67 @@
     "chapter": 2,
     "code": "M14",
     "name": "Ocean Crossing",
-    "name_vi": "Vượt đại dương (Sea Spider)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["SONGBIRDS", "PB-033M ASHMEAD"],
+    "clue_parts": [
+      "SONGBIRDS",
+      "PB-033M ASHMEAD"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Cầu thép khổng lồ với tia laser vệ tinh từ trên trời và đấu trường tròn rộng cuối cầu."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Massive steel bridge under satellite laser fire, ending in a broad circular arena."
     },
     "enemies": {
-      "tags": ["mt_swarm", "aerial_boss"],
-      "summary": "Lính máy và Boss C-Weapon SEA SPIDER (Phase 2 bay lơ lửng bắn laser Coral)."
+      "tags": [
+        "mt_swarm",
+        "aerial_boss"
+      ],
+      "summary": "Automated units and C-Weapon boss SEA SPIDER (hovers and sweeps Coral lasers in Phase 2)."
     },
     "boss": {
       "name": "C-SPIDER (SEA SPIDER)",
       "damage_profile": "energy_explosive",
-      "notes": "Giáp cứng và ở Phase 2 bay lơ lửng xoay laser. Kháng Explosive kém; vũ khí nổ/Stagger (Songbirds, Pile Bunker) hoặc bay Hover theo kịp cực hiệu quả."
+      "notes": "Heavily armored with lower Explosive defense; hovers in Phase 2. Explosive/Stagger weapons (Songbirds, Pile Bunker) or hovering builds work great."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "aerial_mobility", "explosive_damage"],
+    "recommended_traits": [
+      "stagger_punish",
+      "aerial_mobility",
+      "explosive_damage"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 60, "speed": 80, "stagger": 95, "damage": 95, "en": 75, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "tetra_artillery", "missile_kite", "mid_kinetic"],
+    "weights": {
+      "ap": 60,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "tetra_artillery",
+      "missile_kite",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.45, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.45,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Chốt Chapter 2 đối đầu Sea Spider. Dồn Stagger nhanh ở Phase 1 bằng Shotgun/Songbirds/Pile Bunker, và giữ EN/Upward Speed tốt để né đòn và bám Phase 2 trên không."
+    "tactical_summary": "Chapter 2 finale against Sea Spider. Rush Stagger in Phase 1 with Shotguns/Songbirds/Pile Bunker, and keep solid EN/Upward Speed to dodge and track Phase 2 in the air."
   },
   {
     "id": "ch3_steal_the_survey_data",
@@ -613,35 +1045,62 @@
     "chapter": 3,
     "code": "M15",
     "name": "Steal the Survey Data",
-    "name_vi": "Đánh cắp dữ liệu khảo sát",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["EL-TA-10 FIRMEZA", "LR-037 HARRIS"],
+    "clue_parts": [
+      "EL-TA-10 FIRMEZA",
+      "LR-037 HARRIS"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thành phố tuyết rộng nhiều mái nhà cao và tầm nhìn xa."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Sprawling snowy city with tall rooftops and long sightlines."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc"],
-      "summary": "Drone trinh sát, MT và đội PCA LC bay nhanh ở cuối màn."
+      "tags": [
+        "mt_swarm",
+        "lc_hc"
+      ],
+      "summary": "Recon drones, MTs, and fast airborne PCA LC units near the end."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mid_range", "aerial_mobility"],
+    "recommended_traits": [
+      "mid_range",
+      "aerial_mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 60, "speed": 80, "stagger": 80, "damage": 80, "en": 80, "stability": 60},
-    "preferred_archetypes": ["mid_kinetic", "energy_spec", "missile_kite", "melee_rush"],
+    "weights": {
+      "ap": 60,
+      "speed": 80,
+      "stagger": 80,
+      "damage": 80,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "energy_spec",
+      "missile_kite",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.03,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.40, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.4,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Thành phố rộng và phải đuổi bắt đơn vị PCA LC biết bay. Cần tầm bắn trung bình chính xác và tốc độ Boost tốt."
+    "tactical_summary": "Wide city map ending with mobile PCA LCs. Bring accurate mid-range firepower and good Boost Speed."
   },
   {
     "id": "ch3_attack_the_refueling_base",
@@ -649,39 +1108,67 @@
     "chapter": 3,
     "code": "M16",
     "name": "Attack the Refueling Base",
-    "name_vi": "Tấn công Căn cứ tiếp nhiên liệu",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["EL-TL-10 FIRMEZA", "ALULA/21E"],
+    "clue_parts": [
+      "EL-TL-10 FIRMEZA",
+      "ALULA/21E"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Hẻm núi cầu sắt dài kết thúc tại sân đáp đối đầu cặp Ekdromoi."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Long canyon steel bridge ending at a landing pad against the Ekdromoi duo."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc"],
-      "summary": "Pháo tháp PCA, MT và cặp Boss PCA SG/Ekdromoi (1 cận chiến + 1 tầm xa)."
+      "tags": [
+        "mt_swarm",
+        "lc_hc"
+      ],
+      "summary": "PCA turrets, MTs, and boss duo PCA SG/Ekdromoi (one melee, one ranged)."
     },
     "boss": {
       "name": "PCA EKDROMOI DUO",
       "damage_profile": "energy_explosive",
-      "notes": "Hai con bay rất nhanh, có con lao chém kiếm plasma còn con kia xả bazooka/laser."
+      "notes": "Both move very fast; one rushes with a plasma lance while the other fires bazookas/lasers."
     },
     "required_weapons": [],
-    "recommended_traits": ["ammo_sustain", "stagger_punish", "mobility"],
+    "recommended_traits": [
+      "ammo_sustain",
+      "stagger_punish",
+      "mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 70, "speed": 80, "stagger": 85, "damage": 85, "en": 75, "stability": 65},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush", "energy_spec", "missile_kite"],
+    "weights": {
+      "ap": 70,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 85,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "energy_spec",
+      "missile_kite"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.02,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.45, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.45,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn hẻm núi dài (nếu phá hết bồn nhiên liệu kiếm thêm tiền) và chốt 2v1 với Ekdromoi. Cần đủ đạn và dồn Stagger dứt điểm từng con."
+    "tactical_summary": "Long canyon run (bonus pay for fuel tanks) ending in a 2v1 vs. Ekdromoi. Carry enough ammo and burst Stagger to focus one down fast."
   },
   {
     "id": "ch3_eliminate_vvii",
@@ -689,39 +1176,64 @@
     "chapter": 3,
     "code": "M17",
     "name": "Eliminate V.VII",
-    "name_vi": "Tiêu diệt V.VII Swinburne",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VP-67EB"],
+    "clue_parts": [
+      "VP-67EB"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["ground_flat", "vertical"],
-      "summary": "Khu đô thị tường thành bỏ hoang có góc khuất."
+      "tags": [
+        "ground_flat",
+        "vertical"
+      ],
+      "summary": "Abandoned walled urban block with tight corners."
     },
     "enemies": {
-      "tags": ["ac_duel", "pulse_shield"],
-      "summary": "AC V.VII Swinburne (khiên Pulse Buckler + Stun Baton) và tùy chọn đấu thêm AC Rokumonsen."
+      "tags": [
+        "ac_duel",
+        "pulse_shield"
+      ],
+      "summary": "AC V.VII Swinburne (Pulse Buckler + Stun Baton), with an optional extra duel against AC Rokumonsen."
     },
     "boss": {
       "name": "V.VII SWINBURNE",
       "damage_profile": "kinetic_energy",
-      "notes": "Giơ khiên đỡ đạn thường; đánh vòng sườn hoặc phá Stagger nhanh để xử gọn."
+      "notes": "Guards head-on fire with his shield; flank him or break Stagger quickly to finish cleanly."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "pulse_shield_break"],
+    "recommended_traits": [
+      "stagger_punish",
+      "pulse_shield_break"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 55, "speed": 80, "stagger": 90, "damage": 90, "en": 75, "stability": 60},
-    "preferred_archetypes": ["melee_rush", "pulse_breaker", "mid_kinetic"],
+    "weights": {
+      "ap": 55,
+      "speed": 80,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "pulse_breaker",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.08,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.40, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.4,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Đấu AC ngắn (hoặc 2 trận AC nếu chọn giết cả Rokumonsen). Dồn Stagger + Direct Hit tốc độ cao giải quyết rất nhanh."
+    "tactical_summary": "Short AC duel (or two consecutive AC fights if you also fight Rokumonsen). Fast Stagger + Direct Hit ends it rapidly."
   },
   {
     "id": "ch3_tunnel_sabotage",
@@ -729,35 +1241,59 @@
     "chapter": 3,
     "code": "M18",
     "name": "Tunnel Sabotage",
-    "name_vi": "Phá hoại đường hầm ngầm",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["ALULA/21E"],
+    "clue_parts": [
+      "ALULA/21E"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["tight_corridor", "vertical"],
-      "summary": "Đường hầm khoan sâu tối và hẹp, cuối màn phải bay ngược lên rất nhanh để thoát nổ."
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Dark, narrow subterranean drill tunnel requiring a frantic vertical escape from blasts at the end."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "MT rải dọc hầm."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "MTs spaced along the tunnel."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility", "vertical_mobility"],
+    "recommended_traits": [
+      "mobility",
+      "vertical_mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 50, "speed": 95, "stagger": 65, "damage": 70, "en": 85, "stability": 50},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush", "energy_spec"],
+    "weights": {
+      "ap": 50,
+      "speed": 95,
+      "stagger": 65,
+      "damage": 70,
+      "en": 85,
+      "stability": 50
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.07,
       "tank_penalty": 0.08,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.25, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.25,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn ngắn nhưng buộc phải bay thoát thân cực nhanh qua giếng đứng hẹp. Ưu tiên AC nhẹ, AB Speed và Upward Speed cao."
+    "tactical_summary": "Short mission with a tight vertical escape shaft. Prioritize a light AC with high AB Speed and Upward Speed."
   },
   {
     "id": "ch3_survey_the_uninhabited_floating_city",
@@ -765,35 +1301,59 @@
     "chapter": 3,
     "code": "M19",
     "name": "Survey the Uninhabited Floating City",
-    "name_vi": "Khảo sát Thành phố nổi hoang phế",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["FC-008 TALBOT"],
+    "clue_parts": [
+      "FC-008 TALBOT"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thành phố nổi nhiều sương mù và cao ốc rộng lớn."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Foggy, sprawling floating city filled with skyscrapers."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "Drone tàng hình/gây nhiễu ECM và máy bay PCA."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "ECM/stealth drones and PCA aircraft."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["aerial_mobility", "mid_range"],
+    "recommended_traits": [
+      "aerial_mobility",
+      "mid_range"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 60, "speed": 80, "stagger": 70, "damage": 75, "en": 80, "stability": 55},
-    "preferred_archetypes": ["mid_kinetic", "missile_kite", "energy_spec"],
+    "weights": {
+      "ap": 60,
+      "speed": 80,
+      "stagger": 70,
+      "damage": 75,
+      "en": 80,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.04,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.45, "explosive": 0.20}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.45,
+        "explosive": 0.2
+      }
     },
-    "tactical_summary": "Bay giữa các cao ốc sương mù diệt drone gây nhiễu. Vũ khí đa mục tiêu/laser tầm trung kết hợp Head có System Recovery/Scan tốt rất thuận tiện."
+    "tactical_summary": "Fly between foggy towers clearing jamming drones. Multi-lock/mid-range lasers and a head with strong System Recovery/Scan help a lot."
   },
   {
     "id": "ch3_heavy_missile_launch_support",
@@ -801,35 +1361,61 @@
     "chapter": 3,
     "code": "M20",
     "name": "Heavy Missile Launch Support",
-    "name_vi": "Yểm trợ phóng Tên lửa hạng nặng",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["BML-G2/P03MLT-06"],
+    "clue_parts": [
+      "BML-G2/P03MLT-06"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Bãi phóng tên lửa giữa vùng núi tuyết rộng."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Wide missile launch site in snowy mountains."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc"],
-      "summary": "Nhiều đợt MT tỉa từ xa, trực thăng thả quân và đơn vị bay PCA."
+      "tags": [
+        "mt_swarm",
+        "lc_hc"
+      ],
+      "summary": "Waves of long-range MTs, drop helicopters, and airborne PCA units."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility", "aoe_clear", "mid_range"],
+    "recommended_traits": [
+      "mobility",
+      "aoe_clear",
+      "mid_range"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 85, "stagger": 75, "damage": 80, "en": 80, "stability": 60},
-    "preferred_archetypes": ["missile_kite", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 85,
+      "stagger": 75,
+      "damage": 80,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "missile_kite",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.05,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.04,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.35, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.35,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn phòng thủ nhiều góc bắn xa nhau. Tốc độ Boost cao + tên lửa multi-lock dọn lính trước khi chúng phá tháp tên lửa."
+    "tactical_summary": "Multi-angle defense mission. High Boost Speed plus multi-lock missiles clear waves before they damage the launch tower."
   },
   {
     "id": "ch3_eliminate_the_enforcement_squads",
@@ -837,39 +1423,70 @@
     "chapter": 3,
     "code": "M21",
     "name": "Eliminate the Enforcement Squads",
-    "name_vi": "[Quyết định] Tiêu diệt Đội thực thi PCA",
     "ng_cycle": "NG",
     "branch_group": "ch3_decision_1",
     "save_mission_ids": [],
-    "clue_parts": ["VE-66LRB", "LR-037 HARRIS"],
+    "clue_parts": [
+      "VE-66LRB",
+      "LR-037 HARRIS"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["vertical", "tight_corridor"],
-      "summary": "Thành phố đổ nát xen lẫn tường chắn cao, kết bằng trận đánh trong sân hẹp."
+      "tags": [
+        "vertical",
+        "tight_corridor"
+      ],
+      "summary": "Ruined city streets with tall walls, ending in a cramped courtyard duel."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc", "ac_duel", "pulse_shield"],
-      "summary": "Nhiều cụm PCA MT + Boss HC Warrant Officer có khiên (và tùy chọn AC Ring Freddie)."
+      "tags": [
+        "mt_swarm",
+        "lc_hc",
+        "ac_duel",
+        "pulse_shield"
+      ],
+      "summary": "Multiple PCA MT squads + shielded boss HC Warrant Officer (plus optional AC Ring Freddie)."
     },
     "boss": {
       "name": "PCA HC WARRANT OFFICER",
       "damage_profile": "energy_explosive",
-      "notes": "Giáp cứng, cầm khiên và xả laser/lưới nổ tầm trung. Đánh màn dài không có tiếp tế nên cần giữ đạn và AP."
+      "notes": "Heavy armor, shield, and mid-range lasers/plasma whips. Long mission without resupply, so conserve ammo and AP."
     },
     "required_weapons": [],
-    "recommended_traits": ["ammo_sustain", "ap_sustain", "stagger_punish"],
+    "recommended_traits": [
+      "ammo_sustain",
+      "ap_sustain",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 75, "speed": 70, "stagger": 85, "damage": 85, "en": 75, "stability": 70},
-    "preferred_archetypes": ["mid_kinetic", "energy_spec", "pulse_breaker", "melee_rush", "tank_juggernaut"],
+    "weights": {
+      "ap": 75,
+      "speed": 70,
+      "stagger": 85,
+      "damage": 85,
+      "en": 75,
+      "stability": 70
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "energy_spec",
+      "pulse_breaker",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.04,
       "shield_break_bonus": 0.07,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.45, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.45,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Màn nhánh Decision rất dài với nhiều PCA LC/HC và AC ẩn (nếu đi săn Combat Log). Bắt buộc tránh súng quá ít đạn, ưu tiên độ bền và vũ khí phá Stagger/khiên tốt."
+    "tactical_summary": "Very long decision mission with PCA LC/HCs and an optional AC (Combat Log). Avoid low-ammo weapons; prioritize durability, Stagger, and shield breaking."
   },
   {
     "id": "ch3_destroy_the_special_forces_craft",
@@ -877,39 +1494,65 @@
     "chapter": 3,
     "code": "M22",
     "name": "Destroy the Special Forces Craft",
-    "name_vi": "[Quyết định] Phá hủy Khí tài Đặc nhiệm (Cataphract)",
     "ng_cycle": "NG",
     "branch_group": "ch3_decision_1",
     "save_mission_ids": [],
-    "clue_parts": ["PB-033M ASHMEAD", "SG-027 ZIMMERMAN"],
+    "clue_parts": [
+      "PB-033M ASHMEAD",
+      "SG-027 ZIMMERMAN"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["ground_flat", "open_sky"],
-      "summary": "Sân băng phẳng rộng, phù hợp lao thẳng mặt hoặc lướt ngang né đạn."
+      "tags": [
+        "ground_flat",
+        "open_sky"
+      ],
+      "summary": "Flat icy arena ideal for head-on rushes or lateral dodging."
     },
     "enemies": {
-      "tags": ["gimmick_boss"],
-      "summary": "Boss CATAPHRACT: giáp ngoài bọc kín, điểm yếu duy nhất là lõi MT nằm ở khe chính diện."
+      "tags": [
+        "gimmick_boss"
+      ],
+      "summary": "Boss CATAPHRACT: heavily armored shell with a vulnerable MT core exposed at the front slot."
     },
     "boss": {
       "name": "CATAPHRACT",
       "damage_profile": "kinetic_explosive",
-      "notes": "Lao cực nhanh và bắn chùm tên lửa/gatling, nhưng đánh thẳng vào buồng lái giữa cực dễ Stagger và ăn Direct Hit rất đau."
+      "notes": "Charges fast with missile/gatling barrages, but hitting the central cockpit builds massive Stagger and Direct Hit damage."
     },
     "required_weapons": [],
-    "recommended_traits": ["burst_stagger", "close_range", "mobility"],
+    "recommended_traits": [
+      "burst_stagger",
+      "close_range",
+      "mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 60, "speed": 75, "stagger": 95, "damage": 95, "en": 70, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut"],
+    "weights": {
+      "ap": 60,
+      "speed": 75,
+      "stagger": 95,
+      "damage": 95,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.01,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.15, "explosive": 0.35}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.15,
+        "explosive": 0.35
+      }
     },
-    "tactical_summary": "Đánh thẳng Boss Cataphract trên mặt bằng phẳng. Vũ khí bắn cận mặt (Shotgun, Gatling, Pile Bunker, Bazooka) xuyên thẳng lõi chính diện cực kỳ hiệu quả."
+    "tactical_summary": "Head-on fight against Cataphract on flat ice. Close-range weapons (Shotgun, Gatling, Pile Bunker, Bazooka) punched straight into the front core shred it."
   },
   {
     "id": "ch3_prevent_corporate_salvage_of_new_tech",
@@ -917,39 +1560,66 @@
     "chapter": 3,
     "code": "M23-NG1",
     "name": "Prevent Corporate Salvage of New Tech",
-    "name_vi": "Ngăn Tập đoàn thu hồi Công nghệ mới",
     "ng_cycle": "NG+",
     "branch_group": "ch3_decision_1",
     "save_mission_ids": [],
-    "clue_parts": ["VE-66LRA", "SONGBIRDS"],
+    "clue_parts": [
+      "VE-66LRA",
+      "SONGBIRDS"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Khu vực khoan ngầm mở mái có các bục máy móc xung quanh."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Open-roofed underground excavation shaft lined with machinery platforms."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc", "ac_duel"],
-      "summary": "Nhóm PCA và chạm trán các đơn vị cơ động cao."
+      "tags": [
+        "mt_swarm",
+        "lc_hc",
+        "ac_duel"
+      ],
+      "summary": "PCA forces and high-mobility ambush units."
     },
     "boss": {
       "name": "PCA SPECIAL FORCES / LC",
       "damage_profile": "energy_kinetic",
-      "notes": "Cần burst Stagger nhanh trước khi bị vây."
+      "notes": "Burst Stagger quickly before getting surrounded."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "mobility"],
+    "recommended_traits": [
+      "stagger_punish",
+      "mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 75, "stagger": 90, "damage": 90, "en": 75, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 75,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.03,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.40, "explosive": 0.20}
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.4,
+        "explosive": 0.2
+      }
     },
-    "tactical_summary": "Nhiệm vụ nhánh NG+ thay cho quyết định Chapter 3. Cần khả năng hạ mục tiêu bọc giáp và cơ động né đòn tốt."
+    "tactical_summary": "NG+ alternate decision mission in Chapter 3. Bring solid armor-breaking burst and agile dodging."
   },
   {
     "id": "ch3_stop_the_secret_data_breach",
@@ -957,39 +1627,65 @@
     "chapter": 3,
     "code": "M23-NG2",
     "name": "Stop the Secret Data Breach",
-    "name_vi": "Chặn rò rỉ Dữ liệu mật",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IA-C01F: OCELLUS"],
+    "clue_parts": [
+      "IA-C01F: OCELLUS"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["tight_corridor", "vertical"],
-      "summary": "Lối hầm ngầm tối hẹp nhiều tầng như BAWS Arsenal."
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Dark, narrow multi-level underground tunnels similar to BAWS Arsenal."
     },
     "enemies": {
-      "tags": ["stealth_ghost", "ac_duel"],
-      "summary": "Ghost mech phục kích liên tục cùng G5 Iguazu ở đoạn cuối."
+      "tags": [
+        "stealth_ghost",
+        "ac_duel"
+      ],
+      "summary": "Ghost mech ambushes ending with G5 Iguazu."
     },
     "boss": {
       "name": "G5 IGUAZU & GHOSTS",
       "damage_profile": "kinetic_energy",
-      "notes": "Ghost bắn tỉa tàng hình kết hợp Iguazu có khiên tạo áp lực rất khó chịu trong không gian hẹp."
+      "notes": "Cloaked sniper Ghosts alongside shielded Iguazu apply intense pressure in tight corridors."
     },
     "required_weapons": [],
-    "recommended_traits": ["close_range", "burst_stagger", "pulse_shield_break"],
+    "recommended_traits": [
+      "close_range",
+      "burst_stagger",
+      "pulse_shield_break"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 80, "stagger": 85, "damage": 90, "en": 75, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "pulse_breaker", "mid_kinetic"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "pulse_breaker",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.08,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.45, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.45,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Hành lang tối NG++ kết hợp Ghost tàng hình và Iguazu. Dùng vũ khí tầm gần phá Stagger/khiên nhanh để dứt điểm sớm."
+    "tactical_summary": "NG++ dark corridor mission pairing stealth Ghosts with Iguazu. Close-range Stagger and shield-breaking weapons end threats early."
   },
   {
     "id": "ch3_prisoner_rescue",
@@ -997,39 +1693,65 @@
     "chapter": 3,
     "code": "M24",
     "name": "Prisoner Rescue",
-    "name_vi": "Giải cứu Tù nhân",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["BML-G2/P03MLT-06"],
+    "clue_parts": [
+      "BML-G2/P03MLT-06"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Khu công trường mở ven thung lũng, cần chạy trước dọn đường cho trực thăng."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Open valley construction site where you clear the route ahead of a transport helicopter."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel"],
-      "summary": "Nhiều MT + 2 AC (G6 Red / G2 Nile Tank) ở đoạn hạ cánh."
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "MTs plus 2 ACs (G6 Red / heavy Tank G2 Nile) at the extraction zone."
     },
     "boss": {
       "name": "G2 NILE",
       "damage_profile": "explosive_kinetic",
-      "notes": "G2 Nile đi Tank rất trâu và bắn nổ mạnh; cần dọn sạch MT quanh bãi trước để bảo vệ trực thăng."
+      "notes": "G2 Nile's Tank is very durable with heavy explosives; clear surrounding MTs first to protect the helicopter."
     },
     "required_weapons": [],
-    "recommended_traits": ["aoe_clear", "mobility", "stagger_punish"],
+    "recommended_traits": [
+      "aoe_clear",
+      "mobility",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 80, "stagger": 85, "damage": 85, "en": 75, "stability": 65},
-    "preferred_archetypes": ["mid_kinetic", "missile_kite", "melee_rush"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 85,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.04,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.15, "explosive": 0.45}
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.15,
+        "explosive": 0.45
+      }
     },
-    "tactical_summary": "Hộ tống trực thăng đòi hỏi đi trước dọn nhanh các ụ tên lửa/MT rồi kết liễu G2 Nile bằng combo Stagger."
+    "tactical_summary": "Escort mission requiring you to push ahead, clear missile turrets/MTs fast, then burst down G2 Nile."
   },
   {
     "id": "ch3_attack_the_old_spaceport",
@@ -1037,39 +1759,67 @@
     "chapter": 3,
     "code": "M25",
     "name": "Attack the Old Spaceport",
-    "name_vi": "Tấn công Cảng vũ trụ cũ",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VP-424", "ALULA/21E"],
+    "clue_parts": [
+      "VP-424",
+      "ALULA/21E"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Sân cảng vũ trụ cực rộng, các chiến hạm PCA lơ lửng trên cao."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Massive spaceport apron with PCA warships hovering overhead."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc", "gimmick_boss"],
-      "summary": "Hạm đội chiến hạm PCA và các đơn vị LC/HC phòng thủ cầu cảng."
+      "tags": [
+        "mt_swarm",
+        "lc_hc",
+        "gimmick_boss"
+      ],
+      "summary": "PCA warship fleet and defending LC/HC units on the docks."
     },
     "boss": {
       "name": "PCA WARSHIPS & LC",
       "damage_profile": "energy_explosive",
-      "notes": "Phải bay lên phá cầu tàu chỉ huy của các chiến hạm trên cao rồi hạ PCA LC."
+      "notes": "Fly up to destroy each warship's command bridge, then take down the PCA LCs."
     },
     "required_weapons": [],
-    "recommended_traits": ["aerial_mobility", "burst_damage"],
+    "recommended_traits": [
+      "aerial_mobility",
+      "burst_damage"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 60, "speed": 85, "stagger": 80, "damage": 85, "en": 85, "stability": 60},
-    "preferred_archetypes": ["missile_kite", "tetra_artillery", "mid_kinetic", "melee_rush"],
+    "weights": {
+      "ap": 60,
+      "speed": 85,
+      "stagger": 80,
+      "damage": 85,
+      "en": 85,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "missile_kite",
+      "tetra_artillery",
+      "mid_kinetic",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.03,
       "vertical_bonus": 0.07,
       "tank_penalty": 0.05,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.50, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.5,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn không chiến đánh chiến hạm PCA trên cảng mở. Ưu tiên tốc độ bay, Upward Speed và EN Capacity để nhảy liên tiếp giữa các tàu."
+    "tactical_summary": "Aerial assault against PCA warships over an open port. Prioritize flight speed, Upward Speed, and EN Capacity to chain between ships."
   },
   {
     "id": "ch3_eliminate_honest_brute",
@@ -1077,39 +1827,67 @@
     "chapter": 3,
     "code": "M26",
     "name": "Eliminate \"Honest\" Brute",
-    "name_vi": "Tiêu diệt \"Honest\" Brute",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["WB-0000 BAD COOK"],
+    "clue_parts": [
+      "WB-0000 BAD COOK"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["vertical", "open_sky"],
-      "summary": "Giếng sâu khổng lồ với các sàn thép lơ lửng cần nhảy xuống từng tầng."
+      "tags": [
+        "vertical",
+        "open_sky"
+      ],
+      "summary": "Deep vertical shaft with suspended steel platforms."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel", "pulse_shield"],
-      "summary": "MT, bẫy laser và Boss AC \"Honest\" Brute dùng súng phun lửa + Chainsaw + khiên."
+      "tags": [
+        "mt_swarm",
+        "ac_duel",
+        "pulse_shield"
+      ],
+      "summary": "MTs, laser traps, and boss AC \"Honest\" Brute (Flamethrower + Chainsaw + Shield)."
     },
     "boss": {
       "name": "\"HONEST\" BRUTE (MILK TOOTH)",
       "damage_profile": "explosive_kinetic",
-      "notes": "Xả lửa Bad Cook tầm gần rất dễ cháy ACS và giơ khiên chắn; nên giữ cự ly trung bình hoặc phá khiên dứt điểm nhanh."
+      "notes": "Close-range Bad Cook flamethrower builds ACS fast while guarding with a shield; keep mid-range or break his shield for a quick kill."
     },
     "required_weapons": [],
-    "recommended_traits": ["mid_range", "pulse_shield_break", "stability"],
+    "recommended_traits": [
+      "mid_range",
+      "pulse_shield_break",
+      "stability"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 75, "stagger": 85, "damage": 90, "en": 75, "stability": 75},
-    "preferred_archetypes": ["mid_kinetic", "pulse_breaker", "missile_kite", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 75,
+      "stagger": 85,
+      "damage": 90,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "pulse_breaker",
+      "missile_kite",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.08,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.25, "explosive": 0.40}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.25,
+        "explosive": 0.4
+      }
     },
-    "tactical_summary": "Đấu AC dùng phun lửa và khiên ở đáy giếng. Giữ Attitude Stability tốt tránh dính cháy nổ, và ưu tiên tầm trung hoặc phá khiên."
+    "tactical_summary": "Bottom-of-the-shaft AC duel against flamethrower/shield pressure. Keep solid Attitude Stability and favor mid-range or shield-breaking weapons."
   },
   {
     "id": "ch3_defend_the_old_spaceport",
@@ -1117,39 +1895,65 @@
     "chapter": 3,
     "code": "M27",
     "name": "Defend the Old Spaceport",
-    "name_vi": "Phòng thủ Cảng vũ trụ cũ (Raven)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["HC-2000/BC SHADE EYE"],
+    "clue_parts": [
+      "HC-2000/BC SHADE EYE"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Đấu trường mở trên đường băng cảng vũ trụ."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Open spaceport runway duel arena."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "1v1 AC duel với NIGHTFALL RAVEN thật — AI thông minh, phản công Pile Bunker và Assault Armor."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "1v1 AC duel against the real NIGHTFALL RAVEN — sharp AI that punishes with Pile Bunker and Assault Armor."
     },
     "boss": {
       "name": "RAVEN (NIGHTFALL)",
       "damage_profile": "kinetic_explosive",
-      "notes": "Nếu để Raven áp sát khi đang khựng sẽ ăn Pile Bunker một hit gần bay màu; cần phản xạ QB tốt và trừng phạt tầm trung/gần chắc tay."
+      "notes": "Getting staggered up close leads to a brutal Pile Bunker hit; use crisp QBs and punish at close/mid range."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "stability", "mobility"],
+    "recommended_traits": [
+      "stagger_punish",
+      "stability",
+      "mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 80, "stagger": 95, "damage": 95, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec", "tank_juggernaut"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.55, "energy": 0.15, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.55,
+        "energy": 0.15,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Trận 1v1 AC kinh điển trước Nightfall Raven. Ưu tiên Stability cao để không bị dính Stagger rồi ăn Pile Bunker, cùng combo Stagger-Punish mạnh."
+    "tactical_summary": "Classic 1v1 AC duel vs. Nightfall Raven. High Stability avoids getting Pile-Bunkered, paired with a reliable Stagger-Punish combo."
   },
   {
     "id": "ch3_defend_the_dam_complex",
@@ -1157,39 +1961,66 @@
     "chapter": 3,
     "code": "M27-NG1",
     "name": "Defend the Dam Complex",
-    "name_vi": "Phòng thủ Tổ hợp Đập (3v1 Branch)",
     "ng_cycle": "NG+",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VE-60LCB", "DF-GN-08 SAN-TAI"],
+    "clue_parts": [
+      "VE-60LCB",
+      "DF-GN-08 SAN-TAI"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thung lũng đập tuyết rộng, buộc phải tận dụng độ cao để chia cắt 3 AC địch."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Wide snowy dam valley requiring vertical positioning to split 3 enemy ACs."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "Đấu liên hoàn 3 AC của Branch: Chartreuse (Tank nặng), King (khiên dày) và Nightfall Raven."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "3-AC Branch gauntlet: Chartreuse (heavy Tank), King (thick shield), and Nightfall Raven."
     },
     "boss": {
       "name": "BRANCH (CHARTREUSE, KING, RAVEN)",
       "damage_profile": "mixed",
-      "notes": "Nếu đánh chậm sẽ bị 3 AC hội đồng cùng lúc. Cần burst damage cực cao để hạ Chartreuse/King trước khi Raven kịp đáp xuống."
+      "notes": "Taking too long turns this into a brutal 3v1. Massive burst damage lets you drop Chartreuse or King before Raven arrives."
     },
     "required_weapons": [],
-    "recommended_traits": ["burst_damage", "stagger_punish", "ap_sustain"],
+    "recommended_traits": [
+      "burst_damage",
+      "stagger_punish",
+      "ap_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 75, "stagger": 95, "damage": 100, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "tank_juggernaut", "energy_spec", "pulse_breaker"],
+    "weights": {
+      "ap": 75,
+      "speed": 75,
+      "stagger": 95,
+      "damage": 100,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "tank_juggernaut",
+      "energy_spec",
+      "pulse_breaker"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.06,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.35, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.35,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Một trong những trận AC khó nhất NG+. Tập trung hỏa lực dứt điểm thật nhanh từng AC bằng combo Direct Hit mạnh hoặc Tank xả súng hạng nặng."
+    "tactical_summary": "One of the hardest NG+ AC fights. Focus-fire one AC down immediately with heavy Direct Hit combos or overwhelming Tank firepower."
   },
   {
     "id": "ch3_historic_data_recovery",
@@ -1197,35 +2028,59 @@
     "chapter": 3,
     "code": "M28",
     "name": "Historic Data Recovery",
-    "name_vi": "Khôi phục Dữ liệu lịch sử",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["FCS-G2/P05"],
+    "clue_parts": [
+      "FCS-G2/P05"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["tight_corridor"],
-      "summary": "Đường băng ngầm và hành lang tối của trung tâm nghiên cứu."
+      "tags": [
+        "tight_corridor"
+      ],
+      "summary": "Underground runway and dark research facility corridors."
     },
     "enemies": {
-      "tags": ["stealth_ghost", "mt_swarm"],
-      "summary": "Nhiều Ghost mech và tháp tự động trong hành lang kín."
+      "tags": [
+        "stealth_ghost",
+        "mt_swarm"
+      ],
+      "summary": "Ghost mechs and automated turrets inside tight hallways."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["close_range", "mobility"],
+    "recommended_traits": [
+      "close_range",
+      "mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 75, "stagger": 80, "damage": 80, "en": 75, "stability": 60},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 75,
+      "stagger": 80,
+      "damage": 80,
+      "en": 75,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.01,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.50, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.5,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Màn trong hầm kín với các Ghost bắn laser. Dùng build linh hoạt tầm gần/trung và kháng Energy ổn."
+    "tactical_summary": "Indoor tunnel mission against laser-firing Ghosts. Bring an agile close/mid-range build with solid Energy defense."
   },
   {
     "id": "ch3_coral_export_denial",
@@ -1233,35 +2088,61 @@
     "chapter": 3,
     "code": "M29",
     "name": "Coral Export Denial",
-    "name_vi": "Chặn vận chuyển Coral",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["BML-G2/P05MLT-10", "BUERZEL/21D"],
+    "clue_parts": [
+      "BML-G2/P05MLT-10",
+      "BUERZEL/21D"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Cầu thép bắc qua vực sâu; trực thăng bay rất nhanh theo nhiều đường cao."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Steel canyon bridge where transport helicopters race across high flight lanes."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "Nhiều tốp trực thăng vận tải bay tốc độ cao cần bắn hạ sạch trước khi qua vạch đích."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "Waves of fast transport helicopters that must be shot down before escaping."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["aerial_mobility", "aoe_clear", "mid_range"],
+    "recommended_traits": [
+      "aerial_mobility",
+      "aoe_clear",
+      "mid_range"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 45, "speed": 95, "stagger": 55, "damage": 80, "en": 90, "stability": 45},
-    "preferred_archetypes": ["missile_kite", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 45,
+      "speed": 95,
+      "stagger": 55,
+      "damage": 80,
+      "en": 90,
+      "stability": 45
+    },
+    "preferred_archetypes": [
+      "missile_kite",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.06,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.08,
-      "tank_penalty": 0.10,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.30, "explosive": 0.30}
+      "tank_penalty": 0.1,
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.3,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Màn NG++ rượt đuổi trực thăng trên không. Bắt buộc cần AB Speed/Boost Speed cao, EN dồi dào và tên lửa multi-lock hoặc súng tầm trung/xa bắn tỉa nhanh."
+    "tactical_summary": "NG++ aerial intercept mission. High AB/Boost Speed, generous EN, and multi-lock missiles or snappy mid/long-range rifles are essential."
   },
   {
     "id": "ch3_destroy_the_ice_worm",
@@ -1269,39 +2150,67 @@
     "chapter": 3,
     "code": "M30",
     "name": "Destroy the Ice Worm",
-    "name_vi": "Tiêu diệt Sâu băng (Ice Worm)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VE-60SNA"],
+    "clue_parts": [
+      "VE-60SNA"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Đồng băng mênh mông rộng lớn, cần lướt nhanh để căn góc trước mặt đầu Sâu băng."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Vast frozen plain requiring fast repositioning to line up shots at the Ice Worm's face."
     },
     "enemies": {
-      "tags": ["gimmick_boss"],
-      "summary": "Boss khổng lồ ICE WORM có khiên Coral bọc quanh thân và đàn drone/tên lửa Coral."
+      "tags": [
+        "gimmick_boss"
+      ],
+      "summary": "Colossal ICE WORM protected by a Coral shield, plus Coral drones and missiles."
     },
     "boss": {
       "name": "IA-02: ICE WORM",
       "damage_profile": "energy_explosive",
-      "notes": "Cơ chế đặc biệt: BẮT BUỘC dùng Stun Needle Launcher (VE-60SNA) bắn trúng đầu Worm để phá lớp khiên Coral giúp Rusty bắn railgun."
+      "notes": "Gimmick fight: equipping the Stun Needle Launcher (VE-60SNA) is strongly required to pierce the Coral shield on its head and open it for Rusty's railgun."
     },
-    "required_weapons": ["VE-60SNA"],
-    "recommended_traits": ["stagger_punish", "mobility", "burst_damage"],
+    "required_weapons": [
+      "VE-60SNA"
+    ],
+    "recommended_traits": [
+      "stagger_punish",
+      "mobility",
+      "burst_damage"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 80, "stagger": 85, "damage": 95, "en": 75, "stability": 65},
-    "preferred_archetypes": ["mid_kinetic", "tetra_artillery", "tank_juggernaut", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 95,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "tetra_artillery",
+      "tank_juggernaut",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.20, "energy": 0.50, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.2,
+        "energy": 0.5,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Trận chốt Chapter 3 mang tính cơ chế đặc biệt: bắt buộc trang bị VE-60SNA (Stun Needle Launcher) trên vai để chọc thủng mặt Ice Worm, kết hợp vũ khí dồn sát thương mạnh khi nó gục xuống."
+    "tactical_summary": "Chapter 3 gimmick finale: mount VE-60SNA (Stun Needle Launcher) on a shoulder to break the Ice Worm's shield, paired with high burst damage when it collapses."
   },
   {
     "id": "ch4_underground_exploration_depth_1",
@@ -1309,39 +2218,64 @@
     "chapter": 4,
     "code": "M31",
     "name": "Underground Exploration - Depth 1",
-    "name_vi": "Thám hiểm lòng đất - Tầng 1",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VP-424"],
+    "clue_parts": [
+      "VP-424"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["vertical", "tight_corridor"],
-      "summary": "Giếng sâu thẳng đứng với các tia laser Nepenthes bắn từ đáy lên."
+      "tags": [
+        "vertical",
+        "tight_corridor"
+      ],
+      "summary": "Deep vertical shaft with Nepenthes laser beams firing upward from the bottom."
     },
     "enemies": {
-      "tags": ["mt_swarm", "gimmick_boss"],
-      "summary": "Tháp pháo phòng thủ dọc vách giếng và hệ thống laser Nepenthes."
+      "tags": [
+        "mt_swarm",
+        "gimmick_boss"
+      ],
+      "summary": "Wall-mounted defense turrets and the Nepenthes laser system."
     },
     "boss": {
       "name": "NEPENTHES",
       "damage_profile": "energy_explosive",
-      "notes": "Chỉ cần thả rơi có kiểm soát giữa các tầng che chắn rồi lao xuống phá lõi laser ở đáy."
+      "notes": "Drop carefully between cover ledges, then dive to destroy the central laser core at the bottom."
     },
     "required_weapons": [],
-    "recommended_traits": ["en_sustain", "aerial_mobility"],
+    "recommended_traits": [
+      "en_sustain",
+      "aerial_mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 70, "speed": 80, "stagger": 65, "damage": 75, "en": 85, "stability": 65},
-    "preferred_archetypes": ["mid_kinetic", "energy_spec", "tetra_artillery"],
+    "weights": {
+      "ap": 70,
+      "speed": 80,
+      "stagger": 65,
+      "damage": 75,
+      "en": 85,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "energy_spec",
+      "tetra_artillery"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.15,
+        "energy": 0.55,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Chú trọng kháng Energy tốt và EN Capacity/QB mượt để né tia laser dọc giếng trước khi dứt điểm lõi Nepenthes."
+    "tactical_summary": "Focus on Energy defense, EN Capacity, and smooth QBs to dodge beams down the shaft before finishing the Nepenthes core."
   },
   {
     "id": "ch4_underground_exploration_depth_2",
@@ -1349,39 +2283,67 @@
     "chapter": 4,
     "code": "M32",
     "name": "Underground Exploration - Depth 2",
-    "name_vi": "Thám hiểm lòng đất - Tầng 2 (Enforcer)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["SG-027 ZIMMERMAN", "VP-66LS"],
+    "clue_parts": [
+      "SG-027 ZIMMERMAN",
+      "VP-66LS"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["tight_corridor"],
-      "summary": "Hành lang ngầm hẹp và phòng Boss trần không quá cao."
+      "tags": [
+        "tight_corridor"
+      ],
+      "summary": "Narrow underground tunnels and a moderately low-ceilinged boss room."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel", "gimmick_boss"],
-      "summary": "AC G5 Iguazu giữa đường và Boss AAP03: ENFORCER cực hung hãn ở phòng cuối."
+      "tags": [
+        "mt_swarm",
+        "ac_duel",
+        "gimmick_boss"
+      ],
+      "summary": "AC G5 Iguazu mid-mission and aggressive boss AAP03: ENFORCER at the end."
     },
     "boss": {
       "name": "AAP03: ENFORCER",
       "damage_profile": "energy_explosive",
-      "notes": "Có khiên đỡ phía trước, bắn chùm laser và lao quất giáo plasma tầm gần cực rát. Nên nhảy qua đầu khi nó lao tới và dồn Stagger cao."
+      "notes": "Front shield, rapid laser volleys, and ferocious plasma-lance lunges. Hop over its charges and stack Stagger quickly."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "close_range", "ap_sustain"],
+    "recommended_traits": [
+      "stagger_punish",
+      "close_range",
+      "ap_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 75, "stagger": 95, "damage": 90, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut", "pulse_breaker"],
+    "weights": {
+      "ap": 75,
+      "speed": 75,
+      "stagger": 95,
+      "damage": 90,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut",
+      "pulse_breaker"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.05,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.50, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.5,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn dài có cả Iguazu lẫn Boss Enforcer trong phòng kín. Cần AP/kháng Energy tốt, vũ khí cận-trung gây Stagger mạnh và tránh tên lửa dọc đập trần."
+    "tactical_summary": "Long mission featuring both Iguazu and Enforcer indoors. Prioritize AP/Energy defense and close/mid-range Stagger; avoid vertical missiles clipping ceilings."
   },
   {
     "id": "ch4_underground_exploration_depth_2_alt",
@@ -1389,39 +2351,65 @@
     "chapter": 4,
     "code": "M32-ALT",
     "name": "Underground Exploration - Depth 2 (ALT)",
-    "name_vi": "Thám hiểm lòng đất - Tầng 2 (Nhánh NG++)",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IA-C01W2: MOONLIGHT"],
+    "clue_parts": [
+      "IA-C01W2: MOONLIGHT"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["tight_corridor"],
-      "summary": "Hành lang tối hẹp đối đầu ám sát Coldcall và Enforcer."
+      "tags": [
+        "tight_corridor"
+      ],
+      "summary": "Tight dark tunnels pitting you against assassin Coldcall and Enforcer."
     },
     "enemies": {
-      "tags": ["ac_duel", "mt_swarm", "gimmick_boss"],
-      "summary": "Sát thủ AC Coldcall giữa đường thay cho Iguazu, sau đó vẫn là Boss Enforcer."
+      "tags": [
+        "ac_duel",
+        "mt_swarm",
+        "gimmick_boss"
+      ],
+      "summary": "AC assassin Coldcall mid-mission (replacing Iguazu), followed by boss Enforcer."
     },
     "boss": {
       "name": "COLDCALL & AAP03: ENFORCER",
       "damage_profile": "energy_explosive",
-      "notes": "Coldcall di chuyển cực lắt léo trong hầm hẹp trước khi gặp Enforcer."
+      "notes": "Coldcall plays evasively inside tight underground halls before the Enforcer duel."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "close_range", "ap_sustain"],
+    "recommended_traits": [
+      "stagger_punish",
+      "close_range",
+      "ap_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 80, "stagger": 95, "damage": 90, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 75,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 90,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.04,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.45, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.45,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Biến thể NG++ với AC Coldcall nguy hiểm hơn ở hầm hẹp trước Enforcer. Cần FCS cận chiến/tầm gần nhạy và combo Direct Hit cao."
+    "tactical_summary": "NG++ variant swapping Iguazu for the trickier Coldcall. Use a responsive close-range FCS and high Direct Hit combos."
   },
   {
     "id": "ch4_underground_exploration_depth_3",
@@ -1429,39 +2417,65 @@
     "chapter": 4,
     "code": "M33",
     "name": "Underground Exploration - Depth 3",
-    "name_vi": "Thám hiểm lòng đất - Tầng 3",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IA-C01C: EPHEMERA", "IA-C01W2: MOONLIGHT"],
+    "clue_parts": [
+      "IA-C01C: EPHEMERA",
+      "IA-C01W2: MOONLIGHT"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Lò phản ứng ngầm khổng lồ với các cầu thép cao chót vót."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Huge subterranean reactor with towering steel bridges."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel"],
-      "summary": "Đơn vị tỉa tầm xa, laser tự động và AC EPHEMERA (cực nhanh, hồi phục cao)."
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "Long-range snipers, automated lasers, and agile AC EPHEMERA."
     },
     "boss": {
       "name": "EPHEMERA",
       "damage_profile": "energy_kinetic",
-      "notes": "AC nhẹ chạy rất nhanh trên cầu hẹp; áp sát dồn Stagger mạnh là thắng nhanh."
+      "notes": "Light, fast AC fighting across narrow bridges; close in with heavy Stagger to end it quickly."
     },
     "required_weapons": [],
-    "recommended_traits": ["vertical_mobility", "stagger_punish"],
+    "recommended_traits": [
+      "vertical_mobility",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 80, "stagger": 85, "damage": 85, "en": 80, "stability": 65},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 85,
+      "en": 80,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.55, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.55,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Cần nhảy cầu nhanh né đạn tỉa từ vách lò và dồn Stagger hạ AC Ephemera ở khu lõi."
+    "tactical_summary": "Traverse bridges quickly while dodging reactor snipers, then burst down Ephemera in the core chamber."
   },
   {
     "id": "ch4_intercept_the_redguns",
@@ -1469,39 +2483,69 @@
     "chapter": 4,
     "code": "M34",
     "name": "Intercept the Redguns",
-    "name_vi": "[Quyết định] Đánh chặn quân Redguns (G1 Michigan)",
     "ng_cycle": "NG",
     "branch_group": "ch4_decision_1",
     "save_mission_ids": [],
-    "clue_parts": ["DF-GA-08 HU-BEN", "WB-0000 BAD COOK", "Vvc-760PR"],
+    "clue_parts": [
+      "DF-GA-08 HU-BEN",
+      "WB-0000 BAD COOK",
+      "Vvc-760PR"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Sảnh công nghiệp nhiều tầng bậc nhưng địch tràn vào liên tục từ mọi hướng."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Multi-tiered industrial chamber with nonstop enemy waves pouring from every angle."
     },
     "enemies": {
-      "tags": ["mt_swarm", "tetrapod", "ac_duel"],
-      "summary": "5 đợt MT đông nghẹt kèm Tetrapod MT và Boss AC G1 MICHIGAN (Liger Tail rất trâu)."
+      "tags": [
+        "mt_swarm",
+        "tetrapod",
+        "ac_duel"
+      ],
+      "summary": "5 dense waves of MTs, Tetrapod MTs, and tough boss AC G1 MICHIGAN (Liger Tail)."
     },
     "boss": {
       "name": "G1 MICHIGAN (LIGER TAIL)",
       "damage_profile": "explosive_kinetic",
-      "notes": "Cực kỳ tốn đạn nếu dùng súng băng nhỏ; cần AoE/Plasma/Laser/Flamethrower dọn đám MT trước để giữ nguyên Repair Kit và đạn cho Michigan."
+      "notes": "Extremely ammo-hungry with small magazines; AoE/Plasma/Laser/Flamethrower clears MTs efficiently to save kits and ammo for Michigan."
     },
     "required_weapons": [],
-    "recommended_traits": ["ammo_sustain", "aoe_clear", "ap_sustain"],
+    "recommended_traits": [
+      "ammo_sustain",
+      "aoe_clear",
+      "ap_sustain"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 80, "speed": 75, "stagger": 80, "damage": 85, "en": 80, "stability": 75},
-    "preferred_archetypes": ["energy_spec", "mid_kinetic", "missile_kite", "tank_juggernaut"],
+    "weights": {
+      "ap": 80,
+      "speed": 75,
+      "stagger": 80,
+      "damage": 85,
+      "en": 80,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "energy_spec",
+      "mid_kinetic",
+      "missile_kite",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.12,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.15, "explosive": 0.40}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.15,
+        "explosive": 0.4
+      }
     },
-    "tactical_summary": "Màn kiểm tra đạn dược khắc nghiệt nhất game: hàng chục MT cộng Tetrapod rồi đến G1 Michigan. Ưu tiên vũ khí nhiều đạn, có AoE (Plasma Rifle/Missile, Flamethrower) và tuyệt đối tránh mang nhiều súng ít đạn."
+    "tactical_summary": "The harshest ammo-check mission in AC6: dozens of MTs, Tetrapods, then G1 Michigan. Favor high-ammo AoE weapons (Plasma, Flamethrower, missiles) and avoid low-ammo guns."
   },
   {
     "id": "ch4_ambush_the_vespers",
@@ -1509,39 +2553,65 @@
     "chapter": 4,
     "code": "M35",
     "name": "Ambush the Vespers",
-    "name_vi": "[Quyết định] Phục kích quân Vespers (2v1 AC)",
     "ng_cycle": "NG",
     "branch_group": "ch4_decision_1",
     "save_mission_ids": [],
-    "clue_parts": ["PB-033M ASHMEAD", "SG-027 ZIMMERMAN"],
+    "clue_parts": [
+      "PB-033M ASHMEAD",
+      "SG-027 ZIMMERMAN"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["tight_corridor", "vertical"],
-      "summary": "Hẻm ngầm nhiều cột đá giúp che góc bắn khi đánh 2v1."
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Underground ravine with rock pillars for cover during the 2v1."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "2v1 AC duel với V.V Hawkins (plasma/lazer) và V.VIII Pater (nhanh nhẹ)."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "2v1 AC duel against V.V Hawkins (plasma/laser) and V.VIII Pater (light/fast)."
     },
     "boss": {
       "name": "V.V HAWKINS & V.VIII PATER",
       "damage_profile": "energy_kinetic",
-      "notes": "Nếu tiễn V.VIII Pater trong 20 giây đầu bằng burst combo, trận còn lại rất dễ."
+      "notes": "Bursting down V.VIII Pater in the first 20 seconds makes the rest of the duel much easier."
     },
     "required_weapons": [],
-    "recommended_traits": ["burst_damage", "stagger_punish", "close_range"],
+    "recommended_traits": [
+      "burst_damage",
+      "stagger_punish",
+      "close_range"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 80, "stagger": 95, "damage": 95, "en": 75, "stability": 70},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 70
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.02,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.55, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.55,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Trận 2v1 AC tốc độ cao trong hẻm ngầm. Dùng build Stagger + Melee hoặc Dual Shotgun bùng nổ để hạ gục nhanh V.VIII Pater ngay đầu trận."
+    "tactical_summary": "High-speed 2v1 AC ambush. Bring burst Stagger + Melee or dual shotguns to delete V.VIII Pater immediately."
   },
   {
     "id": "ch4_eliminate_viii",
@@ -1549,39 +2619,63 @@
     "chapter": 4,
     "code": "M36-NG2",
     "name": "Eliminate V.III",
-    "name_vi": "Tiêu diệt V.III O'Keeffe",
     "ng_cycle": "NG++",
     "branch_group": "ch4_decision_1",
     "save_mission_ids": [],
-    "clue_parts": ["LG-033M VERRILL"],
+    "clue_parts": [
+      "LG-033M VERRILL"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Sảnh ngầm cực lớn cho phép không chiến tự do."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Huge underground cavern allowing open aerial combat."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "1v1 với AC Tetrapod V.III O'Keeffe (bắn pulse/laser và tên lửa)."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "1v1 against Tetrapod AC V.III O'Keeffe (pulse/laser/missiles)."
     },
     "boss": {
       "name": "V.III O'KEEFFE (BARREN FLOWER)",
       "damage_profile": "energy_explosive",
-      "notes": "O'Keeffe bay hover liên tục nên cần áp sát nhanh hoặc bắn tầm trung chính xác."
+      "notes": "Hovers persistently; close in rapidly or use accurate mid-range fire."
     },
     "required_weapons": [],
-    "recommended_traits": ["aerial_mobility", "stagger_punish"],
+    "recommended_traits": [
+      "aerial_mobility",
+      "stagger_punish"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 60, "speed": 80, "stagger": 90, "damage": 90, "en": 80, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 60,
+      "speed": 80,
+      "stagger": 90,
+      "damage": 90,
+      "en": 80,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.03,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.50, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.5,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Đấu tay đôi với AC Tetrapod hay lơ lửng trên cao. Cần cơ động bám không trung tốt và dồn Stagger mạnh."
+    "tactical_summary": "Duel against an aerial-hovering Tetrapod AC. Bring solid air mobility and strong Stagger buildup."
   },
   {
     "id": "ch4_unknown_territory_survey",
@@ -1589,39 +2683,65 @@
     "chapter": 4,
     "code": "M37",
     "name": "Unknown Territory Survey",
-    "name_vi": "Khảo sát Vùng đất chưa biết (Rusty)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["EL-TL-10 FIRMEZA", "Vvc-774LS"],
+    "clue_parts": [
+      "EL-TL-10 FIRMEZA",
+      "Vvc-774LS"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Sảnh hang động Coral rộng mở có vài trụ đá."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Open Coral cavern hall with scattered rock pillars."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "1v1 AC duel với V.IV Rusty (STEEL HAZE) — tốc độ rất cao và lướt QB liên tục."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "1v1 AC duel against V.IV Rusty (STEEL HAZE) — blazing fast with constant Quick Boosts."
     },
     "boss": {
       "name": "V.IV RUSTY (STEEL HAZE)",
       "damage_profile": "kinetic_energy",
-      "notes": "AC nhẹ né đạn chậm rất giỏi; nên dùng vũ khí tốc độ đạn nhanh, shotgun tầm gần hoặc tên lửa ép góc."
+      "notes": "Light AC that dodges slow projectiles easily; use high-velocity rounds, close-range shotguns, or cornering missiles."
     },
     "required_weapons": [],
-    "recommended_traits": ["close_range", "stagger_punish", "mobility"],
+    "recommended_traits": [
+      "close_range",
+      "stagger_punish",
+      "mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 60, "speed": 85, "stagger": 90, "damage": 90, "en": 75, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 60,
+      "speed": 85,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.50, "energy": 0.40, "explosive": 0.10}
+      "defense_bias": {
+        "kinetic": 0.5,
+        "energy": 0.4,
+        "explosive": 0.1
+      }
     },
-    "tactical_summary": "Rusty rất nhẹ và lướt nhanh, tránh vũ khí bắn quá chậm khó trúng. Dùng dual shotgun, rifle tốc độ cao hoặc combo melee phản công."
+    "tactical_summary": "Rusty is ultra-fast and evasive, so avoid sluggish projectiles. Dual shotguns, fast rifles, or melee counter-punishes work best."
   },
   {
     "id": "ch4_unknown_territory_survey_alt",
@@ -1629,39 +2749,64 @@
     "chapter": 4,
     "code": "M37-ALT",
     "name": "Unknown Territory Survey (ALT)",
-    "name_vi": "Khảo sát Vùng đất chưa biết (2v1 Rusty & Flatwell)",
     "ng_cycle": "NG+",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IA-C01F: OCELLUS"],
+    "clue_parts": [
+      "IA-C01F: OCELLUS"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Sảnh Coral rộng nhưng hai AC kẹp góc liên tục."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Open Coral cavern where two ACs constantly flank you."
     },
     "enemies": {
-      "tags": ["ac_duel"],
-      "summary": "Đấu Rusty trước rồi Middle Flatwell bay vào hợp sức thành 2v1."
+      "tags": [
+        "ac_duel"
+      ],
+      "summary": "Duel Rusty first, then Middle Flatwell drops in to make it a 2v1."
     },
     "boss": {
       "name": "RUSTY & MIDDLE FLATWELL",
       "damage_profile": "kinetic_energy",
-      "notes": "Cần tiễn Rusty thật nhanh trước khi Flatwell làm chủ nhịp trận."
+      "notes": "Drop Rusty quickly before Flatwell dictates the pace."
     },
     "required_weapons": [],
-    "recommended_traits": ["burst_damage", "stagger_punish", "mobility"],
+    "recommended_traits": [
+      "burst_damage",
+      "stagger_punish",
+      "mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 70, "speed": 85, "stagger": 95, "damage": 95, "en": 75, "stability": 70},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut"],
+    "weights": {
+      "ap": 70,
+      "speed": 85,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 70
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.45, "explosive": 0.10}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.45,
+        "explosive": 0.1
+      }
     },
-    "tactical_summary": "Trận 2v1 AC rất nhanh ở NG+. Dùng combo Direct Hit bùng nổ để hạ Rusty sớm nhất có thể."
+    "tactical_summary": "Very fast NG+ 2v1 AC duel. Bring explosive Direct Hit burst to finish Rusty as early as possible."
   },
   {
     "id": "ch4_reach_the_coral_convergence",
@@ -1669,39 +2814,69 @@
     "chapter": 4,
     "code": "M38",
     "name": "Reach the Coral Convergence",
-    "name_vi": "Tiếp cận Hội tụ Coral (Ibis CEL 240)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IA-C01W1: NEBULA", "VE-60SNA", "IA-C01F: OCELLUS"],
+    "clue_parts": [
+      "IA-C01W1: NEBULA",
+      "VE-60SNA",
+      "IA-C01F: OCELLUS"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thành phố Coral ngầm rộng mở, hồ nước phẳng lớn nơi Boss bay lượn 360 độ."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Subterranean Coral city opening onto a wide flat lake where the boss moves 360 degrees."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel", "aerial_boss"],
-      "summary": "Cặp AC Maeterlinck + Wu Huahai, Grinder Wheels và Boss tối thượng IB-01: CEL 240 (Ibis, 2 Phase)."
+      "tags": [
+        "mt_swarm",
+        "ac_duel",
+        "aerial_boss"
+      ],
+      "summary": "AC duo Maeterlinck + Wu Huahai, Grinder Wheels, and apex boss IB-01: CEL 240 (Ibis, 2 Phases)."
     },
     "boss": {
       "name": "IB-01: CEL 240 (IBIS)",
       "damage_profile": "energy_explosive",
-      "notes": "Siêu nhanh và né đạn liên tục, nhưng AP/Stability thấp! Chờ khoảnh khắc Boss đứng khựng sau đòn lao/quất kiếm để dồn Stagger (Dual Zimmerman/Needle/Melee/Tank) ăn ngay cả cây máu."
+      "notes": "Lightning-fast and evasive, but low AP/Stability! Punish its brief post-dash pauses with Stagger combos (Zimmermans/Needles/Melee/Tank) to melt its health bar."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "burst_damage", "mobility"],
+    "recommended_traits": [
+      "stagger_punish",
+      "burst_damage",
+      "mobility"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 85, "stagger": 95, "damage": 100, "en": 80, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut", "missile_kite"],
+    "weights": {
+      "ap": 65,
+      "speed": 85,
+      "stagger": 95,
+      "damage": 100,
+      "en": 80,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut",
+      "missile_kite"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.15,
+        "energy": 0.55,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Trận Boss Ibis CEL 240 nổi tiếng ở cuối Chapter 4. Tối đa tốc độ phản xạ + Direct Hit punish để trừng phạt cửa sổ khựng ngắn của Ibis, hoặc dùng Tank 4 nòng xả đòn áp đảo."
+    "tactical_summary": "Infamous Chapter 4 boss CEL 240 (Ibis). Maximize reaction speed + Direct Hit punish for its short idle windows, or overwhelm it with a heavy quad-gun Tank."
   },
   {
     "id": "ch4_reach_the_coral_convergence_alt",
@@ -1709,39 +2884,66 @@
     "chapter": 4,
     "code": "M38-ALT",
     "name": "Reach the Coral Convergence (ALT)",
-    "name_vi": "Tiếp cận Hội tụ Coral (Nhánh NG++)",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03W1: WLT 011"],
+    "clue_parts": [
+      "IB-C03W1: WLT 011"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thành phố Coral ngầm dẫn tới hồ nước lớn."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Subterranean Coral city leading out to the large lake."
     },
     "enemies": {
-      "tags": ["ac_duel", "mt_swarm"],
-      "summary": "Các Ghost mech, V.II Snail và Iguazu cùng bầy Coral phục kích."
+      "tags": [
+        "ac_duel",
+        "mt_swarm"
+      ],
+      "summary": "Ghost mechs, V.II Snail, and Iguazu alongside a Coral ambush."
     },
     "boss": {
       "name": "V.II SNAIL & IGUAZU",
       "damage_profile": "energy_kinetic",
-      "notes": "Áp lực hỏa lực nặng từ V.II Snail kết hợp Iguazu."
+      "notes": "Heavy firepower from V.II Snail paired with Iguazu."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "ap_sustain", "burst_damage"],
+    "recommended_traits": [
+      "stagger_punish",
+      "ap_sustain",
+      "burst_damage"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 80, "stagger": 95, "damage": 95, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "energy_spec", "tank_juggernaut", "mid_kinetic"],
+    "weights": {
+      "ap": 75,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "energy_spec",
+      "tank_juggernaut",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.03,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.50, "explosive": 0.20}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.5,
+        "explosive": 0.2
+      }
     },
-    "tactical_summary": "Biến thể NG++ thay CEL 240 bằng trận phục kích của Snail/Iguazu. Giữ AP và burst damage cao để hạ nhanh từng mục tiêu."
+    "tactical_summary": "NG++ variant replacing CEL 240 with a Snail/Iguazu ambush. Keep high AP and burst damage to eliminate targets one by one."
   },
   {
     "id": "ch5_escape",
@@ -1749,35 +2951,57 @@
     "chapter": 5,
     "code": "M39",
     "name": "Escape",
-    "name_vi": "Đào thoát (Cốt truyện cố định Jailbreak)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["AH-J-124/RC JAILBREAK"],
+    "clue_parts": [
+      "AH-J-124/RC JAILBREAK"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["tight_corridor", "vertical"],
-      "summary": "Ống cống hẹp rồi mở ra khu xưởng xác AC cũ."
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Narrow drainage ducts opening into an old AC scrapyard."
     },
     "enemies": {
-      "tags": ["mt_swarm"],
-      "summary": "Màn cốt truyện bắt buộc dùng AC JAILBREAK cố định của game (build Garage không áp dụng khi sortie)."
+      "tags": [
+        "mt_swarm"
+      ],
+      "summary": "Story mission forcing the preset JAILBREAK AC (Garage builds do not apply on sortie)."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["mobility"],
+    "recommended_traits": [
+      "mobility"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 60, "speed": 85, "stagger": 70, "damage": 75, "en": 80, "stability": 60},
-    "preferred_archetypes": ["mid_kinetic", "melee_rush"],
+    "weights": {
+      "ap": 60,
+      "speed": 85,
+      "stagger": 70,
+      "damage": 75,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.45, "energy": 0.35, "explosive": 0.20}
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.35,
+        "explosive": 0.2
+      }
     },
-    "tactical_summary": "Lưu ý: Màn này game khóa cứng dùng sẵn AC JAILBREAK yếu để chạy trốn, nên né giao tranh không cần thiết ở đầu màn và chỉ đánh đoạn cuối."
+    "tactical_summary": "Note: the game locks you into the weak JAILBREAK AC to escape, so skip unnecessary early fights and only engage at the end."
   },
   {
     "id": "ch5_take_the_uninhabited_floating_city",
@@ -1785,35 +3009,62 @@
     "chapter": 5,
     "code": "M40",
     "name": "Take the Uninhabited Floating City",
-    "name_vi": "Chiếm lại Thành phố nổi Xylem",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["EL-PA-00 ALBA", "DF-GN-08 SAN-TAI"],
+    "clue_parts": [
+      "EL-PA-00 ALBA",
+      "DF-GN-08 SAN-TAI"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Toàn khu thành phố nổi Xylem mở rộng, cần bảo vệ các tháp điều khiển khỏi nhiều đợt tấn công."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Sprawling floating city Xylem where you defend control towers from multiple waves."
     },
     "enemies": {
-      "tags": ["mt_swarm", "lc_hc"],
-      "summary": "Chiến hạm, bầy Suicide Drone lao cảm tử, sniper và PCA LC."
+      "tags": [
+        "mt_swarm",
+        "lc_hc"
+      ],
+      "summary": "Warships, Suicide Drone swarms, snipers, and PCA LCs."
     },
     "boss": null,
     "required_weapons": [],
-    "recommended_traits": ["aerial_mobility", "aoe_clear", "ammo_sustain"],
+    "recommended_traits": [
+      "aerial_mobility",
+      "aoe_clear",
+      "ammo_sustain"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 65, "speed": 90, "stagger": 75, "damage": 85, "en": 85, "stability": 60},
-    "preferred_archetypes": ["missile_kite", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 65,
+      "speed": 90,
+      "stagger": 75,
+      "damage": 85,
+      "en": 85,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "missile_kite",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.08,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.06,
       "tank_penalty": 0.06,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.45, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.45,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Màn phòng thủ tháp rộng: cần AB/Boost Speed nhanh để bay qua lại giữa các khu vực, Pulse Armor chống nổ và súng/tên lửa dọn bầy drone cảm tử kịp thời."
+    "tactical_summary": "Wide tower-defense map: high AB/Boost Speed to rotate between zones, Pulse Armor vs. blasts, and rapid weapons/missiles to clear suicide drone swarms."
   },
   {
     "id": "ch5_intercept_the_corporate_forces",
@@ -1821,39 +3072,66 @@
     "chapter": 5,
     "code": "M41",
     "name": "Intercept the Corporate Forces",
-    "name_vi": "[Quyết định] Đánh chặn lực lượng Tập đoàn (V.I Freud)",
     "ng_cycle": "NG",
     "branch_group": "ch5_ending_split",
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03C: HAL 826"],
+    "clue_parts": [
+      "IB-C03C: HAL 826"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Sàn tàu bay Xylem rộng lớn xen kẽ trụ tháp."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Wide Xylem warship deck dotted with superstructure pillars."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel"],
-      "summary": "Nhiều MT, chiến hạm và Boss AC đứng đầu Vespers: V.I FREUD (LOCKSMITH)."
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "MTs, warships, and Vespers leader V.I FREUD (LOCKSMITH)."
     },
     "boss": {
       "name": "V.I FREUD (LOCKSMITH)",
       "damage_profile": "mixed",
-      "notes": "V.I Freud cực hung hãn tầm gần với Laser Blade + Morley + Drone, nhưng không phải AC quá trâu — có thể bị Stagger-Punish cực gắt."
+      "notes": "Aggressive up close with Laser Blade + Morley + Drones, yet not overly tanky — very vulnerable to crisp Stagger-Punish."
     },
     "required_weapons": [],
-    "recommended_traits": ["ammo_sustain", "stagger_punish", "ap_sustain"],
+    "recommended_traits": [
+      "ammo_sustain",
+      "stagger_punish",
+      "ap_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 75, "stagger": 90, "damage": 90, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec", "tank_juggernaut"],
+    "weights": {
+      "ap": 75,
+      "speed": 75,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.35, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.35,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Nhánh Fires of Raven: vượt qua chiến hạm/MT giữ máu và đạn rồi đấu V.I Freud. Cần build cân bằng cả sustain lẫn burst Direct Hit."
+    "tactical_summary": "Fires of Raven branch: clear warships/MTs while conserving AP and ammo, then duel V.I Freud. Balance sustain with Direct Hit burst."
   },
   {
     "id": "ch5_eliminate_cinder_carla",
@@ -1861,39 +3139,66 @@
     "chapter": 5,
     "code": "M42",
     "name": "Eliminate \"Cinder\" Carla",
-    "name_vi": "[Quyết định] Tiêu diệt \"Cinder\" Carla (2v1)",
     "ng_cycle": "NG",
     "branch_group": "ch5_ending_split",
     "save_mission_ids": [],
-    "clue_parts": ["WS-5000 APERITIF", "WS-5001 SOUP"],
+    "clue_parts": [
+      "WS-5000 APERITIF",
+      "WS-5001 SOUP"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Sân tàu Xylem rộng nhiều trụ che tên lửa."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Wide Xylem deck with pillars to break missile locks."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel"],
-      "summary": "2v1 AC duel với \"Cinder\" Carla (mưa tên lửa Aperitif/Soup) và Chatty Stick."
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "2v1 AC duel against \"Cinder\" Carla (Aperitif/Soup missile barrages) and Chatty Stick."
     },
     "boss": {
       "name": "\"CINDER\" CARLA & CHATTY STICK",
       "damage_profile": "explosive_kinetic",
-      "notes": "Cả hai đều bắn tên lửa dày đặc khắp màn hình; hạ Chatty hoặc ép góc Carla sớm bằng tốc độ cao giúp giảm áp lực hẳn."
+      "notes": "Both flood the sky with missiles; bursting down Chatty or pressuring Carla aggressively relieves the pressure fast."
     },
     "required_weapons": [],
-    "recommended_traits": ["burst_damage", "mobility", "stability"],
+    "recommended_traits": [
+      "burst_damage",
+      "mobility",
+      "stability"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 70, "speed": 85, "stagger": 90, "damage": 95, "en": 80, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 70,
+      "speed": 85,
+      "stagger": 90,
+      "damage": 95,
+      "en": 80,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.01,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.25, "energy": 0.15, "explosive": 0.60}
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.15,
+        "explosive": 0.6
+      }
     },
-    "tactical_summary": "Nhánh Liberator of Rubicon: mưa tên lửa từ Carla và Chatty. Ưu tiên kháng Explosive, tốc độ Boost/QB né tên lửa và hạ gục nhanh từng AC."
+    "tactical_summary": "Liberator of Rubicon branch: nonstop missile rain from Carla and Chatty. Favor Explosive defense, Boost/QB speed, and quick single-target bursts."
   },
   {
     "id": "ch5_breach_the_karman_line",
@@ -1901,39 +3206,67 @@
     "chapter": 5,
     "code": "M43",
     "name": "Breach the Karman Line",
-    "name_vi": "Vượt tầng Karman (Rusty Ortus)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["EL-PA-00 ALBA"],
+    "clue_parts": [
+      "EL-PA-00 ALBA"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Không chiến tầng khí quyển vô hạn EN — bay lượn tự do 100%."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Upper-atmosphere aerial arena with infinite EN — unlimited flight."
     },
     "enemies": {
-      "tags": ["gimmick_boss", "ac_duel", "aerial_boss"],
-      "summary": "Hạm đội chiến hạm bay và trận 1v1 cảm xúc với V.IV Rusty (STEEL HAZE ORTUS)."
+      "tags": [
+        "gimmick_boss",
+        "ac_duel",
+        "aerial_boss"
+      ],
+      "summary": "Warship fleet followed by an emotional 1v1 against V.IV Rusty (STEEL HAZE ORTUS)."
     },
     "boss": {
       "name": "V.IV RUSTY (STEEL HAZE ORTUS)",
       "damage_profile": "energy_kinetic",
-      "notes": "EN bay không giới hạn trong màn này; ưu tiên vũ khí tốc độ đạn nhanh, QB/Boost Speed và Stagger-Punish."
+      "notes": "Unlimited EN throughout the mission; prioritize high-velocity weapons, QB/Boost Speed, and Stagger-Punish."
     },
     "required_weapons": [],
-    "recommended_traits": ["aerial_mobility", "stagger_punish", "burst_damage"],
+    "recommended_traits": [
+      "aerial_mobility",
+      "stagger_punish",
+      "burst_damage"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 65, "speed": 85, "stagger": 90, "damage": 95, "en": 0, "stability": 65},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec", "missile_kite"],
+    "weights": {
+      "ap": 65,
+      "speed": 85,
+      "stagger": 90,
+      "damage": 95,
+      "en": 0,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec",
+      "missile_kite"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.06,
       "tank_penalty": 0.04,
-      "defense_bias": {"kinetic": 0.40, "energy": 0.45, "explosive": 0.15}
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.45,
+        "explosive": 0.15
+      }
     },
-    "tactical_summary": "Màn không chiến tầng khí quyển được cấp EN vô hạn! Không cần lo hồi EN — dồn hết vào hỏa lực, tốc độ QB và độ chính xác khi bay tốc độ cao."
+    "tactical_summary": "Infinite-EN atmospheric dogfight! Skip EN regen concerns and pour everything into firepower, QB speed, and high-speed tracking."
   },
   {
     "id": "ch5_shut_down_the_closure_satellite",
@@ -1941,39 +3274,67 @@
     "chapter": 5,
     "code": "M44",
     "name": "Shut Down the Closure Satellite",
-    "name_vi": "Đánh sập Vệ tinh Phong tỏa (Boss Ayre)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03W1: WLT 011", "IB-C03F: WLT 001"],
+    "clue_parts": [
+      "IB-C03W1: WLT 011",
+      "IB-C03F: WLT 001"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Đấu trường quỹ đạo mênh mông không có vật cản."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Vast obstacle-free orbital arena."
     },
     "enemies": {
-      "tags": ["pulse_shield", "aerial_boss"],
-      "summary": "Boss cuối nhánh Fires of Raven: AYRE (IB-07: SOL 644) — Pulse Shield dày + siêu cơ động + kiếm Coral."
+      "tags": [
+        "pulse_shield",
+        "aerial_boss"
+      ],
+      "summary": "Fires of Raven final boss: AYRE (IB-07: SOL 644) — heavy Pulse Shield, extreme mobility, Coral blade."
     },
     "boss": {
       "name": "AYRE (IB-07: SOL 644)",
       "damage_profile": "energy_explosive",
-      "notes": "Phase 1 có Pulse Shield dày, Phase 2 phân thân và chém Coral cực nhanh. Phá khiên nhanh + Stability cao + Direct Hit mạnh là chìa khóa."
+      "notes": "Thick Pulse Shield in Phase 1, clones and blazing Coral slashes in Phase 2. Fast shield breaking, high Stability, and hard Direct Hit punishes are key."
     },
     "required_weapons": [],
-    "recommended_traits": ["pulse_shield_break", "stagger_punish", "stability"],
+    "recommended_traits": [
+      "pulse_shield_break",
+      "stagger_punish",
+      "stability"
+    ],
     "preset_base": "pve_shield",
-    "weights": {"ap": 70, "speed": 80, "stagger": 95, "damage": 100, "en": 80, "stability": 80},
-    "preferred_archetypes": ["pulse_breaker", "melee_rush", "tank_juggernaut", "mid_kinetic"],
+    "weights": {
+      "ap": 70,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 100,
+      "en": 80,
+      "stability": 80
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "tank_juggernaut",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.16,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.01,
-      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.15,
+        "energy": 0.55,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Boss cuối Ayre cực nhanh và có Pulse Shield dày ở Phase 1. Dùng vũ khí PA Interference cao (Pulse Gun/Blade/Kranich) kết hợp dồn Direct Hit nặng hoặc Tank bền bỉ."
+    "tactical_summary": "Final boss Ayre is blazing fast with a thick Phase 1 Pulse Shield. Pair high PA Interference (Pulse Gun/Blade/Kranich) with heavy Direct Hit or a durable Tank."
   },
   {
     "id": "ch5_destroy_the_drive_block",
@@ -1981,39 +3342,69 @@
     "chapter": 5,
     "code": "M45",
     "name": "Destroy the Drive Block",
-    "name_vi": "Phá hủy Khối động cơ (Arquebus Balteus)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["VE-60LCA", "VE-20B"],
+    "clue_parts": [
+      "VE-60LCA",
+      "VE-20B"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Lõi tàu Xylem rộng lớn dẫn tới sân đấu Arquebus Balteus."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Sprawling Xylem core leading to the Arquebus Balteus arena."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel", "pulse_shield", "aerial_boss"],
-      "summary": "V.II Snail (Open Faith) + Boss ARQUEBUS BALTEUS (khiên Pulse cực dày + chùm plasma quét ngang)."
+      "tags": [
+        "mt_swarm",
+        "ac_duel",
+        "pulse_shield",
+        "aerial_boss"
+      ],
+      "summary": "V.II Snail (Open Faith) + boss ARQUEBUS BALTEUS (huge Pulse Shield + sweeping plasma beams)."
     },
     "boss": {
       "name": "V.II SNAIL (ARQUEBUS BALTEUS)",
       "damage_profile": "energy_explosive",
-      "notes": "Khiên dày hơn Balteus Ch.1 và quét tia plasma/pulse rộng ở Phase 2. Cần PA Interference + kháng Energy + nhảy cao né tia quét."
+      "notes": "Thicker shield than Ch. 1 Balteus plus wide sweeping plasma/pulse beams in Phase 2. Bring PA Interference, Energy defense, and good vertical jump."
     },
     "required_weapons": [],
-    "recommended_traits": ["pulse_shield_break", "stagger_punish", "aerial_mobility"],
+    "recommended_traits": [
+      "pulse_shield_break",
+      "stagger_punish",
+      "aerial_mobility"
+    ],
     "preset_base": "pve_shield",
-    "weights": {"ap": 70, "speed": 80, "stagger": 90, "damage": 95, "en": 80, "stability": 70},
-    "preferred_archetypes": ["pulse_breaker", "melee_rush", "energy_spec", "mid_kinetic"],
+    "weights": {
+      "ap": 70,
+      "speed": 80,
+      "stagger": 90,
+      "damage": 95,
+      "en": 80,
+      "stability": 70
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "energy_spec",
+      "mid_kinetic"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.01,
-      "shield_break_bonus": 0.20,
+      "shield_break_bonus": 0.2,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.03,
-      "defense_bias": {"kinetic": 0.10, "energy": 0.65, "explosive": 0.25}
+      "defense_bias": {
+        "kinetic": 0.1,
+        "energy": 0.65,
+        "explosive": 0.25
+      }
     },
-    "tactical_summary": "Đánh cả V.II Snail lẫn Arquebus Balteus (chuyên sát thương Energy và Pulse Shield dày). Ưu tiên kháng Energy, vũ khí phá Pulse Shield và Upward Speed để nhảy qua tia plasma quét."
+    "tactical_summary": "Back-to-back V.II Snail and Arquebus Balteus (heavy Energy damage and Pulse Shield). Prioritize Energy defense, shield breakers, and Upward Speed to clear beam sweeps."
   },
   {
     "id": "ch5_bring_down_the_xylem",
@@ -2021,39 +3412,66 @@
     "chapter": 5,
     "code": "M46",
     "name": "Bring Down the Xylem",
-    "name_vi": "Hạ gục Xylem (Boss Walter)",
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03C: HAL 826"],
+    "clue_parts": [
+      "IB-C03C: HAL 826"
+    ],
     "length": "short",
     "terrain": {
-      "tags": ["open_sky", "ground_flat"],
-      "summary": "Nóc tàu Xylem rộng thoáng giữa bầu trời."
+      "tags": [
+        "open_sky",
+        "ground_flat"
+      ],
+      "summary": "Open sky rooftop atop the Xylem."
     },
     "enemies": {
-      "tags": ["ac_duel", "aerial_boss"],
-      "summary": "Boss cuối nhánh Liberator: HANDLER WALTER (IB-C03: HAL 826) xả tia Coral rộng và kiếm sóng."
+      "tags": [
+        "ac_duel",
+        "aerial_boss"
+      ],
+      "summary": "Liberator final boss: HANDLER WALTER (IB-C03: HAL 826) firing wide Coral beams and wave blades."
     },
     "boss": {
       "name": "HANDLER WALTER (HAL 826)",
       "damage_profile": "energy_explosive",
-      "notes": "Walter không né quá rát như Ayre/Ibis nhưng xả tia Coral rất đau. Áp sát dồn Stagger cao là kết thúc nhanh."
+      "notes": "Less evasive than Ayre or Ibis, though his Coral beams hit very hard. Aggressive Stagger rush brings him down fast."
     },
     "required_weapons": [],
-    "recommended_traits": ["stagger_punish", "burst_damage", "ap_sustain"],
+    "recommended_traits": [
+      "stagger_punish",
+      "burst_damage",
+      "ap_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 75, "speed": 75, "stagger": 95, "damage": 95, "en": 75, "stability": 75},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut", "energy_spec"],
+    "weights": {
+      "ap": 75,
+      "speed": 75,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "low",
       "aoe_bonus": 0.0,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.03,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.15, "energy": 0.55, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.15,
+        "energy": 0.55,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Boss cuối Walter dùng vũ khí Coral sát thương mạnh nhưng dễ bị bắt nhịp Stagger. Build Direct Hit/Melee mạnh hoặc Tank hỏa lực lớn đều dứt điểm nhanh."
+    "tactical_summary": "Final boss Walter packs heavy Coral damage but is straightforward to stagger. Strong Direct Hit/Melee or heavy Tank firepower closes it quickly."
   },
   {
     "id": "ch5_mia",
@@ -2061,39 +3479,65 @@
     "chapter": 5,
     "code": "M47-NG2",
     "name": "MIA",
-    "name_vi": "Mất tích (MIA - Hầm lửa Xylem)",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IA-C01W7: ML-REDSHIFT"],
+    "clue_parts": [
+      "IA-C01W7: ML-REDSHIFT"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["tight_corridor"],
-      "summary": "Hành lang ngầm đang cháy và ngập khói của Xylem, không có tiếp tế giữa màn."
+      "tags": [
+        "tight_corridor"
+      ],
+      "summary": "Burning, smoke-filled Xylem underground corridors with no mid-mission resupply."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel"],
-      "summary": "Rất nhiều MT, G6 Red, V.VI Maeterlinck và V.VIII Pater phục kích liên tiếp."
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "Heavy MT presence plus back-to-back ambushes by G6 Red, V.VI Maeterlinck, and V.VIII Pater."
     },
     "boss": {
       "name": "V.VIII PATER (DUAL NATURE)",
       "damage_profile": "energy_kinetic",
-      "notes": "Màn cực dài với nhiều AC liên tiếp; giữ Repair Kit và đạn cho đoạn cuối."
+      "notes": "Very long gauntlet with multiple ACs; save Repair Kits and ammo for the final stretch."
     },
     "required_weapons": [],
-    "recommended_traits": ["ammo_sustain", "ap_sustain", "stagger_punish"],
+    "recommended_traits": [
+      "ammo_sustain",
+      "ap_sustain",
+      "stagger_punish"
+    ],
     "preset_base": "pve_mission",
-    "weights": {"ap": 80, "speed": 75, "stagger": 85, "damage": 90, "en": 75, "stability": 75},
-    "preferred_archetypes": ["mid_kinetic", "energy_spec", "melee_rush", "tank_juggernaut"],
+    "weights": {
+      "ap": 80,
+      "speed": 75,
+      "stagger": 85,
+      "damage": 90,
+      "en": 75,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "energy_spec",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.04,
       "shield_break_bonus": 0.03,
       "vertical_bonus": 0.01,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.35, "energy": 0.45, "explosive": 0.20}
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.45,
+        "explosive": 0.2
+      }
     },
-    "tactical_summary": "Màn NG++ dài và căng thẳng trong hành lang cháy: nhiều MT lẫn 3 trận AC. Phải mang vũ khí đủ đạn, AP bền và combo Stagger dứt điểm nhanh để tiết kiệm Repair Kit."
+    "tactical_summary": "Long, tense NG++ gauntlet through burning halls: dense MTs plus 3 AC fights. Pack ample ammo, durable AP, and fast Stagger combos to save Repair Kits."
   },
   {
     "id": "ch5_regain_control_of_the_xylem",
@@ -2101,39 +3545,65 @@
     "chapter": 5,
     "code": "M48-NG2",
     "name": "Regain Control of the Xylem",
-    "name_vi": "Giành lại quyền kiểm soát Xylem",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03W2: WLT 101"],
+    "clue_parts": [
+      "IB-C03W2: WLT 101"
+    ],
     "length": "medium",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Thân tàu Xylem kết hợp các khoang máy và sân boong ngoài."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Xylem interior bays mixed with open outer deck sections."
     },
     "enemies": {
-      "tags": ["mt_swarm", "ac_duel"],
-      "summary": "Bầy máy bay/drone Xylem và chạm trán \"Cinder\" Carla + Chatty Stick ở khoang điều khiển."
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "Xylem drone/aircraft swarms plus \"Cinder\" Carla and Chatty Stick at the control deck."
     },
     "boss": {
       "name": "CHATTY STICK & CARLA",
       "damage_profile": "explosive_kinetic",
-      "notes": "Mưa tên lửa ở cuối màn; phá tháp phá sóng nhanh rồi tập trung xử từng mục tiêu."
+      "notes": "Heavy missile pressure at the end; destroy the jamming towers fast, then focus down one AC at a time."
     },
     "required_weapons": [],
-    "recommended_traits": ["mobility", "stagger_punish", "burst_damage"],
+    "recommended_traits": [
+      "mobility",
+      "stagger_punish",
+      "burst_damage"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 70, "speed": 85, "stagger": 85, "damage": 90, "en": 80, "stability": 70},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "energy_spec"],
+    "weights": {
+      "ap": 70,
+      "speed": 85,
+      "stagger": 85,
+      "damage": 90,
+      "en": 80,
+      "stability": 70
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.03,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.02,
-      "defense_bias": {"kinetic": 0.30, "energy": 0.25, "explosive": 0.45}
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.25,
+        "explosive": 0.45
+      }
     },
-    "tactical_summary": "Chạy nhanh phá tháp hack rồi hạ Chatty/Carla trong không gian hỗn hợp. Tốc độ và kháng Explosive tốt giúp sống sót mượt."
+    "tactical_summary": "Sprint through the jamming towers then finish Chatty/Carla across mixed terrain. Speed and Explosive defense make it smooth."
   },
   {
     "id": "ch5_coral_release",
@@ -2141,38 +3611,66 @@
     "chapter": 5,
     "code": "M49-NG2",
     "name": "Coral Release",
-    "name_vi": "Giải phóng Coral (Boss cuối ALLMIND)",
     "ng_cycle": "NG++",
     "branch_group": null,
     "save_mission_ids": [],
-    "clue_parts": ["IB-C03W3: NGI 006", "IB-C03W4: NGI 028"],
+    "clue_parts": [
+      "IB-C03W3: NGI 006",
+      "IB-C03W4: NGI 028"
+    ],
     "length": "long",
     "terrain": {
-      "tags": ["open_sky", "vertical"],
-      "summary": "Không gian vũ trụ mênh mông đối đầu trùm cuối 3 giai đoạn."
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Vast open space arena for the 3-phase true final boss."
     },
     "enemies": {
-      "tags": ["ac_duel", "aerial_boss"],
-      "summary": "Trùm cuối ẩn NG++: ALLMIND / IGUAZU (3 Phase: đội AC MIND ALPHA, 2 Sea Spider + Iguazu, và SOL 644 Coral)."
+      "tags": [
+        "ac_duel",
+        "aerial_boss"
+      ],
+      "summary": "Hidden NG++ final boss: ALLMIND / IGUAZU (3 Phases: MIND ALPHA squad, 2 Sea Spiders + Iguazu, and SOL 644 Coral)."
     },
     "boss": {
       "name": "ALLMIND / IGUAZU",
       "damage_profile": "energy_explosive",
-      "notes": "Trận 3 Phase rất dài: Phase 1 chỉ cần dồn sát thương thẳng vào Iguazu (bỏ qua bầy phụ ở Phase 2 khi chuyển phase), Phase 3 dùng kiếm vuốt Coral và lao cực nhanh."
+      "notes": "Grueling 3-phase endurance fight: focus fire straight on Iguazu in Phase 1 (ignore adds on phase shift); Phase 3 brings blistering Coral claw combos."
     },
     "required_weapons": [],
-    "recommended_traits": ["ap_sustain", "stagger_punish", "ammo_sustain"],
+    "recommended_traits": [
+      "ap_sustain",
+      "stagger_punish",
+      "ammo_sustain"
+    ],
     "preset_base": "pve_boss",
-    "weights": {"ap": 80, "speed": 80, "stagger": 95, "damage": 95, "en": 80, "stability": 80},
-    "preferred_archetypes": ["melee_rush", "mid_kinetic", "tank_juggernaut", "energy_spec"],
+    "weights": {
+      "ap": 80,
+      "speed": 80,
+      "stagger": 95,
+      "damage": 95,
+      "en": 80,
+      "stability": 80
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "tank_juggernaut",
+      "energy_spec"
+    ],
     "score_profile": {
       "ammo_importance": "high",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.02,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.0,
-      "defense_bias": {"kinetic": 0.20, "energy": 0.50, "explosive": 0.30}
+      "defense_bias": {
+        "kinetic": 0.2,
+        "energy": 0.5,
+        "explosive": 0.3
+      }
     },
-    "tactical_summary": "Trận trùm cuối khó nhất toàn game (3 Phase liên tục). Cần AP & Stability cao, lượng đạn đủ dùng cho 3 giai đoạn, kháng Energy tốt và combo Direct Hit cực mạnh để dứt điểm Iguazu ở Phase 2–3."
+    "tactical_summary": "Hardest boss in the game (3 nonstop phases). Bring high AP & Stability, deep ammo reserves across all phases, solid Energy defense, and heavy Direct Hit punishes for Phases 2–3."
   }
 ]

@@ -17,37 +17,37 @@ const SLOT_LABELS = {
 const ALL_SLOTS = Object.keys(SLOT_LABELS);
 
 const WEIGHT_LABELS = {
-  ap: "AP / Bền",
-  speed: "Tốc độ / QB",
+  ap: "AP / Bulk",
+  speed: "Speed / QB",
   stagger: "Stagger",
-  damage: "Sát thương",
-  en: "EN / Hồi",
+  damage: "Damage",
+  en: "EN / Regen",
   stability: "Stability",
 };
 
 const MISSION_LENGTH_LABELS = {
-  short: "Màn ngắn",
-  medium: "Màn trung bình",
-  long: "Màn dài (cần giữ đạn/AP)",
+  short: "Short Mission",
+  medium: "Medium Mission",
+  long: "Long Mission (conserve ammo/AP)",
 };
 
 const ARCHETYPE_LABELS = {
-  melee_rush: "Cận chiến Stagger & Melee",
-  mid_kinetic: "Song súng Tầm trung",
-  energy_spec: "Chuyên gia Energy (VE-20)",
-  tetra_artillery: "Tetrapod Hover Pháo nặng",
-  tank_juggernaut: "Tank Càn quét",
-  missile_kite: "Cơ động Missile / AoE",
-  pulse_breaker: "Phá Pulse Shield",
+  melee_rush: "Close-Range Stagger & Melee",
+  mid_kinetic: "Dual-Gun Mid-Range",
+  energy_spec: "Energy Specialist (VE-20)",
+  tetra_artillery: "Tetrapod Hover Heavy Artillery",
+  tank_juggernaut: "Tank Juggernaut",
+  missile_kite: "Mobile Missile / AoE",
+  pulse_breaker: "Pulse Shield Breaker",
 };
 
 const OS_LABELS = {
-  kinetic: { label: "Kinetic (+3%/cấp)", max: 5 },
-  explosive: { label: "Explosive (+3%/cấp)", max: 5 },
-  energy: { label: "Energy (+3%/cấp)", max: 5 },
-  melee: { label: "Melee (+5%/cấp)", max: 3 },
-  direct_hit: { label: "Direct Hit (+5%/cấp)", max: 3 },
-  mitigation: { label: "ACS Giảm ST (+3%)", max: 5 },
+  kinetic: { label: "Kinetic (+3%/lvl)", max: 5 },
+  explosive: { label: "Explosive (+3%/lvl)", max: 5 },
+  energy: { label: "Energy (+3%/lvl)", max: 5 },
+  melee: { label: "Melee (+5%/lvl)", max: 3 },
+  direct_hit: { label: "Direct Hit (+5%/lvl)", max: 3 },
+  mitigation: { label: "ACS Mitigation (+3%)", max: 5 },
 };
 
 const STAT_ROWS = [
@@ -140,7 +140,7 @@ function fmt(val, dec = 0) {
 async function fetchJson(url, opts) {
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Lỗi HTTP ${res.status}`);
+  if (!res.ok) throw new Error(data.detail || `HTTP error ${res.status}`);
   return data;
 }
 
@@ -176,7 +176,7 @@ function getMissionMeta(missionId) {
 function renderMissionDropdown() {
   const sel = $("missionSelect");
   if (!sel || !state.meta) return;
-  sel.innerHTML = `<option value="">— Tự do (Không theo Mission) —</option>`;
+  sel.innerHTML = `<option value="">— Free Mode (No Mission) —</option>`;
   const chapters = state.meta.chapters || [1, 2, 3, 4, 5];
   for (const ch of chapters) {
     const grp = document.createElement("optgroup");
@@ -186,7 +186,7 @@ function renderMissionDropdown() {
       const opt = document.createElement("option");
       opt.value = m.id;
       const cycleTag = m.ng_cycle && m.ng_cycle !== "NG" ? ` [${m.ng_cycle}]` : "";
-      opt.textContent = `${m.code}: ${m.name} (${m.name_vi})${cycleTag}`;
+      opt.textContent = `${m.code}: ${m.name}${cycleTag}`;
       grp.appendChild(opt);
     }
     sel.appendChild(grp);
@@ -205,23 +205,23 @@ function renderMissionStatus() {
   const recId = mp && mp.recommended_mission_id;
 
   if (!state.missionId) {
-    badge.textContent = "Chế độ Tự do";
+    badge.textContent = "Free Mode";
     badge.className = "mission-badge";
-    noteEl.textContent = "Đang dùng Preset và trọng số tự do (không gắn với Mission).";
+    noteEl.textContent = "Using free preset and custom weights (not tied to a mission).";
   } else {
     if (state.missionSelectionMode === "auto" && mp) {
       if (mp.confidence === "high") {
-        badge.textContent = "Nhận diện từ Save";
+        badge.textContent = "Detected from Save";
         badge.className = "mission-badge high";
       } else {
-        badge.textContent = "Ước lượng theo kho đồ (Tự chọn)";
+        badge.textContent = "Estimated from Inventory";
         badge.className = "mission-badge inferred";
       }
     } else {
-      badge.textContent = state.useMissionPreset ? "Đã chọn tay" : "Chọn tay + Preset riêng";
+      badge.textContent = state.useMissionPreset ? "Manual Selection" : "Manual + Custom Preset";
       badge.className = "mission-badge manual";
     }
-    noteEl.textContent = (mp && mp.note) || "Chọn một màn để phân tích lối build phù hợp.";
+    noteEl.textContent = (mp && mp.note) || "Select a mission for tailored build recommendations.";
   }
 
   if (state.missionSelectionMode === "manual" && recId && recId !== state.missionId) {
@@ -341,7 +341,7 @@ function renderLegTypes() {
             const dropped = state.locked.legs;
             delete state.locked.legs;
             renderLockSelectors();
-            showToast(`Đã bỏ khóa chân ${dropped} (khác loại chân đã chọn).`);
+            showToast(`Unlocked legs ${dropped} (outside selected leg types).`);
           }
         }
       } else {
@@ -452,7 +452,7 @@ function renderLockSelectors() {
     const curLock = state.locked[slot] || "";
     const sel = document.createElement("select");
     sel.className = curLock ? "locked" : "";
-    sel.innerHTML = `<option value="">(Tự động)</option>` + opts.map(
+    sel.innerHTML = `<option value="">(Auto)</option>` + opts.map(
       (n) => `<option value="${escapeHtml(n)}"${n === curLock ? " selected" : ""}>${escapeHtml(n)}</option>`
     ).join("");
     sel.onchange = () => {
@@ -465,22 +465,22 @@ function renderLockSelectors() {
           if (lt === "Tank" && state.locked.booster && state.locked.booster !== "(NOTHING)") {
             delete state.locked.booster;
             renderLockSelectors();
-            showToast("Chân Tank không dùng Booster rời — đã tự bỏ khóa Booster.");
+            showToast("Tank legs do not use a separate Booster — Booster lock cleared.");
           } else if (lt && lt !== "Tank" && state.locked.booster === "(NOTHING)") {
             delete state.locked.booster;
             renderLockSelectors();
-            showToast("Chân thường cần Booster — đã tự bỏ khóa (NOTHING).");
+            showToast("Non-Tank legs require a Booster — cleared (NOTHING) lock.");
           }
         } else if (slot === "booster" && state.locked.legs) {
           const lt = legMeta.get(state.locked.legs);
           if (sel.value === "(NOTHING)" && lt !== "Tank") {
             delete state.locked.legs;
             renderLockSelectors();
-            showToast("Khóa Booster = (NOTHING) chỉ hợp lệ với chân Tank — đã bỏ khóa chân.");
+            showToast("Booster = (NOTHING) is only valid on Tank legs — cleared legs lock.");
           } else if (sel.value !== "(NOTHING)" && lt === "Tank") {
             delete state.locked.legs;
             renderLockSelectors();
-            showToast("Khóa Booster rời không dùng với chân Tank — đã bỏ khóa chân.");
+            showToast("Separate Boosters cannot be used with Tank legs — cleared legs lock.");
           }
         }
       } else {
@@ -515,13 +515,13 @@ function renderExcludeTags() {
   const list = $("excludeTags");
   list.innerHTML = "";
   if (state.excluded.size === 0) {
-    list.innerHTML = `<span class="hint-text">Chưa loại trừ part nào.</span>`;
+    list.innerHTML = `<span class="hint-text">No excluded parts.</span>`;
     return;
   }
   for (const name of Array.from(state.excluded).sort()) {
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.innerHTML = `${escapeHtml(name)} <button title="Xóa">×</button>`;
+    tag.innerHTML = `${escapeHtml(name)} <button title="Remove">×</button>`;
     tag.querySelector("button").onclick = () => {
       state.excluded.delete(name);
       renderExcludeTags();
@@ -561,8 +561,8 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     pill.textContent = `${data.source} • ${count} parts`;
     pill.className = "status-pill warn";
   } else {
-    const okTxt = data.md5_ok ? "MD5 OK" : "MD5 cảnh báo";
-    pill.textContent = `Save đã đọc (${count} parts • ${okTxt})`;
+    const okTxt = data.md5_ok ? "MD5 OK" : "MD5 warning";
+    pill.textContent = `Save loaded (${count} parts • ${okTxt})`;
     pill.className = "status-pill " + (data.md5_ok ? "ok" : "warn");
   }
 
@@ -596,7 +596,7 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     renderMissionStatus();
   }
 
-  if (isAutoWatch) showToast("Phát hiện file save AC60000.sl2 vừa cập nhật — đã tự động tối ưu lại!");
+  if (isAutoWatch) showToast("Detected AC60000.sl2 update — re-optimized automatically!");
   runOptimize();
 }
 
@@ -617,7 +617,7 @@ async function loadDemo(demoId) {
     const data = await fetchJson(`/api/demo/${encodeURIComponent(demoId)}`);
     applySaveData(data);
   } catch (err) {
-    showToast("Lỗi tải demo: " + err.message);
+    showToast("Failed to load demo: " + err.message);
   }
 }
 
@@ -626,7 +626,7 @@ async function runOptimize() {
   const seq = ++state.optSeq;
   const btn = $("btnOptimize");
   btn.disabled = true;
-  btn.textContent = "ĐANG TỐI ƯU...";
+  btn.textContent = "OPTIMIZING...";
   $("optimizeError").classList.add("hidden");
 
   try {
@@ -657,12 +657,12 @@ async function runOptimize() {
     }
   } catch (err) {
     if (seq !== state.optSeq) return;
-    $("optimizeError").textContent = "Lỗi tối ưu: " + err.message;
+    $("optimizeError").textContent = "Optimization error: " + err.message;
     $("optimizeError").classList.remove("hidden");
   } finally {
     if (seq === state.optSeq) {
       btn.disabled = false;
-      btn.textContent = "TỐI ƯU BUILD";
+      btn.textContent = "OPTIMIZE BUILD";
     }
   }
 }
@@ -672,16 +672,16 @@ function renderAnalysisBlock(analysis, extraTitle = "") {
   const strengths = (analysis.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("");
   const issues = (analysis.issues || []).map((it) => {
     const cls = it.severity === "error" ? "issue-error" : (it.severity === "warn" ? "issue-warn" : "issue-info");
-    const tag = it.severity === "error" ? "Lỗi" : (it.severity === "warn" ? "Lưu ý" : "Gợi ý");
+    const tag = it.severity === "error" ? "Error" : (it.severity === "warn" ? "Warning" : "Tip");
     return `<li class="${cls}"><strong>[${tag}]</strong> ${escapeHtml(it.text)}</li>`;
   }).join("");
   return `
     <div class="analysis-head">
-      <span class="analysis-arch">${escapeHtml(extraTitle || "Phân tích build")}: <strong>${escapeHtml(analysis.archetype || "Đa năng")}</strong></span>
+      <span class="analysis-arch">${escapeHtml(extraTitle || "Build Analysis")}: <strong>${escapeHtml(analysis.archetype || "All-Rounder")}</strong></span>
     </div>
     <div class="analysis-cols">
       ${strengths ? `<ul class="reasons">${strengths}</ul>` : ""}
-      ${issues ? `<ul class="analysis-issues">${issues}</ul>` : `<div class="hint-text" style="color:#a7f3d0">Không phát hiện lỗi lắp ghép hoặc nút thắt synergy.</div>`}
+      ${issues ? `<ul class="analysis-issues">${issues}</ul>` : `<div class="hint-text" style="color:#a7f3d0">No assembly errors or synergy bottlenecks detected.</div>`}
     </div>
   `;
 }
@@ -707,7 +707,7 @@ function renderMissionBrief(mission, warnings = []) {
   card.innerHTML = `
     <div class="mission-brief-head">
       <div class="mission-brief-title">
-        Chapter ${escapeHtml(mission.chapter)} (${escapeHtml(mission.code)}${escapeHtml(cycleTag)}): ${escapeHtml(mission.name)} — ${escapeHtml(mission.name_vi)}
+        Chapter ${escapeHtml(mission.chapter)} (${escapeHtml(mission.code)}${escapeHtml(cycleTag)}): ${escapeHtml(mission.name)}
       </div>
       <div class="mission-meta-badges">
         <span class="mission-chip">${escapeHtml(lenText)}</span>
@@ -715,12 +715,12 @@ function renderMissionBrief(mission, warnings = []) {
       </div>
     </div>
     <div class="mission-brief-grid">
-      <div class="mission-brief-item"><strong>Kẻ địch:</strong> ${escapeHtml((mission.enemies && mission.enemies.summary) || "")}</div>
-      <div class="mission-brief-item"><strong>Địa hình:</strong> ${escapeHtml((mission.terrain && mission.terrain.summary) || "")}</div>
-      ${boss ? `<div class="mission-brief-item"><strong>Đặc điểm Boss:</strong> ${escapeHtml(boss.notes || "")}</div>` : ""}
+      <div class="mission-brief-item"><strong>Enemies:</strong> ${escapeHtml((mission.enemies && mission.enemies.summary) || "")}</div>
+      <div class="mission-brief-item"><strong>Terrain:</strong> ${escapeHtml((mission.terrain && mission.terrain.summary) || "")}</div>
+      ${boss ? `<div class="mission-brief-item"><strong>Boss Notes:</strong> ${escapeHtml(boss.notes || "")}</div>` : ""}
     </div>
-    <div class="mission-brief-summary"><strong>Chiến thuật:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
-    ${archHtml ? `<div class="mission-brief-archs"><span>Lối build hợp màn:</span>${archHtml}</div>` : ""}
+    <div class="mission-brief-summary"><strong>Tactics:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
+    ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes:</span>${archHtml}</div>` : ""}
     ${warnHtml}
   `;
   card.classList.remove("hidden");
@@ -735,7 +735,7 @@ function renderResults() {
 
   if (!res || res.error) {
     renderMissionBrief(res ? res.mission : null, res ? res.mission_warnings : []);
-    errBox.textContent = (res && res.error) || "Chưa có kết quả.";
+    errBox.textContent = (res && res.error) || "No results yet.";
     errBox.classList.remove("hidden");
     basePanel.classList.add("hidden");
     $("compareSection").classList.add("hidden");
@@ -749,11 +749,11 @@ function renderResults() {
     const archList = (res.analyzed_archetypes || []).map((a) => `<span class="arch-pill">${escapeHtml(a)}</span>`).join("");
     basePanel.innerHTML = `
       <div class="panel-title">
-        <span>Chẩn đoán build hiện tại</span>
+        <span>Current Build Diagnosis</span>
         <span class="hint-text">${escapeHtml(bst.legType || "")} • ${escapeHtml(bst.weightClass || "")} (${fmt(bst.totalWeight)})</span>
       </div>
-      ${renderAnalysisBlock(res.baseline.analysis, "Lối chơi nhận diện")}
-      ${archList ? `<div class="arch-pills"><span>Hướng tối ưu đã quét:</span>${archList}</div>` : ""}
+      ${renderAnalysisBlock(res.baseline.analysis, "Detected Archetype")}
+      ${archList ? `<div class="arch-pills"><span>Scanned archetypes:</span>${archList}</div>` : ""}
     `;
     basePanel.classList.remove("hidden");
   } else {
@@ -815,8 +815,8 @@ function renderCompareDetail() {
   const baseStats = base ? base.stats : null;
   const st = chosen.stats;
 
-  $("compareTitle").textContent = `Chi tiết Build #${chosen.rank} (Score ${fmt(chosen.score, 1)})` +
-    (base && base.score !== null ? ` vs Build hiện tại (Score ${fmt(base.score, 1)})` : "");
+  $("compareTitle").textContent = `Build #${chosen.rank} Details (Score ${fmt(chosen.score, 1)})` +
+    (base && base.score !== null ? ` vs Current Build (Score ${fmt(base.score, 1)})` : "");
 
   // 12-slot parts grid
   $("partsDetailGrid").innerHTML = ALL_SLOTS.map((slot) => {
@@ -827,10 +827,10 @@ function renderCompareDetail() {
       <div class="part-slot-box${changed ? " changed" : ""}">
         <div class="part-slot-label">
           <span>${SLOT_LABELS[slot]}</span>
-          ${changed ? `<span style="color:var(--accent)">MỚI</span>` : ""}
+          ${changed ? `<span style="color:var(--accent)">NEW</span>` : ""}
         </div>
         <div class="part-slot-name">${escapeHtml(name)}</div>
-        ${changed ? `<div class="part-slot-prev">Hiện tại: ${escapeHtml(prev)}</div>` : ""}
+        ${changed ? `<div class="part-slot-prev">Current: ${escapeHtml(prev)}</div>` : ""}
       </div>
     `;
   }).join("");
@@ -857,7 +857,7 @@ function renderCompareDetail() {
   const cmpAn = $("compareAnalysis");
   if (chosen.analysis) {
     const hoverLine = st.hoverSpeed ? ` • Tetrapod Hover: ${fmt(st.hoverSpeed, 1)} / Hover QB: ${fmt(st.hoverQBSpeed, 1)}` : "";
-    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Phân tích Build #${chosen.rank}${hoverLine}`);
+    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Build #${chosen.rank} Analysis${hoverLine}`);
     cmpAn.classList.remove("hidden");
   } else {
     cmpAn.classList.add("hidden");
@@ -892,10 +892,10 @@ function renderCompareDetail() {
     <table>
       <thead>
         <tr>
-          <th>Chỉ số</th>
-          <th style="text-align:right">Hiện tại</th>
+          <th>Stat</th>
+          <th style="text-align:right">Current</th>
           <th style="text-align:right">Build #${chosen.rank}</th>
-          <th style="text-align:right">Chênh lệch</th>
+          <th style="text-align:right">Delta</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -907,7 +907,7 @@ async function loadUpgrades() {
   if (!state.saveData) return;
   const seq = ++state.upgradeSeq;
   const wrap = $("upgradesContent");
-  wrap.innerHTML = `<p class="empty-msg">Đang phân tích các parts nâng cấp đáng mua...</p>`;
+  wrap.innerHTML = `<p class="empty-msg">Analyzing worthwhile upgrade parts...</p>`;
   $("dreamBuildPanel").classList.add("hidden");
 
   try {
@@ -928,7 +928,7 @@ async function loadUpgrades() {
     });
     if (seq !== state.upgradeSeq) return;
     state.upgradesDirty = false;
-    const mPrefix = res.mission ? `[Đang phân tích cho màn ${res.mission.name}] ` : "";
+    const mPrefix = res.mission ? `[Analyzing for ${res.mission.name}] ` : "";
     $("upgradeNote").textContent = mPrefix + (res.note || "");
 
     if (res.error) {
@@ -941,7 +941,7 @@ async function loadUpgrades() {
       .join("");
 
     if (!res.single_upgrades || res.single_upgrades.length === 0) {
-      wrap.innerHTML = warnHtml + `<p class="empty-msg">Kho parts hiện tại đã tối ưu rất tốt cho preset này (không có món đơn lẻ nào tăng điểm đáng kể khi thay 1 slot).</p>`;
+      wrap.innerHTML = warnHtml + `<p class="empty-msg">Your owned parts are already well-optimized for this preset (no single-slot swap significantly improves score).</p>`;
     } else {
       const rows = res.single_upgrades.map((u) => `
         <tr>
@@ -961,9 +961,9 @@ async function loadUpgrades() {
           <thead>
             <tr>
               <th>Slot</th>
-              <th>Part gợi ý mua</th>
-              <th>Thay cho</th>
-              <th style="text-align:right">Điểm</th>
+              <th>Recommended Part</th>
+              <th>Replaces</th>
+              <th style="text-align:right">Score</th>
               <th style="text-align:right">AP</th>
               <th style="text-align:right">Speed</th>
               <th style="text-align:right">D.DPS</th>
@@ -982,8 +982,8 @@ async function loadUpgrades() {
       $("dreamBuildPanel").classList.remove("hidden");
       $("dreamBuildContent").innerHTML = `
         <p class="hint-text" style="margin-bottom:8px">
-          Score mục tiêu: <strong style="color:var(--accent)">${fmt(db.score, 1)}</strong>
-          (vs hiện tại tốt nhất: <strong>${fmt(res.owned_best.score, 1)}</strong>) •
+          Target Score: <strong style="color:var(--accent)">${fmt(db.score, 1)}</strong>
+          (vs current best: <strong>${fmt(res.owned_best.score, 1)}</strong>) •
           AP ${fmt(db.stats.ap)} • Speed ${fmt(db.stats.boostSpeed, 0)} • Direct DPS ${fmt(db.stats.directDps, 0)} • Acc. Impact ${fmt(db.stats.accImpactPerSec, 0)}
         </p>
         <div class="parts-detail-grid">
@@ -994,12 +994,12 @@ async function loadUpgrades() {
             </div>
           `).join("")}
         </div>
-        ${missing.length ? `<div><strong style="font-size:12px">Các part còn thiếu (${missing.length}):</strong><br/>${missing.map((m) => `<span class="missing-chip">${SLOT_LABELS[m.slot]}: ${escapeHtml(m.part)}</span>`).join("")}</div>` : `<p class="hint-text" style="color:var(--good)">Bạn đã sở hữu toàn bộ parts của Dream Build này!</p>`}
+        ${missing.length ? `<div><strong style="font-size:12px">Missing parts (${missing.length}):</strong><br/>${missing.map((m) => `<span class="missing-chip">${SLOT_LABELS[m.slot]}: ${escapeHtml(m.part)}</span>`).join("")}</div>` : `<p class="hint-text" style="color:var(--good)">You already own every part in this Dream Build!</p>`}
       `;
     }
   } catch (err) {
     if (seq !== state.upgradeSeq) return;
-    wrap.innerHTML = `<div class="alert alert-warn">Lỗi phân tích nâng cấp: ${escapeHtml(err.message)}</div>`;
+    wrap.innerHTML = `<div class="alert alert-warn">Upgrade analysis error: ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -1008,7 +1008,7 @@ function renderInventory() {
   const q = ($("invFilter").value || "").trim().toLowerCase();
   const eq = state.saveData.equipped || {};
   $("invMetaText").textContent =
-    `Nguồn: ${state.saveData.source} • Tổng ${state.saveData.unique_parts_count} parts không trùng (tách riêng tay Phải/Trái).`;
+    `Source: ${state.saveData.source} • ${state.saveData.unique_parts_count} unique parts (Right/Left hands tracked separately).`;
 
   const grid = $("inventoryGrid");
   grid.innerHTML = "";
@@ -1019,7 +1019,7 @@ function renderInventory() {
     cat.className = "inv-cat";
     cat.innerHTML = `<h3>${SLOT_LABELS[slot]} (${items.length})</h3>`;
     if (items.length === 0) {
-      cat.innerHTML += `<div class="hint-text">${slot === "expansion" ? "Expansion được mở qua OS Tuning (bật trong mục OS Tuning bên trái)" : "Chưa có part"}</div>`;
+      cat.innerHTML += `<div class="hint-text">${slot === "expansion" ? "Expansions are unlocked via OS Tuning (toggle in the OS Tuning panel on the left)" : "No parts owned"}</div>`;
     } else {
       for (const name of items) {
         const isEq = eq[slot] === name;
@@ -1028,8 +1028,8 @@ function renderInventory() {
         row.innerHTML = `
           <span>${escapeHtml(name)}${isEq ? " ★" : ""}</span>
           <span class="inv-actions">
-            <button class="inv-btn" data-act="lock" title="Khóa part này">Khóa</button>
-            <button class="inv-btn" data-act="exc" title="Loại trừ part này">Loại</button>
+            <button class="inv-btn" data-act="lock" title="Lock this part">Lock</button>
+            <button class="inv-btn" data-act="exc" title="Exclude this part">Exclude</button>
           </span>
         `;
         row.querySelector('[data-act="lock"]').onclick = () => {
@@ -1037,11 +1037,11 @@ function renderInventory() {
           if (state.excluded.delete(name)) renderExcludeTags();
           renderLockSelectors();
           state.upgradesDirty = true;
-          showToast(`Đã khóa ${SLOT_LABELS[slot]}: ${name}`);
+          showToast(`Locked ${SLOT_LABELS[slot]}: ${name}`);
         };
         row.querySelector('[data-act="exc"]').onclick = () => {
           const unlocked = excludePart(name);
-          showToast(unlocked ? `Đã loại trừ (và bỏ khóa): ${name}` : `Đã loại trừ: ${name}`);
+          showToast(unlocked ? `Excluded (and unlocked): ${name}` : `Excluded: ${name}`);
         };
         cat.appendChild(row);
       }
@@ -1121,7 +1121,7 @@ async function init() {
   $("btnRefreshUpgrades").onclick = () => loadUpgrades();
   $("btnAutoLoad").onclick = async () => {
     const ok = await loadLocalSave();
-    showToast(ok ? "Đã đọc lại file AC60000.sl2!" : "Không tìm thấy AC60000.sl2 mặc định trên máy.");
+    showToast(ok ? "Reloaded AC60000.sl2!" : "Default AC60000.sl2 not found on this PC.");
   };
   $("btnClearLocks").onclick = () => {
     state.locked = {};
@@ -1153,9 +1153,9 @@ async function init() {
       const data = await fetchJson("/api/saves/upload", { method: "POST", body: fd });
       $("demoSelect").value = "";
       applySaveData(data);
-      showToast(`Đã đọc ${file.name} thành công!`);
+      showToast(`Loaded ${file.name}!`);
     } catch (err) {
-      showToast("Lỗi đọc file save: " + err.message, 4500);
+      showToast("Failed to read save file: " + err.message, 4500);
     } finally {
       e.target.value = "";
     }
@@ -1166,12 +1166,12 @@ async function init() {
   if (!loaded) {
     $("demoSelect").value = "chapter1";
     await loadDemo("chapter1");
-    showToast("Không tìm thấy file save Steam — đang mở chế độ Demo.");
+    showToast("No Steam save found — switched to Demo mode.");
   }
   startSaveWatcher();
 }
 
 init().catch((err) => {
-  $("saveStatus").textContent = "Lỗi khởi tạo: " + err.message;
+  $("saveStatus").textContent = "Initialization error: " + err.message;
   $("saveStatus").className = "status-pill warn";
 });

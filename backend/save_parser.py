@@ -79,11 +79,11 @@ def discover_save_files() -> list[dict[str, Any]]:
 
 def _decrypt_entry(raw: bytes) -> bytes:
     if len(raw) < IV_SIZE + CHECKSUM_TAIL + 16:
-        raise ValueError("Dữ liệu USER_DATA quá ngắn hoặc bị hỏng.")
+        raise ValueError("USER_DATA payload is too short or corrupted.")
     iv = raw[:IV_SIZE]
     ct = raw[IV_SIZE:]
     if len(ct) % 16 != 0:
-        raise ValueError("Kích thước dữ liệu mã hóa không hợp lệ (không chia hết cho 16).")
+        raise ValueError("Invalid encrypted payload size (not a multiple of 16 bytes).")
     dec = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).decryptor()
     return dec.update(ct) + dec.finalize()
 
@@ -91,17 +91,17 @@ def _decrypt_entry(raw: bytes) -> bytes:
 def _extract_user_data0(buf: bytes) -> tuple[bytes, bool]:
     """Read BND4 container and decrypt USER_DATA000 (read-only)."""
     if buf[:4] != b"BND4":
-        raise ValueError("File không đúng định dạng save AC6 (thiếu header BND4).")
+        raise ValueError("Not a valid AC6 save file (missing BND4 header).")
     if len(buf) < 0x60:
-        raise ValueError("Header BND4 bị cắt cụt.")
+        raise ValueError("Truncated BND4 header.")
     file_count = struct.unpack_from("<i", buf, 0x0C)[0]
     if file_count <= 0 or file_count > 64:
-        raise ValueError(f"Số entry BND4 không hợp lệ: {file_count}.")
+        raise ValueError(f"Invalid BND4 entry count: {file_count}.")
 
     entry_offset = 0x40
     size, data_off = struct.unpack_from("<qI", buf, entry_offset + 8)
     if size <= 0 or data_off < 0 or data_off + size > len(buf):
-        raise ValueError("Offset/kích thước USER_DATA000 vượt ngoài kích thước file.")
+        raise ValueError("USER_DATA000 offset/size exceeds file bounds.")
     raw = buf[data_off : data_off + size]
     pt = _decrypt_entry(raw)
 
@@ -148,18 +148,18 @@ def parse_save_bytes(buf: bytes, source_label: str = "uploaded.sl2") -> dict[str
     try:
         return _parse_save_bytes_inner(buf, source_label=source_label)
     except struct.error as exc:
-        raise ValueError("Dữ liệu save AC6 bị hỏng hoặc sai cấu trúc.") from exc
+        raise ValueError("Corrupted or malformed AC6 save data.") from exc
 
 
 def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> dict[str, Any]:
     pt, md5_ok = _extract_user_data0(buf)
     gdm = _find_section(pt, "GameDataMan", start=4)
     if gdm is None:
-        raise ValueError("Không tìm thấy section GameDataMan trong USER_DATA000.")
+        raise ValueError("GameDataMan section not found in USER_DATA000.")
 
     equip_data = _find_section(gdm, "EquipData")
     if equip_data is None or len(equip_data) < EQ_INVENTORY_OFFSET + 16:
-        raise ValueError("Không tìm thấy section EquipData hợp lệ trong file save.")
+        raise ValueError("Valid EquipData section not found in save file.")
 
     # Equipped AC build
     equipped: dict[str, str | None] = {s: None for s in ALL_SLOTS}
@@ -215,16 +215,16 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
     os_sec = _find_section(gdm, "OsReinforce")
     if os_sec is None:
         os_status = "missing"
-        os_message = "Không tìm thấy dữ liệu OS Tuning trong save — bạn có thể chỉnh tay bên dưới."
+        os_message = "No OS Tuning data found in save — you can adjust it manually below."
     elif all(b == 0 for b in os_sec):
         os_status = "empty"
-        os_message = "Save hiện chưa mở khóa OS Tuning nào (toàn bộ cấp 0)."
+        os_message = "No OS Tuning upgrades unlocked in this save yet (all level 0)."
     else:
         # shortcut: public AC6 save spec does not document exact byte-to-skill ordering inside the 80-byte OsReinforce blob; prompt user to confirm OS Tuning sliders manually when non-zero.
         os_status = "present_manual"
         os_message = (
-            "Save đã có dữ liệu OS Tuning. Do thứ tự byte của OsReinforce chưa được "
-            "xác minh công khai đầy đủ, vui lòng chỉnh lại mức OS Tuning bên dưới để tính sát thương chính xác nhất."
+            "This save contains OS Tuning data. Because the OsReinforce byte layout is not "
+            "fully documented publicly yet, please set your OS Tuning sliders below for accurate damage numbers."
         )
 
     # Sanity-check AP against PlayerBasicInfo if available
@@ -251,7 +251,7 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
         "os_status": os_status,
         "os_message": os_message,
         "mission_progress": mission_progress,
-        "warnings": [] if md5_ok else ["Cảnh báo: Checksum MD5 của USER_DATA000 không khớp."],
+        "warnings": [] if md5_ok else ["Warning: USER_DATA000 MD5 checksum mismatch."],
     }
 
 
@@ -396,7 +396,7 @@ def infer_mission_progress(
             "candidate_mission_ids": candidates[:4],
             "cleared_mission_ids": cleared_ids,
             "inferred_chapter": rec["chapter"],
-            "note": f"Nhận diện từ cờ tiến trình save AC60000.sl2 (Chapter {rec['chapter']}).",
+            "note": f"Detected from AC60000.sl2 progression flags (Chapter {rec['chapter']}).",
         }
 
     # Tier 2: Inventory-based Chapter & Mission inference
@@ -446,14 +446,14 @@ def infer_mission_progress(
         "candidate_mission_ids": candidates[:4],
         "cleared_mission_ids": cleared_ids,
         "inferred_chapter": inferred_ch,
-        "note": f"Ước lượng đang ở Chapter {inferred_ch} dựa trên {len(owned_all)} parts trong kho (có thể đổi nhanh bên dưới).",
+        "note": f"Estimated at Chapter {inferred_ch} from {len(owned_all)} owned parts (you can switch quickly below).",
     }
 
 
 def parse_save_file(path: str | Path) -> dict[str, Any]:
     p = Path(path)
     if not p.is_file():
-        raise FileNotFoundError(f"Không tìm thấy file save: {p}")
+        raise FileNotFoundError(f"Save file not found: {p}")
     st = p.stat()
     buf = p.read_bytes()
     result = parse_save_bytes(buf, source_label=str(p))

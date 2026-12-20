@@ -441,7 +441,7 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     arms = CATALOG.get("Arms", build.get("arms"))
     legs = CATALOG.get("Legs", build.get("legs"))
     if not (head and core and arms and legs):
-        raise ValueError("Thiếu Frame part (Head/Core/Arms/Legs).")
+        raise ValueError("Missing Frame part (Head/Core/Arms/Legs).")
 
     is_tank = legs.get("LegType") == "Tank"
     booster = CATALOG.none_booster if is_tank else CATALOG.get("Booster", build.get("booster"))
@@ -449,12 +449,12 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     gen = CATALOG.get("Generator", build.get("generator"))
     exp = CATALOG.get("Expansion", build.get("expansion")) or CATALOG.none_expansion
     if not (fcs and gen) or (not is_tank and (not booster or booster.get("Name") == "(NOTHING)")):
-        raise ValueError("Thiếu Inner part hợp lệ (Booster/FCS/Generator).")
+        raise ValueError("Missing valid Inner part (Booster/FCS/Generator).")
 
     for s in UNIT_SLOTS:
         uname = build.get(s)
         if uname and uname != "(NOTHING)" and ("Unit", uname) not in CATALOG.by_kind_name:
-            raise ValueError(f"Vũ khí không hợp lệ ở slot '{s}': {uname}")
+            raise ValueError(f"Invalid weapon in slot '{s}': {uname}")
     units = [CATALOG.get("Unit", build.get(s)) for s in UNIT_SLOTS]
 
     weight_units = sum(u.get("Weight", 0.0) for u in units)
@@ -745,14 +745,14 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
 
 
 ARCHETYPE_DISPLAY_LABELS: dict[str, str] = {
-    "empty": "Chưa trang bị vũ khí",
-    "pulse_breaker": "Phá Pulse Shield (Pulse)",
-    "energy_spec": "Hỏa lực Energy (EN Firearm Spec)",
-    "tank_juggernaut": "Tank Càn quét (Brute-Force)",
-    "melee_rush": "Cận chiến Stagger & Melee Punish",
-    "tetra_artillery": "Tetrapod Hover Pháo hạng nặng",
-    "missile_kite": "Cơ động Missile / AoE Pressure",
-    "mid_kinetic": "Đa năng Tầm trung (All-Rounder)",
+    "empty": "No Weapons Equipped",
+    "pulse_breaker": "Pulse Shield Breaker",
+    "energy_spec": "Energy Firepower (EN Firearm Spec)",
+    "tank_juggernaut": "Tank Juggernaut (Brute-Force)",
+    "melee_rush": "Close-Range Stagger & Melee Punish",
+    "tetra_artillery": "Tetrapod Hover Heavy Artillery",
+    "missile_kite": "Mobile Missile / AoE Pressure",
+    "mid_kinetic": "Mid-Range All-Rounder",
 }
 
 
@@ -798,33 +798,33 @@ def analyze_build(
     issues: list[dict[str, str]] = []
 
     if stats.get("equippedUnitCount", 0) == 0:
-        issues.append({"severity": "warn", "text": "Chưa trang bị vũ khí nào trên cả 4 slot."})
+        issues.append({"severity": "warn", "text": "No weapons equipped in any of the 4 slots."})
 
     # Hard validity errors
     if stats.get("overburdened"):
-        issues.append({"severity": "error", "text": f"Quá tải chân ({stats['totalLoad']:,} / {stats['loadLimit']:,}) — giảm cân nặng vũ khí/frame hoặc đổi chân tải cao hơn."})
+        issues.append({"severity": "error", "text": f"Legs overburdened ({stats['totalLoad']:,} / {stats['loadLimit']:,}) — reduce weapon/frame weight or pick higher-load legs."})
     if stats.get("armsOverburdened"):
-        issues.append({"severity": "error", "text": f"Quá tải tay ({stats['totalArmsLoad']:,} / {stats['armsLoadLimit']:,}) — Target Tracking bị tụt nặng."})
+        issues.append({"severity": "error", "text": f"Arms overburdened ({stats['totalArmsLoad']:,} / {stats['armsLoadLimit']:,}) — Target Tracking suffers heavily."})
     if stats.get("enShortfall"):
-        issues.append({"severity": "error", "text": f"Thiếu EN ({stats['enLoad']:,} / {stats['enOutput']:,}) — không thể xuất kích; nâng Generator hoặc Core Output Adj."})
+        issues.append({"severity": "error", "text": f"EN shortfall ({stats['enLoad']:,} / {stats['enOutput']:,}) — cannot sortie; upgrade Generator or Core EN Output Adj."})
 
     # Weight class breakpoint
     if stats.get("isDeadweight"):
         issues.append({
             "severity": "warn",
-            "text": f"Đang ở vùng trọng lượng chết {stats['totalWeight']:,} (75k–80k): tụt tốc độ mạnh mà chưa đạt độ trâu Heavyweight. Nên giảm xuống ≤75,000 hoặc lên ≥80,000.",
+            "text": f"Inside the 75k–80k deadweight zone ({stats['totalWeight']:,}): large speed penalty without Heavyweight durability. Drop to ≤75,000 or go ≥80,000.",
         })
     elif leg_type != "Tank":
-        strengths.append(f"Weight Class: {stats['weightClass']} ({stats['totalWeight']:,}) tránh được vùng deadweight 75k–80k")
+        strengths.append(f"Weight Class: {stats['weightClass']} ({stats['totalWeight']:,}) avoids the 75k–80k deadweight zone")
 
     # Firing stance check
     if stats.get("effectiveFiringStance", 0) >= 2:
         issues.append({
             "severity": "warn",
-            "text": f"Có {stats['effectiveFiringStance']} vũ khí gây khựng (Firing Stance) trên chân {leg_type} — dễ bị đứng im ăn đòn. Chỉ nên giữ tối đa 1 món để punish, hoặc chuyển sang Tetrapod/Tank.",
+            "text": f"{stats['effectiveFiringStance']} weapons trigger Firing Stance lock on {leg_type} legs — leaves you exposed. Keep at most 1 for punish, or switch to Tetrapod/Tank.",
         })
     elif leg_type in ("Tetrapod", "Tank") and (stats.get("hardStanceCount", 0) + stats.get("chargeStanceCount", 0)) >= 2:
-        strengths.append(f"Chân {leg_type} triệt tiêu hoàn toàn độ khựng (Firing Stance) cho bộ vũ khí nặng")
+        strengths.append(f"{leg_type} legs completely negate Firing Stance lock for heavy weapons")
 
     # FCS vs weapon range band
     if fcs and offensive:
@@ -834,81 +834,81 @@ def analyze_build(
             if avg_rng < 140 and fcs["CloseRangeAssist"] < 55:
                 issues.append({
                     "severity": "warn",
-                    "text": f"Vũ khí cận chiến (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Close Assist chỉ {fcs['CloseRangeAssist']} — nên dùng OCELLUS / ABBOT / TALBOT.",
+                    "text": f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider OCELLUS / ABBOT / TALBOT.",
                 })
             elif 140 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
                 issues.append({
                     "severity": "warn",
-                    "text": f"Vũ khí tầm trung (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Medium Assist chỉ {fcs['MediumRangeAssist']} — nên dùng P05 / WLT 001 / TALBOT.",
+                    "text": f"Mid-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Medium Assist {fcs['MediumRangeAssist']} — consider P05 / WLT 001 / TALBOT.",
                 })
             elif avg_rng >= 260 and fcs["LongRangeAssist"] < 50:
                 issues.append({
                     "severity": "warn",
-                    "text": f"Vũ khí tầm xa (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Long Assist chỉ {fcs['LongRangeAssist']} — nên dùng VE-21A / VE-21B / WLT 001.",
+                    "text": f"Long-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Long Assist {fcs['LongRangeAssist']} — consider VE-21A / VE-21B / WLT 001.",
                 })
         if stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
             issues.append({
                 "severity": "tip",
-                "text": f"Build dùng nhiều Missile/Drone nhưng FCS {fcs['Name']} khóa hơi chậm (Missile Lock {fcs['MissileLockCorrection']}) — cân nhắc P10SLT / P12SML.",
+                "text": f"Heavy Missile/Drone loadout, but FCS {fcs['Name']} locks slowly (Missile Lock {fcs['MissileLockCorrection']}) — consider P10SLT / P12SML.",
             })
 
     # Energy weapon <-> Generator synergy
     if stats.get("enWeaponRatio", 0.0) >= 0.45:
         if stats.get("enFirearmSpec", 100) >= 120:
             bonus_pct = round((stats["enFirearmSpec"] - 100) * 0.5)
-            strengths.append(f"Generator {build.get('generator')} tăng +{bonus_pct}% sát thương cho vũ khí Energy")
+            strengths.append(f"Generator {build.get('generator')} boosts Energy weapon damage by +{bonus_pct}%")
         else:
             issues.append({
                 "severity": "warn",
-                "text": f"Đang dùng nhiều súng Energy ({int(stats['enWeaponRatio']*100)}% DPS) nhưng Generator {build.get('generator')} có EN Firearm Spec chỉ {stats['enFirearmSpec']} — đổi sang VE-20B/VE-20C để tăng mạnh sát thương.",
+                "text": f"Heavy Energy weapon use ({int(stats['enWeaponRatio']*100)}% DPS), but Generator {build.get('generator')} only has EN Firearm Spec {stats['enFirearmSpec']} — switch to VE-20B/VE-20C for a huge damage boost.",
             })
 
     # Core <-> Generator / Booster synergy
     if gen_type == "Coral":
         if stats.get("coreSupplyAdj", 100) >= 106:
-            strengths.append(f"Core {build.get('core')} (Supply Adj {stats['coreSupplyAdj']}) rút ngắn thời gian hồi redline cho Coral Generator")
+            strengths.append(f"Core {build.get('core')} (Supply Adj {stats['coreSupplyAdj']}) shortens redline recharge on Coral Generator")
         else:
             issues.append({
                 "severity": "tip",
-                "text": f"Coral Generator hồi chậm nếu không xả cạn bình — ghép Core Supply Adj cao (MAIN DISH, HAL 826) sẽ mượt hơn.",
+                "text": "Coral Generators recover slowly unless redlined — pair with a high Supply Adj core (MAIN DISH, HAL 826) for smoother EN flow.",
             })
     elif stats.get("enFirearmSpec", 100) >= 125 and stats.get("enSupplyEfficiency", 0) < 2500:
         issues.append({
             "severity": "tip",
-            "text": f"Generator {build.get('generator')} Output thấp làm hồi EN hơi chậm ({stats['enSupplyEfficiency']:,}) — cân nhắc Core Output Adj cao (EPHEMERA, HAL 826, VE-40A).",
+            "text": f"Generator {build.get('generator')} has low EN Output, slowing recharge ({stats['enSupplyEfficiency']:,}) — consider a high Output Adj core (EPHEMERA, HAL 826, VE-40A).",
         })
 
     # Arms <-> Melee / Recoil synergy
     if stats.get("lungingMeleeCount", 0) >= 1:
         if stats.get("armsMeleeSpec", 100) >= 130:
-            strengths.append(f"Tay {build.get('arms')} (Melee Spec {stats['armsMeleeSpec']}) khuếch đại mạnh đòn cận chiến")
+            strengths.append(f"Arms {build.get('arms')} (Melee Spec {stats['armsMeleeSpec']}) strongly amplify melee damage")
         elif stats.get("armsMeleeSpec", 100) < 110:
             issues.append({
                 "severity": "tip",
-                "text": f"Có vũ khí Melee nhưng tay {build.get('arms')} có Melee Spec chỉ {stats['armsMeleeSpec']} — BASHO hoặc VP-46D/S sẽ tăng đáng kể sát thương punish.",
+                "text": f"Melee weapon equipped, but arms {build.get('arms')} only have Melee Spec {stats['armsMeleeSpec']} — BASHO or VP-46D/S noticeably boost punish damage.",
             })
         if leg_type == "Tank":
             issues.append({
                 "severity": "warn",
-                "text": "Chân Tank không có Booster rời nên khó lướt áp sát để chém Melee — nên dùng chân Bipedal/RJ hoặc đổi sang súng/pháo.",
+                "text": "Tank legs lack a separate Booster, making melee lunges awkward — use Bipedal/RJ legs or swap to guns/cannons.",
             })
         elif booster and booster.get("Name") != "(NOTHING)":
             m_thrust = float(booster.get("MeleeAttackThrust") or 0.0)
             if m_thrust < 9500:
                 issues.append({
                     "severity": "tip",
-                    "text": f"Booster {booster['Name']} có Melee Thrust thấp ({m_thrust:.0f}) — KIKAKU / FLUEGEL giúp lướt chém trúng dễ hơn.",
+                    "text": f"Booster {booster['Name']} has low Melee Thrust ({m_thrust:.0f}) — KIKAKU / FLUEGEL make melee lunges connect more reliably.",
                 })
     elif any(u["Name"] == "DF-ET-09 TAI-YANG-SHOU" for u in offensive) and stats.get("armsMeleeSpec", 100) >= 145:
         issues.append({
             "severity": "tip",
-            "text": "Lưu ý: TAI-YANG-SHOU (Explosive Thrower) KHÔNG ăn chỉ số Melee Spec của tay.",
+            "text": "Note: TAI-YANG-SHOU (Explosive Thrower) does NOT scale with Arms Melee Spec.",
         })
 
     if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
         issues.append({
             "severity": "tip",
-            "text": f"Súng bắn liên thanh giật cao so với Recoil Control ({stats['armsRecoilControl']}) của tay {build.get('arms')} — dễ lệch đạn ở tầm trung.",
+            "text": f"Sustained recoil exceeds Recoil Control ({stats['armsRecoilControl']}) on arms {build.get('arms')} — shots may spread at mid range.",
         })
 
     non_melee_firearms = sum(1 for u in offensive if not u.get("_is_melee") and not u.get("_is_homing"))
@@ -917,28 +917,28 @@ def analyze_build(
     ):
         issues.append({
             "severity": "warn",
-            "text": f"Tay {build.get('arms')} có Firearm Spec chỉ {stats['armsFirearmSpec']} — Target Tracking yếu cho súng tầm trung/xa; nên đổi tay Firearm Spec ≥100.",
+            "text": f"Arms {build.get('arms')} only have Firearm Spec {stats['armsFirearmSpec']} — weak Target Tracking for mid/long-range guns; consider arms with Firearm Spec ≥100.",
         })
 
     # PvE hazards & stagger/punish balance
     if any(u.get("_is_vertical_kinetic") for u in offensive):
         issues.append({
             "severity": "warn",
-            "text": "Vertical Missile thường đụng trần ở các màn PvE trong nhà — Plasma Vertical (Vvc-70VPM) hoặc MLT/DUO ổn định hơn.",
+            "text": "Vertical Missiles often hit ceilings in indoor PvE missions — Plasma Vertical (Vvc-70VPM) or MLT/DUO are more reliable.",
         })
 
     if stats.get("accImpactPerSec", 0.0) >= 420 and stats.get("directDps", 0.0) >= 1800:
-        strengths.append(f"Cặp Stagger → Punish cân đối (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
+        strengths.append(f"Balanced Stagger → Punish pairing (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
     elif stats.get("enWeaponRatio", 0.0) < 0.45 and stats.get("accImpactPerSec", 0.0) < 220 and stats.get("equippedUnitCount", 0) >= 2:
         issues.append({
             "severity": "tip",
-            "text": f"Tích Stagger hơi chậm ({stats['accImpactPerSec']:.0f}/s) — đánh boss sẽ mất nhiều thời gian để mở Direct Hit.",
+            "text": f"Slow Stagger buildup ({stats['accImpactPerSec']:.0f}/s) — bosses will take longer to open for Direct Hit.",
         })
 
     if stats.get("lowAmmoCount", 0) >= 2:
         issues.append({
             "severity": "tip",
-            "text": "Nhiều vũ khí ít đạn — hợp đánh Boss ngắn, nhưng có thể thiếu đạn ở màn Mission dài.",
+            "text": "Multiple low-ammo weapons — great for short boss fights, but may run dry on long missions.",
         })
 
     return {

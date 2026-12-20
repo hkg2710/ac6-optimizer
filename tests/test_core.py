@@ -476,7 +476,7 @@ class TestOptimizer(unittest.TestCase):
         an_biped = analyze_build(flawed, st_biped)
         issue_texts = " ".join(i["text"] for i in an_biped["issues"])
         self.assertIn("Firearm Spec", issue_texts)
-        self.assertIn("khựng", issue_texts)
+        self.assertIn("Firing Stance", issue_texts)
 
         # Swapping to Tetrapod legs clears effectiveFiringStance via hover
         tetra = dict(flawed, legs="LG-033M VERRILL")
@@ -1069,7 +1069,7 @@ class TestMissionOptimizer(unittest.TestCase):
         self.assertGreaterEqual(top["stats"]["maxPAInterference"], 140)
         joined_reasons = " ".join(top["reasons"]).lower()
         self.assertTrue(
-            "balteus" in joined_reasons or "khiên" in joined_reasons or "pulse" in joined_reasons,
+            "balteus" in joined_reasons or "shield" in joined_reasons or "pulse" in joined_reasons,
             f"Expected shield/mission reason in {top['reasons']}",
         )
 

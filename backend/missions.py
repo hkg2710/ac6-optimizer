@@ -32,7 +32,6 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
         "chapter": mission["chapter"],
         "code": mission["code"],
         "name": mission["name"],
-        "name_vi": mission["name_vi"],
         "ng_cycle": mission["ng_cycle"],
         "branch_group": mission.get("branch_group"),
         "length": mission["length"],
