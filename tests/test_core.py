@@ -739,5 +739,114 @@ class TestMissionProgressParser(unittest.TestCase):
         self.assertGreaterEqual(len(mp["candidate_mission_ids"]), 1)
 
 
+class TestMissionOptimizer(unittest.TestCase):
+    def test_balteus_mission_prioritizes_shield_break_and_explanations(self) -> None:
+        res = optimize_builds(
+            DEMO_PRESETS["midgame"]["owned"],
+            mission_id="ch1_attack_the_watchpoint",
+        )
+        self.assertIsNone(res["error"])
+        self.assertEqual(res["mission"]["id"], "ch1_attack_the_watchpoint")
+        self.assertEqual(res["mission_warnings"], [])
+        self.assertGreaterEqual(len(res["builds"]), 3)
+        top = res["builds"][0]
+        self.assertGreaterEqual(top["stats"]["maxPAInterference"], 140)
+        joined_reasons = " ".join(top["reasons"]).lower()
+        self.assertTrue(
+            "balteus" in joined_reasons or "khiên" in joined_reasons or "pulse" in joined_reasons,
+            f"Expected shield/mission reason in {top['reasons']}",
+        )
+
+    def test_long_mission_penalizes_low_ammo(self) -> None:
+        res = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            mission_id="ch4_intercept_the_redguns",
+        )
+        self.assertIsNone(res["error"])
+        self.assertEqual(res["mission"]["id"], "ch4_intercept_the_redguns")
+        self.assertLessEqual(res["builds"][0]["stats"]["lowAmmoCount"], 1)
+
+    def test_ice_worm_requires_stun_needle_when_owned_and_warns_when_missing(self) -> None:
+        res_full = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            mission_id="ch3_destroy_the_ice_worm",
+        )
+        self.assertIsNone(res_full["error"])
+        self.assertEqual(res_full["mission_warnings"], [])
+        self.assertTrue(
+            any("VE-60SNA" in b["build"].values() for b in res_full["builds"][:2]),
+            "Expected VE-60SNA in top Ice Worm builds when owned",
+        )
+
+        # Missing from inventory -> valid builds + warning
+        res_ch1 = optimize_builds(
+            DEMO_PRESETS["chapter1"]["owned"],
+            mission_id="ch3_destroy_the_ice_worm",
+        )
+        self.assertIsNone(res_ch1["error"])
+        self.assertGreaterEqual(len(res_ch1["builds"]), 1)
+        self.assertTrue(any("VE-60SNA" in w for w in res_ch1["mission_warnings"]))
+
+        # Excluded -> valid builds + warning
+        res_exc = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            excluded=["VE-60SNA"],
+            mission_id="ch3_destroy_the_ice_worm",
+        )
+        self.assertIsNone(res_exc["error"])
+        self.assertTrue(any("VE-60SNA" in w for w in res_exc["mission_warnings"]))
+        for b in res_exc["builds"]:
+            self.assertNotIn("VE-60SNA", b["build"].values())
+
+        # Blocked by locked shoulders -> valid builds + warning
+        res_locked = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            locked={"rightBack": "SONGBIRDS", "leftBack": "EARSHOT"},
+            mission_id="ch3_destroy_the_ice_worm",
+        )
+        self.assertIsNone(res_locked["error"])
+        self.assertTrue(any("VE-60SNA" in w for w in res_locked["mission_warnings"]))
+
+    def test_use_mission_preset_false_respects_user_preset_without_double_stacking(self) -> None:
+        from backend.missions import get_mission
+        from backend.optimizer import score_build
+
+        res = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            preset_id="pve_tank",
+            mission_id="ch1_attack_the_watchpoint",
+            use_mission_preset=False,
+        )
+        self.assertIsNone(res["error"])
+        self.assertEqual(res["mission"]["id"], "ch1_attack_the_watchpoint")
+        self.assertEqual(res["builds"][0]["stats"]["legType"], "Tank")
+
+        # Verify score_build replaces generic pve_shield +0.24 rather than double-stacking it
+        m = get_mission("ch1_attack_the_watchpoint")
+        st = res["builds"][0]["stats"]
+        w = {"ap": 55, "speed": 75, "stagger": 85, "damage": 90, "en": 75, "stability": 55}
+        sc_shield_preset = score_build(st, w, preset_id="pve_shield", mission=m)
+        sc_auto_preset = score_build(st, w, preset_id="pve_auto", mission=m)
+        self.assertAlmostEqual(sc_shield_preset, sc_auto_preset, delta=0.01)
+
+    def test_unknown_mission_id_and_upgrades_with_mission(self) -> None:
+        res_unk = optimize_builds(
+            DEMO_PRESETS["chapter1"]["owned"],
+            preset_id="pve_auto",
+            mission_id="nonexistent_mission",
+        )
+        self.assertIsNone(res_unk["error"])
+        self.assertIsNone(res_unk["mission"])
+        self.assertGreaterEqual(len(res_unk["builds"]), 1)
+
+        up = compute_shop_upgrades(
+            DEMO_PRESETS["chapter1"]["owned"],
+            mission_id="ch3_destroy_the_ice_worm",
+        )
+        self.assertIsNone(up["error"])
+        self.assertEqual(up["mission"]["id"], "ch3_destroy_the_ice_worm")
+        self.assertTrue(any("VE-60SNA" in w for w in up["mission_warnings"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
