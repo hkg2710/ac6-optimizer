@@ -507,6 +507,19 @@ class TestOptimizer(unittest.TestCase):
                 delta=0.02,
             )
 
+    def test_full_catalog_upgrade_shortcut(self) -> None:
+        up_full = compute_shop_upgrades(DEMO_PRESETS["full"]["owned"], preset_id="pve_auto")
+        self.assertEqual(up_full["single_upgrades"], [])
+        self.assertEqual(up_full["dream_build"]["missing_parts"], [])
+        self.assertEqual(up_full["dream_build"]["score"], up_full["owned_best"]["score"])
+
+        # Full non-expansion inventory with empty expansion (e.g. .sl2 save) still recommends an Expansion in Dream Build
+        full_no_exp = {**DEMO_PRESETS["full"]["owned"], "expansion": []}
+        up_no_exp = compute_shop_upgrades(full_no_exp, preset_id="pve_auto")
+        self.assertEqual(up_no_exp["single_upgrades"], [])
+        self.assertEqual(up_no_exp["dream_build"]["missing_parts"], [])
+        self.assertNotEqual(up_no_exp["dream_build"]["build"]["expansion"], "(NOTHING)")
+
     def test_negative_score_diversity_floor(self) -> None:
         from backend.optimizer import _select_diverse
         base_b = dict(DEMO_PRESETS["chapter1"]["equipped"])

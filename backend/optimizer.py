@@ -462,8 +462,6 @@ def _build_candidates(
         if owned is None:
             if slot in UNIT_SLOTS:
                 pool = [p["Name"] for p in CATALOG.by_kind["Unit"] if CATALOG.can_fit_slot(p, slot, weapon_bay)]
-            elif slot == "expansion":
-                pool = [p["Name"] for p in CATALOG.by_kind["Expansion"]]
             else:
                 pool = [p["Name"] for p in CATALOG.by_kind[SLOT_TO_KIND[slot]]]
         else:
@@ -474,8 +472,6 @@ def _build_candidates(
                     if CATALOG.get("Unit", n)["Name"] != "(NOTHING)"
                     and CATALOG.can_fit_slot(CATALOG.get("Unit", n), slot, weapon_bay)
                 ]
-            elif slot == "expansion":
-                pool = [n for n in base_names if n in {p["Name"] for p in CATALOG.by_kind["Expansion"]}]
             else:
                 valid_set = {p["Name"] for p in CATALOG.by_kind[SLOT_TO_KIND[slot]]}
                 pool = [n for n in base_names if n in valid_set]
@@ -1111,9 +1107,9 @@ def _optimize_frame_for_weapons(
                 b_tries = [b_list[0]] if b_low_en == b_list[0] else [b_list[0], b_low_en]
                 f_tries = [sel["fcs"][0]] if f_low_en == sel["fcs"][0] else [sel["fcs"][0], f_low_en]
                 recovered = False
-                for g_try in ([gen_seed] + gens_out):
-                    for c_try in ([seed_core, cores_out[0]] + cores_light[:2]):
-                        for a_try in (sel["arms"][0], arms_light[0]):
+                for g_try in dict.fromkeys([gen_seed] + gens_out):
+                    for c_try in dict.fromkeys([seed_core, cores_out[0]] + cores_light[:2]):
+                        for a_try in dict.fromkeys((sel["arms"][0], arms_light[0])):
                             for b_try in b_tries:
                                 for f_try in f_tries:
                                     seed["generator"] = g_try
@@ -1525,15 +1521,16 @@ def compute_shop_upgrades(
     upgrades = sorted(upgrades_list, key=lambda x: x["score_delta"], reverse=True)[:max_upgrades]
 
     owns_all_catalog = all(
-        n in _owned_for_slot(owned, s, os_t["weapon_bay"])
+        {n for n in all_cands[s] if n != "(NOTHING)"}.issubset(_owned_for_slot(owned, s, os_t["weapon_bay"]))
         for s in ALL_SLOTS
         if s != "expansion"
-        for n in all_cands[s]
-        if n != "(NOTHING)"
     )
     if owns_all_catalog:
-        dream_build = dict(base)
-        dream_build["missing_parts"] = []
+        dream_build = {**base, "build": dict(base["build"]), "missing_parts": []}
+        if dream_build["build"].get("expansion") in (None, "(NOTHING)") and locked_clean.get("expansion") != "(NOTHING)":
+            picked_exp = _pick_expansion(all_cands["expansion"], preset_id, locked_clean.get("expansion"), archetype_id=base_arch)
+            dream_build["build"]["expansion"] = picked_exp
+            dream_build["stats"] = {**dream_build["stats"], "expansion": picked_exp}
     else:
         dream_res = optimize_builds(
             owned=None,

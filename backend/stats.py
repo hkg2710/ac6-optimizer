@@ -347,8 +347,6 @@ class PartsCatalog:
         for slot in ALL_SLOTS:
             if slot in UNIT_SLOTS:
                 res[slot] = [p["Name"] for p in self.by_kind["Unit"] if self.can_fit_slot(p, slot, weapon_bay)]
-            elif slot == "expansion":
-                res[slot] = [p["Name"] for p in self.by_kind["Expansion"]]
             else:
                 res[slot] = [p["Name"] for p in self.by_kind[SLOT_TO_KIND[slot]]]
         return res
