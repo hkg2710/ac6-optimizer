@@ -97,6 +97,26 @@ NOTHING_EXPANSION: dict[str, Any] = {
     "Kind": "Expansion",
 }
 
+# Combat engagement ranges (m) for non-homing firearms lacking IdealRange
+# (EffectiveRange on explosive/pulse/plasma weapons is projectile fuse distance, not lock range)
+COMBAT_RANGE_BY_DESC: dict[str, float] = {
+    "Pulse Shield Launcher": 80.0,
+    "Explosive Thrower": 110.0,
+    "Flamethrower": 115.0,
+    "Pulse Gun": 130.0,
+    "Pulse Cannon": 135.0,
+    "Napalm Bomb Launcher": 170.0,
+    "Stun Bomb Launcher": 180.0,
+    "Bazooka": 190.0,
+    "Grenade Launcher": 200.0,
+    "Plasma Rifle": 200.0,
+    "Detonating Bazooka": 210.0,
+    "Grenade Cannon": 210.0,
+    "Multi Energy Rifle": 220.0,
+    "Coral Rifle": 230.0,
+    "Plasma Cannon": 250.0,
+}
+
 
 def piecewise_linear(x: float, points: list[tuple[float, float]]) -> float:
     if x <= points[0][0]:
@@ -192,19 +212,27 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             ips = (imp * ch) / cycle
             acc_ips = (acc * ch) / cycle
         elif not math.isnan(reload_time) and reload_time > 0:
-            dps = atk / reload_time
-            ips = imp / reload_time
-            acc_ips = acc / reload_time
+            cycle = reload_time + (0.0 if math.isnan(lock_time) else lock_time) + (0.0 if math.isnan(lock_delay) else lock_delay)
+            dps = atk / cycle
+            ips = imp / cycle
+            acc_ips = acc / cycle
         else:
             # Turret / special fallback
             dps = atk * 0.25
             ips = imp * 0.25
             acc_ips = acc * 0.25
-        # Utility/puddle launchers rarely land 100% of theoretical damage on moving targets
+        # Utility/puddle launchers and slow active/cluster missiles rarely land 100% of theoretical damage on moving targets
+        pve_hit_factor = 1.0
         if desc in ("Napalm Bomb Launcher", "Pulse Shield Launcher", "Jamming Bomb Launcher"):
-            dps *= 0.5
-            ips *= 0.5
-            acc_ips *= 0.5
+            pve_hit_factor = 0.5
+        elif desc == "Active Homing Missile Launcher":
+            pve_hit_factor = 0.72
+        elif desc == "Cluster Missile Launcher":
+            pve_hit_factor = 0.75
+        if pve_hit_factor != 1.0:
+            dps *= pve_hit_factor
+            ips *= pve_hit_factor
+            acc_ips *= pve_hit_factor
 
     res["_atk"] = atk
     res["_imp"] = imp
@@ -218,10 +246,19 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_is_melee"] = bool(u.get("IsMeleeSpec")) or is_melee
     res["_is_melee_spec"] = bool(u.get("IsMeleeSpec"))
     res["_is_ranged_melee"] = u["Name"] in ("IA-C01W2: MOONLIGHT", "IA-C01W7: ML-REDSHIFT")
-    res["_range"] = float(u.get("IdealRange") or u.get("EffectiveRange") or 0.0)
     res["_atk_type"] = u.get("AttackType") or ""
     res["_wtype"] = u.get("WeaponType") or ""
     res["_is_homing"] = res["_wtype"] == "Homing"
+    if u.get("IdealRange") is not None:
+        res["_range"] = float(u["IdealRange"])
+    elif is_shield or res["_is_melee"] or res["_is_homing"]:
+        res["_range"] = float(u.get("EffectiveRange") or 0.0)
+    elif desc == "Spread Bazooka":
+        res["_range"] = 135.0 if float(u.get("BlastRadius") or 0.0) <= 40.0 else 200.0
+    elif desc in COMBAT_RANGE_BY_DESC:
+        res["_range"] = COMBAT_RANGE_BY_DESC[desc]
+    else:
+        res["_range"] = min(float(u.get("EffectiveRange") or 200.0), 230.0)
     # Patch 1.09 catalog provides exact IsEnergyFirearmSpec (includes Moonlight & Aurora, excludes Coral/Missiles/Drones)
     res["_is_en_weapon"] = bool(u.get("IsEnergyFirearmSpec"))
     res["_is_vertical_kinetic"] = desc == "Vertical Missile Launcher"
@@ -260,7 +297,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         res["_range_band"] = "missile"
     elif desc in ("Explosive Thrower", "Flamethrower") or (0.0 < res["_range"] < 140.0):
         res["_range_band"] = "close"
-    elif res["_range"] >= 260.0 or desc in ("Plasma Cannon", "Stun Needle Launcher", "Detonating Bazooka", "Grenade Launcher"):
+    elif res["_range"] >= 260.0:
         res["_range_band"] = "long"
     else:
         res["_range_band"] = "mid"
@@ -741,12 +778,12 @@ def analyze_build(
         non_homing = [u for u in offensive if not u.get("_is_homing") and not u.get("_is_melee")]
         if non_homing:
             avg_rng = sum(u.get("_range", 180.0) for u in non_homing) / len(non_homing)
-            if avg_rng < 135 and fcs["CloseRangeAssist"] < 55:
+            if avg_rng < 140 and fcs["CloseRangeAssist"] < 55:
                 issues.append({
                     "severity": "warn",
                     "text": f"Vũ khí cận chiến (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Close Assist chỉ {fcs['CloseRangeAssist']} — nên dùng OCELLUS / ABBOT / TALBOT.",
                 })
-            elif 135 <= avg_rng <= 250 and fcs["MediumRangeAssist"] < 50:
+            elif 140 <= avg_rng <= 259 and fcs["MediumRangeAssist"] < 50:
                 issues.append({
                     "severity": "warn",
                     "text": f"Vũ khí tầm trung (~{avg_rng:.0f}m) nhưng FCS {fcs['Name']} có Medium Assist chỉ {fcs['MediumRangeAssist']} — nên dùng P05 / WLT 001 / TALBOT.",

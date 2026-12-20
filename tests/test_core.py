@@ -119,6 +119,28 @@ class TestCatalogAndStats(unittest.TestCase):
             st = compute_ac_stats(d["equipped"])
             self.assertTrue(st["valid"], f"Demo {did} equipped AC is invalid: {st}")
 
+    def test_combat_range_and_homing_lock_cycle(self) -> None:
+        # Close/mid weapons lacking IdealRange must not be misclassified as long-range sniper weapons
+        kranich = CATALOG.get("Unit", "KRANICH/60Z")
+        morley = CATALOG.get("Unit", "SB-033M MORLEY")
+        earshot = CATALOG.get("Unit", "EARSHOT")
+        kyoriku = CATALOG.get("Unit", "MA-T-223 KYORIKU")
+        self.assertEqual(kranich["_range_band"], "close")
+        self.assertLess(kranich["_range"], 140.0)
+        self.assertEqual(morley["_range_band"], "close")
+        self.assertEqual(earshot["_range_band"], "mid")
+        self.assertEqual(kyoriku["_range_band"], "mid")
+
+        # Genuine long-range sniper/rail weapons keep long band
+        ve60sna = CATALOG.get("Unit", "VE-60SNA")
+        self.assertEqual(ve60sna["_range_band"], "long")
+
+        # Slow-locking Active Homing missile cycle includes HomingLockTime + PvE reliability factor
+        act02 = CATALOG.get("Unit", "BML-G3/P05ACT-02")
+        duo03 = CATALOG.get("Unit", "BML-G1/P32DUO-03")
+        self.assertLess(act02["_dps"], 120.0)
+        self.assertGreater(duo03["_dps"], act02["_dps"])
+
 
 class TestSaveParser(unittest.TestCase):
     def test_invalid_file_raises(self) -> None:
