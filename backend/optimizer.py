@@ -719,28 +719,35 @@ def _estimate_capacity_budget(
         return {"weapon_weight_cap": 1e9, "weapon_en_cap": 1e9, "min_non_unit_weight": 0.0}
 
     leg_objs = [CATALOG.get("Legs", n) for n in leg_names]
-    max_total_weight_cap = max(l["LoadLimit"] + l["Weight"] for l in leg_objs)
-    min_non_unit_w = min(l["Weight"] for l in leg_objs)
-    min_non_unit_en = min(l["ENLoad"] for l in leg_objs)
-
-    for slot, kind in (("head", "Head"), ("core", "Core"), ("arms", "Arms"), ("fcs", "FCS")):
+    min_common_w = 0.0
+    min_common_en = 0.0
+    for slot, kind in (("head", "Head"), ("core", "Core"), ("arms", "Arms"), ("fcs", "FCS"), ("generator", "Generator")):
         pool = cands.get(slot, [])
         if pool:
-            min_non_unit_w += min(CATALOG.get(kind, n).get("Weight", 0.0) for n in pool)
-            min_non_unit_en += min(CATALOG.get(kind, n).get("ENLoad", 0.0) for n in pool)
+            min_common_w += min(CATALOG.get(kind, n).get("Weight", 0.0) for n in pool)
+            if kind != "Generator":
+                min_common_en += min(CATALOG.get(kind, n).get("ENLoad", 0.0) for n in pool)
 
-    if not all(l.get("LegType") == "Tank" for l in leg_objs):
-        boosters = [b for b in cands.get("booster", []) if b != "(NOTHING)"]
-        if boosters:
-            min_non_unit_w += min(CATALOG.get("Booster", b).get("Weight", 0.0) for b in boosters)
-            min_non_unit_en += min(CATALOG.get("Booster", b).get("ENLoad", 0.0) for b in boosters)
+    boosters = [b for b in cands.get("booster", []) if b != "(NOTHING)"]
+    min_bst_w = min((CATALOG.get("Booster", b).get("Weight", 0.0) for b in boosters), default=0.0)
+    min_bst_en = min((CATALOG.get("Booster", b).get("ENLoad", 0.0) for b in boosters), default=0.0)
 
     max_core_out_adj = max(CATALOG.get("Core", c).get("GeneratorOutputAdj", 100.0) for c in cands["core"])
     max_en_output = max(math.floor(CATALOG.get("Generator", g)["ENOutput"] * 0.01 * max_core_out_adj) for g in cands["generator"])
 
+    def leg_bst_w(l: dict[str, Any]) -> float:
+        return 0.0 if l.get("LegType") == "Tank" else min_bst_w
+
+    def leg_bst_en(l: dict[str, Any]) -> float:
+        return 0.0 if l.get("LegType") == "Tank" else min_bst_en
+
+    weapon_weight_cap = max(l["LoadLimit"] - leg_bst_w(l) for l in leg_objs) - min_common_w
+    weapon_en_cap = max_en_output - min(l["ENLoad"] + leg_bst_en(l) for l in leg_objs) - min_common_en
+    min_non_unit_w = min(l["Weight"] + leg_bst_w(l) for l in leg_objs) + min_common_w
+
     return {
-        "weapon_weight_cap": max(0.0, max_total_weight_cap - min_non_unit_w),
-        "weapon_en_cap": max(0.0, max_en_output - min_non_unit_en),
+        "weapon_weight_cap": max(0.0, weapon_weight_cap),
+        "weapon_en_cap": max(0.0, weapon_en_cap),
         "min_non_unit_weight": min_non_unit_w,
     }
 

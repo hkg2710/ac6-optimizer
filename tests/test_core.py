@@ -618,6 +618,36 @@ class TestOptimizer(unittest.TestCase):
         self.assertGreater(budget["weapon_weight_cap"], 0.0)
         self.assertGreater(budget["weapon_en_cap"], 0.0)
 
+        # Mixed Tank + Bipedal legs: must include Generator weight (>=3420), must NOT inflate by (max_leg.Weight - min_leg.Weight),
+        # and must NOT charge Tank leg for Booster weight/EN.
+        mixed_owned = {
+            **owned_light,
+            "legs": ["LG-022T BORNEMISSZA", "LG-011 MELANDER"],
+        }
+        mixed_cands = _build_candidates(mixed_owned, {}, set(), None, False)
+        mixed_budget = _estimate_capacity_budget(mixed_cands, "energy_spec")
+        tank_leg = CATALOG.get("Legs", "LG-022T BORNEMISSZA")
+        biped_leg = CATALOG.get("Legs", "LG-011 MELANDER")
+        common_w = (
+            CATALOG.get("Head", "HC-2000 FINDER EYE")["Weight"]
+            + CATALOG.get("Core", "CC-2000 ORBITER")["Weight"]
+            + CATALOG.get("Arms", "AC-2000 TOOL ARM")["Weight"]
+            + CATALOG.get("FCS", "FCS-G1/P01")["Weight"]
+            + CATALOG.get("Generator", "AG-J-098 JOSO")["Weight"]
+        )
+        common_en = (
+            CATALOG.get("Head", "HC-2000 FINDER EYE")["ENLoad"]
+            + CATALOG.get("Core", "CC-2000 ORBITER")["ENLoad"]
+            + CATALOG.get("Arms", "AC-2000 TOOL ARM")["ENLoad"]
+            + CATALOG.get("FCS", "FCS-G1/P01")["ENLoad"]
+        )
+        bst = CATALOG.get("Booster", "BST-G1/P10")
+        expected_w_cap = max(tank_leg["LoadLimit"], biped_leg["LoadLimit"] - bst["Weight"]) - common_w
+        max_en_out = int(CATALOG.get("Generator", "AG-J-098 JOSO")["ENOutput"] * 0.01 * CATALOG.get("Core", "CC-2000 ORBITER")["GeneratorOutputAdj"])
+        expected_en_cap = max_en_out - min(tank_leg["ENLoad"], biped_leg["ENLoad"] + bst["ENLoad"]) - common_en
+        self.assertAlmostEqual(mixed_budget["weapon_weight_cap"], expected_w_cap, delta=1.0)
+        self.assertAlmostEqual(mixed_budget["weapon_en_cap"], expected_en_cap, delta=1.0)
+
         res = optimize_builds(owned=owned_light, preset_id="pve_auto", top_k=3)
         self.assertIsNone(res["error"])
         self.assertGreaterEqual(len(res["builds"]), 1)
@@ -634,28 +664,40 @@ class TestOptimizer(unittest.TestCase):
 
     def test_joint_core_gen_pair_and_full_catalog_latency(self) -> None:
         import time
+        from backend.optimizer import _build_candidates, _optimize_frame_for_weapons
 
-        # Scenario where 1-slot coordinate ascent from a low-OutputAdj core + high-output gen gets stuck
-        # and misses VE-20B + high-OutputAdj EPHEMERA core needed to power dual Energy weapons
-        owned_en_pair = {
-            "rightArm": ["VP-66LR"],
-            "leftArm": ["VP-66LR"],
-            "rightBack": ["BML-G1/P20MLT-04"],
+        # Genuine 2x2 diagonal jump where 1-slot coordinate ascent from (ORBITER, VP-20D/HOKUSHI/SAN-TAI)
+        # cannot reach (VE-40A, VE-20B): VE-20B is outside cg_seeds (index 3, en_ratio < 0.35),
+        # (ORBITER, VE-20B) fails EN shortfall, and (VE-40A, VP-20D/HOKUSHI/SAN-TAI) fail Overweight.
+        owned_pair = {
+            "rightArm": ["RF-025 SCUDDER"],
+            "leftArm": ["MA-J-200 RANSETSU-RF"],
+            "rightBack": ["VP-60LCS"],
             "leftBack": ["BML-G1/P20MLT-04"],
-            "head": ["VP-44D"],
-            "core": ["BD-011 MELANDER", "IA-C01C: EPHEMERA"],
-            "arms": ["AR-011 MELANDER"],
-            "legs": ["VP-422"],
-            "booster": ["ALULA/21E"],
-            "fcs": ["FCS-G2/P05"],
-            "generator": ["VP-20C", "VP-20D", "DF-GN-08 SAN-TAI", "AG-T-005 HOKUSHI", "VE-20B"],
+            "head": ["VE-44B"],
+            "core": ["VE-40A", "CC-2000 ORBITER"],
+            "arms": ["VP-46D"],
+            "legs": ["LG-011 MELANDER"],
+            "booster": ["IB-C03B: NGI 001"],
+            "fcs": ["IB-C03F: WLT 001"],
+            "generator": ["VP-20D", "DF-GN-08 SAN-TAI", "AG-T-005 HOKUSHI", "VE-20B"],
             "expansion": [],
         }
-        res_pair = optimize_builds(owned=owned_en_pair, preset_id="pve_boss", top_k=1)
-        self.assertIsNone(res_pair["error"])
-        top = res_pair["builds"][0]
-        self.assertEqual(top["build"]["generator"], "VE-20B")
-        self.assertEqual(top["build"]["core"], "IA-C01C: EPHEMERA")
+        cands_pair = _build_candidates(owned_pair, {}, set(), None, False)
+        w_pair = {"ap": 100.0, "speed": 0.0, "stagger": 0.0, "damage": 80.0, "en": 5.0, "stability": 100.0}
+        res_pair = _optimize_frame_for_weapons(
+            ("RF-025 SCUDDER", "MA-J-200 RANSETSU-RF", "VP-60LCS", "BML-G1/P20MLT-04"),
+            cands_pair,
+            "(NOTHING)",
+            w_pair,
+            "pve_tank",
+            {},
+            archetype_id="pulse_breaker",
+            max_results=1,
+        )
+        self.assertEqual(len(res_pair), 1)
+        self.assertEqual(res_pair[0][1]["core"], "VE-40A")
+        self.assertEqual(res_pair[0][1]["generator"], "VE-20B")
 
         # Tank legs must also work cleanly inside expanded legs[:5] + pair scan
         tank_res = optimize_builds(owned=None, preset_id="pve_tank", top_k=3)
