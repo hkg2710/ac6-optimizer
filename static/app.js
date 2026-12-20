@@ -25,6 +25,22 @@ const WEIGHT_LABELS = {
   stability: "Stability",
 };
 
+const MISSION_LENGTH_LABELS = {
+  short: "Màn ngắn",
+  medium: "Màn trung bình",
+  long: "Màn dài (cần giữ đạn/AP)",
+};
+
+const ARCHETYPE_LABELS = {
+  melee_rush: "Cận chiến Stagger & Melee",
+  mid_kinetic: "Song súng Tầm trung",
+  energy_spec: "Chuyên gia Energy (VE-20)",
+  tetra_artillery: "Tetrapod Hover Pháo nặng",
+  tank_juggernaut: "Tank Càn quét",
+  missile_kite: "Cơ động Missile / AoE",
+  pulse_breaker: "Phá Pulse Shield",
+};
+
 const OS_LABELS = {
   kinetic: { label: "Kinetic (+3%/cấp)", max: 5 },
   explosive: { label: "Explosive (+3%/cấp)", max: 5 },
@@ -69,6 +85,10 @@ const state = {
   savePath: null,
   saveMtime: null,
   saveSize: null,
+  missionId: null,
+  useMissionPreset: true,
+  missionSelectionMode: "auto",
+  missionProgress: null,
   preset: "pve_auto",
   weights: {},
   legTypes: new Set(),
@@ -146,6 +166,110 @@ function syncManualExpansions() {
   if (state.saveData.owned_counts) state.saveData.owned_counts.expansion = picked.length;
 }
 
+function getMissionMeta(missionId) {
+  if (!missionId || !state.meta || !Array.isArray(state.meta.missions)) return null;
+  return state.meta.missions.find((m) => m.id === missionId) || null;
+}
+
+function renderMissionDropdown() {
+  const sel = $("missionSelect");
+  if (!sel || !state.meta) return;
+  sel.innerHTML = `<option value="">— Tự do (Không theo Mission) —</option>`;
+  const chapters = state.meta.chapters || [1, 2, 3, 4, 5];
+  for (const ch of chapters) {
+    const grp = document.createElement("optgroup");
+    grp.label = `Chapter ${ch}`;
+    const items = (state.meta.missions || []).filter((m) => m.chapter === ch);
+    for (const m of items) {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      const cycleTag = m.ng_cycle && m.ng_cycle !== "NG" ? ` [${m.ng_cycle}]` : "";
+      opt.textContent = `${m.code}: ${m.name} (${m.name_vi})${cycleTag}`;
+      grp.appendChild(opt);
+    }
+    sel.appendChild(grp);
+  }
+  sel.value = state.missionId || "";
+}
+
+function renderMissionStatus() {
+  const badge = $("missionStatusBadge");
+  const noteEl = $("missionNote");
+  const candWrap = $("missionCandidates");
+  const btnSave = $("btnUseSaveMission");
+  if (!badge || !noteEl || !candWrap || !btnSave) return;
+
+  const mp = state.missionProgress;
+  const recId = mp && mp.recommended_mission_id;
+
+  if (!state.missionId) {
+    badge.textContent = "Chế độ Tự do";
+    badge.className = "mission-badge";
+  } else if (state.missionSelectionMode === "auto" && mp) {
+    if (mp.confidence === "high") {
+      badge.textContent = "Nhận diện từ Save";
+      badge.className = "mission-badge high";
+    } else {
+      badge.textContent = "Ước lượng theo kho đồ (Tự chọn)";
+      badge.className = "mission-badge inferred";
+    }
+  } else {
+    badge.textContent = state.useMissionPreset ? "Đã chọn tay" : "Chọn tay + Preset riêng";
+    badge.className = "mission-badge manual";
+  }
+
+  noteEl.textContent = (mp && mp.note) || "Chọn một màn để phân tích lối build phù hợp.";
+
+  if (state.missionSelectionMode === "manual" && recId && recId !== state.missionId) {
+    btnSave.classList.remove("hidden");
+  } else {
+    btnSave.classList.add("hidden");
+  }
+
+  const candIds = (mp && Array.isArray(mp.candidate_mission_ids)) ? mp.candidate_mission_ids : [];
+  if (candIds.length >= 2) {
+    candWrap.innerHTML = "";
+    for (const cid of candIds) {
+      const m = getMissionMeta(cid);
+      if (!m) continue;
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "candidate-pill" + (state.missionId === cid ? " active" : "");
+      pill.textContent = `${m.code}: ${m.name}`;
+      pill.onclick = () => selectMission(cid, { mode: "manual", triggerOptimize: true });
+      candWrap.appendChild(pill);
+    }
+    candWrap.classList.remove("hidden");
+  } else {
+    candWrap.classList.add("hidden");
+    candWrap.innerHTML = "";
+  }
+}
+
+function selectMission(missionId, { mode = "manual", triggerOptimize = true } = {}) {
+  const m = getMissionMeta(missionId);
+  state.missionId = m ? m.id : null;
+  state.missionSelectionMode = mode;
+  state.useMissionPreset = true;
+  if (m) {
+    state.preset = m.preset_base;
+    state.weights = { ...m.weights };
+  } else {
+    const p = (state.meta.presets || []).find((x) => x.id === state.preset) || state.meta.presets[0];
+    if (p) {
+      state.preset = p.id;
+      state.weights = { ...p.weights };
+    }
+  }
+  const sel = $("missionSelect");
+  if (sel) sel.value = state.missionId || "";
+  renderPresets();
+  renderSliders();
+  renderMissionStatus();
+  state.upgradesDirty = true;
+  if (triggerOptimize) runOptimize();
+}
+
 function renderPresets() {
   const grid = $("presetGrid");
   grid.innerHTML = "";
@@ -156,6 +280,10 @@ function renderPresets() {
     btn.onclick = () => {
       state.preset = p.id;
       state.weights = { ...p.weights };
+      if (state.missionId) {
+        state.useMissionPreset = false;
+        renderMissionStatus();
+      }
       renderPresets();
       renderSliders();
       state.upgradesDirty = true;
@@ -408,6 +536,21 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
   renderLockSelectors();
   renderInventory();
 
+  state.missionProgress = data.mission_progress || null;
+  const recId = state.missionProgress && state.missionProgress.recommended_mission_id;
+  if (!isAutoWatch) {
+    state.missionSelectionMode = "auto";
+    if (recId && getMissionMeta(recId)) {
+      selectMission(recId, { mode: "auto", triggerOptimize: false });
+    } else {
+      renderMissionStatus();
+    }
+  } else if (state.missionSelectionMode === "auto" && recId && getMissionMeta(recId)) {
+    selectMission(recId, { mode: "auto", triggerOptimize: false });
+  } else {
+    renderMissionStatus();
+  }
+
   if (isAutoWatch) showToast("Phát hiện file save AC60000.sl2 vừa cập nhật — đã tự động tối ưu lại!");
   runOptimize();
 }
@@ -452,6 +595,8 @@ async function runOptimize() {
       os_tuning: state.osTuning,
       current_build: state.saveData.equipped || null,
       top_k: 5,
+      mission_id: state.missionId,
+      use_mission_preset: state.useMissionPreset,
     };
     const res = await fetchJson("/api/optimize", {
       method: "POST",
@@ -496,6 +641,46 @@ function renderAnalysisBlock(analysis, extraTitle = "") {
   `;
 }
 
+function renderMissionBrief(mission, warnings = []) {
+  const card = $("missionBriefCard");
+  if (!card) return;
+  if (!mission) {
+    card.classList.add("hidden");
+    card.innerHTML = "";
+    return;
+  }
+  const lenText = MISSION_LENGTH_LABELS[mission.length] || mission.length;
+  const cycleTag = mission.ng_cycle && mission.ng_cycle !== "NG" ? ` • ${mission.ng_cycle}` : "";
+  const boss = mission.boss;
+  const warnHtml = (warnings && warnings.length)
+    ? warnings.map((w) => `<div class="alert alert-warn" style="margin-top:8px;margin-bottom:0">${escapeHtml(w)}</div>`).join("")
+    : "";
+  const archHtml = (mission.preferred_archetypes || [])
+    .map((a) => `<span class="arch-pill">${escapeHtml(ARCHETYPE_LABELS[a] || a)}</span>`)
+    .join("");
+
+  card.innerHTML = `
+    <div class="mission-brief-head">
+      <div class="mission-brief-title">
+        Chapter ${escapeHtml(mission.chapter)} (${escapeHtml(mission.code)}${escapeHtml(cycleTag)}): ${escapeHtml(mission.name)} — ${escapeHtml(mission.name_vi)}
+      </div>
+      <div class="mission-meta-badges">
+        <span class="mission-chip">${escapeHtml(lenText)}</span>
+        ${boss ? `<span class="mission-chip boss">Boss: ${escapeHtml(boss.name)}</span>` : ""}
+      </div>
+    </div>
+    <div class="mission-brief-grid">
+      <div class="mission-brief-item"><strong>Kẻ địch:</strong> ${escapeHtml((mission.enemies && mission.enemies.summary) || "")}</div>
+      <div class="mission-brief-item"><strong>Địa hình:</strong> ${escapeHtml((mission.terrain && mission.terrain.summary) || "")}</div>
+      ${boss ? `<div class="mission-brief-item"><strong>Đặc điểm Boss:</strong> ${escapeHtml(boss.notes || "")}</div>` : ""}
+    </div>
+    <div class="mission-brief-summary"><strong>Chiến thuật:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
+    ${archHtml ? `<div class="mission-brief-archs"><span>Lối build hợp màn:</span>${archHtml}</div>` : ""}
+    ${warnHtml}
+  `;
+  card.classList.remove("hidden");
+}
+
 function renderResults() {
   const res = state.lastResults;
   const list = $("topBuildsList");
@@ -504,6 +689,7 @@ function renderResults() {
   list.innerHTML = "";
 
   if (!res || res.error) {
+    renderMissionBrief(res ? res.mission : null, res ? res.mission_warnings : []);
     errBox.textContent = (res && res.error) || "Chưa có kết quả.";
     errBox.classList.remove("hidden");
     basePanel.classList.add("hidden");
@@ -511,6 +697,7 @@ function renderResults() {
     return;
   }
   errBox.classList.add("hidden");
+  renderMissionBrief(res.mission, res.mission_warnings || []);
 
   if (res.baseline && res.baseline.analysis) {
     const bst = res.baseline.stats || {};
@@ -690,11 +877,14 @@ async function loadUpgrades() {
         excluded: Array.from(state.excluded),
         leg_types: Array.from(state.legTypes),
         os_tuning: state.osTuning,
+        mission_id: state.missionId,
+        use_mission_preset: state.useMissionPreset,
       }),
     });
     if (seq !== state.upgradeSeq) return;
     state.upgradesDirty = false;
-    $("upgradeNote").textContent = res.note || "";
+    const mPrefix = res.mission ? `[Đang phân tích cho màn ${res.mission.name}] ` : "";
+    $("upgradeNote").textContent = mPrefix + (res.note || "");
 
     if (res.error) {
       wrap.innerHTML = `<div class="alert alert-warn">${escapeHtml(res.error)}</div>`;
@@ -862,6 +1052,8 @@ async function init() {
   state.weights = { ...p0.weights };
   state.legTypes = new Set(state.meta.leg_types);
 
+  renderMissionDropdown();
+  renderMissionStatus();
   renderPresets();
   renderSliders();
   renderLegTypes();
@@ -871,6 +1063,11 @@ async function init() {
   setupTabs();
 
   // Wire controls
+  $("missionSelect").onchange = (e) => selectMission(e.target.value || null, { mode: "manual", triggerOptimize: true });
+  $("btnUseSaveMission").onclick = () => {
+    const recId = state.missionProgress && state.missionProgress.recommended_mission_id;
+    if (recId) selectMission(recId, { mode: "auto", triggerOptimize: true });
+  };
   $("btnOptimize").onclick = () => runOptimize();
   $("btnRefreshUpgrades").onclick = () => loadUpgrades();
   $("btnAutoLoad").onclick = async () => {

@@ -877,3 +877,143 @@ td.bad {
   border-top: 1px solid rgba(42, 59, 82, 0.5);
   margin-top: 24px;
 }
+
+.mission-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.mission-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.mission-badge.high {
+  border-color: rgba(52, 211, 153, 0.5);
+  color: var(--good);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.mission-badge.inferred {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.mission-badge.manual {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.mission-select {
+  width: 100%;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 7px 8px;
+  font-size: 12.5px;
+}
+
+.candidate-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.candidate-pill {
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--muted);
+  font-size: 11px;
+  transition: 0.15s;
+}
+
+.candidate-pill:hover,
+.candidate-pill.active {
+  border-color: var(--accent);
+  color: #fff;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.mission-brief-card {
+  margin-bottom: 12px;
+  border-left: 3px solid var(--accent-2);
+}
+
+.mission-brief-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.mission-brief-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mission-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mission-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: #cbd8e8;
+}
+
+.mission-chip.boss {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.mission-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 14px;
+  font-size: 12.5px;
+  color: #d6e3f3;
+}
+
+.mission-brief-item strong {
+  color: var(--accent);
+}
+
+.mission-brief-summary {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #cbd8e8;
+}
+
+.mission-brief-archs {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}

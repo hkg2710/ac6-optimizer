@@ -38,6 +38,19 @@
   <main class="layout">
     <!-- Left control rail -->
     <aside class="sidebar">
+      <section class="panel mission-panel">
+        <div class="panel-title">
+          <span>Nhiệm vụ (Mission)</span>
+          <button id="btnUseSaveMission" class="link-btn hidden">Theo Save</button>
+        </div>
+        <div class="mission-status-row">
+          <span id="missionStatusBadge" class="mission-badge">Chưa chọn</span>
+        </div>
+        <select id="missionSelect" class="mission-select"></select>
+        <div id="missionCandidates" class="candidate-pills hidden"></div>
+        <p id="missionNote" class="hint-text"></p>
+      </section>
+
       <section class="panel">
         <div class="panel-title">Mục tiêu tối ưu (Preset)</div>
         <div id="presetGrid" class="preset-grid"></div>
@@ -105,6 +118,7 @@
       <!-- Tab 1: Results -->
       <div id="tab-results" class="tab-pane active">
         <div id="optimizeError" class="alert alert-warn hidden"></div>
+        <div id="missionBriefCard" class="panel mission-brief-card hidden"></div>
         <div id="baselineAnalysis" class="panel analysis-panel hidden"></div>
         <div id="topBuildsList" class="build-cards"></div>
         <div id="compareSection" class="panel compare-panel hidden">
