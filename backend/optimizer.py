@@ -1408,7 +1408,7 @@ def _required_weapon_bonus(build: dict[str, str | None], req_names: list[str]) -
     if not req_names:
         return 0.0
     equipped_units = {build.get(s) for s in UNIT_SLOTS}
-    return 8.0 if any(r in equipped_units for r in req_names) else 0.0
+    return 40.0 if any(r in equipped_units for r in req_names) else 0.0
 
 
 def optimize_builds(
@@ -1502,6 +1502,10 @@ def optimize_builds(
             all_results.extend(arch_res)
 
     diverse = _select_diverse(all_results, top_k=top_k, prefer_archetype_spread=(eff_preset != "pve_tank"))
+    if diverse and req_avail and not any(any(r in b.values() for r in req_avail) for _, b, _, _ in diverse):
+        mission_warnings.append(
+            f"Màn {mission['name']} khuyến nghị bắt buộc {', '.join(req_avail)}, nhưng ràng buộc khóa/tải trọng hiện tại không ghép được vào build hợp lệ."
+        )
     if not diverse:
         return {
             "builds": [],

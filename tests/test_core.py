@@ -776,6 +776,56 @@ class TestMissionProgressParser(unittest.TestCase):
         self.assertIn(mp["recommended_mission_id"], MISSION_CATALOG)
         self.assertGreaterEqual(len(mp["candidate_mission_ids"]), 1)
 
+    def test_mission_achieve_with_zero_separator_reads_second_list(self) -> None:
+        mach = (
+            struct.pack("<I", 1)
+            + struct.pack("<IB", 7980, 0xFF)
+            + struct.pack("<I", 0)
+            + struct.pack("<I", 1)
+            + struct.pack("<IB", 2010, 0)
+        )
+        sl2 = self._build_synth_sl2(self._sec("MissionAchieve", mach))
+        mp = parse_save_bytes(sl2, source_label="two_lists.sl2")["mission_progress"]
+        self.assertIn("ch1_illegal_entry", mp["cleared_mission_ids"])
+
+    def test_clue_parts_no_cross_chapter_false_escalation(self) -> None:
+        from backend.save_parser import infer_mission_progress
+
+        ch1_with_vp424 = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
+        ch1_with_vp424["legs"].append("VP-424")
+        self.assertLessEqual(infer_mission_progress({}, {}, ch1_with_vp424)["inferred_chapter"], 2)
+
+        ch2_parts = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
+        ch2_parts["rightArm"].append("SG-027 ZIMMERMAN")
+        ch2_parts["rightBack"].append("SONGBIRDS")
+        self.assertEqual(infer_mission_progress({}, {}, ch2_parts)["inferred_chapter"], 2)
+
+        ch3_parts = {k: list(v) for k, v in ch2_parts.items()}
+        ch3_parts["rightBack"].append("VE-60SNA")
+        self.assertEqual(infer_mission_progress({}, {}, ch3_parts)["inferred_chapter"], 3)
+
+    def test_save_flags_ch2_cleared_and_stale_open_flag_guarded(self) -> None:
+        from backend.missions import MISSION_CATALOG
+        from backend.save_parser import infer_mission_progress
+
+        # 1. Stale Ch1 open flag (7980: 0) with full Ch5 inventory must NOT recommend Ch1 with high confidence
+        mp_stale = infer_mission_progress({2010: 0x13, 7980: 0}, {}, DEMO_PRESETS["full"]["owned"])
+        self.assertEqual(mp_stale["detection_mode"], "inventory_inferred")
+        self.assertEqual(mp_stale["inferred_chapter"], 5)
+
+        # 2. Ch2 save_mission_ids cleared without open_list must work without inferred_ch == 1 gate
+        m_ch2 = MISSION_CATALOG["ch2_infiltrate_grid_086"]
+        orig_ids = list(m_ch2["save_mission_ids"])
+        try:
+            m_ch2["save_mission_ids"] = [888001]
+            ch2_owned = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
+            ch2_owned["rightArm"].append("SG-027 ZIMMERMAN")
+            mp_ch2 = infer_mission_progress({888001: 0x13}, {}, ch2_owned)
+            self.assertEqual(mp_ch2["detection_mode"], "save_flags")
+            self.assertEqual(mp_ch2["confidence"], "high")
+        finally:
+            m_ch2["save_mission_ids"] = orig_ids
+
 
 class TestMissionOptimizer(unittest.TestCase):
     def test_balteus_mission_prioritizes_shield_break_and_explanations(self) -> None:
@@ -884,6 +934,23 @@ class TestMissionOptimizer(unittest.TestCase):
         self.assertIsNone(up["error"])
         self.assertEqual(up["mission"]["id"], "ch3_destroy_the_ice_worm")
         self.assertTrue(any("VE-60SNA" in w for w in up["mission_warnings"]))
+
+    def test_ice_worm_infeasible_under_locks_warns_and_midgame_upgrades_surfaces_stun_needle(self) -> None:
+        res_infeas = optimize_builds(
+            DEMO_PRESETS["midgame"]["owned"],
+            locked={"legs": "KASUAR/42Z", "rightArm": "DF-GA-08 HU-BEN", "leftArm": "PB-033M ASHMEAD"},
+            mission_id="ch3_destroy_the_ice_worm",
+        )
+        self.assertIsNone(res_infeas["error"])
+        if not any("VE-60SNA" in b["build"].values() for b in res_infeas["builds"]):
+            self.assertTrue(any("VE-60SNA" in w for w in res_infeas["mission_warnings"]))
+
+        mid_no_needle = {
+            k: [p for p in v if p != "VE-60SNA"] for k, v in DEMO_PRESETS["midgame"]["owned"].items()
+        }
+        up_mid = compute_shop_upgrades(mid_no_needle, mission_id="ch3_destroy_the_ice_worm")
+        self.assertIsNone(up_mid["error"])
+        self.assertIn("VE-60SNA", [u["part"] for u in up_mid["single_upgrades"]])
 
 
 if __name__ == "__main__":

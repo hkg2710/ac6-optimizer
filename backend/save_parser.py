@@ -273,7 +273,9 @@ def parse_mission_sections(pt: bytes) -> tuple[dict[int, int], dict[int, int]]:
         while pos + 4 <= len(mach):
             count = struct.unpack_from("<I", mach, pos)[0]
             pos += 4
-            if count == 0 or count > 512:
+            if count == 0:
+                continue
+            if count > 512:
                 break
             avail = min(count, (len(mach) - pos) // 5)
             for _ in range(avail):
@@ -288,14 +290,26 @@ def parse_mission_sections(pt: bytes) -> tuple[dict[int, int], dict[int, int]]:
 
 def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool, list[dict[str, Any]]]:
     owned_all = {p for ps in owned.values() for p in ps}
+    part_earliest_ch: dict[str, int] = {}
+    for m in MISSIONS_LIST:
+        for c in m.get("clue_parts") or []:
+            if m.get("ng_cycle") == "NG":
+                if c not in part_earliest_ch or m["chapter"] < part_earliest_ch[c]:
+                    part_earliest_ch[c] = m["chapter"]
+    for m in MISSIONS_LIST:
+        for c in m.get("clue_parts") or []:
+            if c not in part_earliest_ch:
+                part_earliest_ch[c] = m["chapter"]
+
     clue_hits: list[dict[str, Any]] = []
     highest_clue_ch = 0
+    for part, ch in part_earliest_ch.items():
+        if part in owned_all and ch > highest_clue_ch:
+            highest_clue_ch = ch
     for m in MISSIONS_LIST:
         clues = m.get("clue_parts") or []
-        if clues and any(c in owned_all for c in clues):
+        if clues and any(c in owned_all and part_earliest_ch.get(c) == m["chapter"] for c in clues):
             clue_hits.append(m)
-            if m["chapter"] > highest_clue_ch:
-                highest_clue_ch = m["chapter"]
 
     unique_count = len(owned_all)
     if unique_count >= 135:
@@ -349,9 +363,12 @@ def infer_mission_progress(
     inferred_ch, has_clues, clue_hits = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
 
-    # Use Tier 1 save_flags when we have explicit open candidates or mapped progress matches inventory chapter
+    # Use Tier 1 save_flags when open or cleared flags align with inventory chapter
     max_cleared_ch = max((m["chapter"] for m in cleared_list), default=0)
-    if open_list or (cleared_list and inferred_ch <= max_cleared_ch + 1 and inferred_ch == 1):
+    max_open_ch = max((m["chapter"] for m in open_list), default=0)
+    open_matches_inv = bool(open_list) and inferred_ch <= max_open_ch + 1
+    cleared_matches_inv = bool(cleared_list) and not open_list and inferred_ch <= max_cleared_ch + 1
+    if open_matches_inv or cleared_matches_inv:
         open_sorted = sorted(open_list, key=lambda x: x["order"])
         if open_sorted:
             rec = open_sorted[0]

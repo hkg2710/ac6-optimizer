@@ -282,6 +282,7 @@ function renderPresets() {
       state.weights = { ...p.weights };
       if (state.missionId) {
         state.useMissionPreset = false;
+        state.missionSelectionMode = "manual";
         renderMissionStatus();
       }
       renderPresets();
@@ -891,8 +892,12 @@ async function loadUpgrades() {
       return;
     }
 
+    const warnHtml = (res.mission_warnings || [])
+      .map((w) => `<div class="alert alert-warn">${escapeHtml(w)}</div>`)
+      .join("");
+
     if (!res.single_upgrades || res.single_upgrades.length === 0) {
-      wrap.innerHTML = `<p class="empty-msg">Kho parts hiện tại đã tối ưu rất tốt cho preset này (không có món đơn lẻ nào tăng điểm đáng kể khi thay 1 slot).</p>`;
+      wrap.innerHTML = warnHtml + `<p class="empty-msg">Kho parts hiện tại đã tối ưu rất tốt cho preset này (không có món đơn lẻ nào tăng điểm đáng kể khi thay 1 slot).</p>`;
     } else {
       const rows = res.single_upgrades.map((u) => `
         <tr>
@@ -907,7 +912,7 @@ async function loadUpgrades() {
           <td class="num ${u.delta_en >= 0 ? "good" : "bad"}">${u.delta_en >= 0 ? "+" : ""}${fmt(u.delta_en)}</td>
         </tr>
       `).join("");
-      wrap.innerHTML = `
+      wrap.innerHTML = warnHtml + `
         <table>
           <thead>
             <tr>
