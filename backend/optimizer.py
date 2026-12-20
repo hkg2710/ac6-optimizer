@@ -705,6 +705,46 @@ def _unit_quick_score(
     return score
 
 
+def _estimate_capacity_budget(
+    cands: dict[str, list[str]],
+    archetype_id: str | None = None,
+) -> dict[str, float]:
+    """Estimate maximum weapon Weight and EN load achievable by available frame/inner parts."""
+    arch_legs = ARCHETYPES.get(archetype_id or "", {}).get("leg_types") or set()
+    all_legs = cands.get("legs", [])
+    leg_names = [n for n in all_legs if not arch_legs or CATALOG.get("Legs", n).get("LegType") in arch_legs]
+    if not leg_names:
+        leg_names = list(all_legs)
+    if not leg_names or not cands.get("generator") or not cands.get("core"):
+        return {"weapon_weight_cap": 1e9, "weapon_en_cap": 1e9, "min_non_unit_weight": 0.0}
+
+    leg_objs = [CATALOG.get("Legs", n) for n in leg_names]
+    max_total_weight_cap = max(l["LoadLimit"] + l["Weight"] for l in leg_objs)
+    min_non_unit_w = min(l["Weight"] for l in leg_objs)
+    min_non_unit_en = min(l["ENLoad"] for l in leg_objs)
+
+    for slot, kind in (("head", "Head"), ("core", "Core"), ("arms", "Arms"), ("fcs", "FCS")):
+        pool = cands.get(slot, [])
+        if pool:
+            min_non_unit_w += min(CATALOG.get(kind, n).get("Weight", 0.0) for n in pool)
+            min_non_unit_en += min(CATALOG.get(kind, n).get("ENLoad", 0.0) for n in pool)
+
+    if not all(l.get("LegType") == "Tank" for l in leg_objs):
+        boosters = [b for b in cands.get("booster", []) if b != "(NOTHING)"]
+        if boosters:
+            min_non_unit_w += min(CATALOG.get("Booster", b).get("Weight", 0.0) for b in boosters)
+            min_non_unit_en += min(CATALOG.get("Booster", b).get("ENLoad", 0.0) for b in boosters)
+
+    max_core_out_adj = max(CATALOG.get("Core", c).get("GeneratorOutputAdj", 100.0) for c in cands["core"])
+    max_en_output = max(math.floor(CATALOG.get("Generator", g)["ENOutput"] * 0.01 * max_core_out_adj) for g in cands["generator"])
+
+    return {
+        "weapon_weight_cap": max(0.0, max_total_weight_cap - min_non_unit_w),
+        "weapon_en_cap": max(0.0, max_en_output - min_non_unit_en),
+        "min_non_unit_weight": min_non_unit_w,
+    }
+
+
 def _generate_weapon_loadouts(
     cands: dict[str, list[str]],
     weights: dict[str, float],
@@ -724,6 +764,7 @@ def _generate_weapon_loadouts(
     )
     stance_cap = max(max_stance, locked_stance)
     req_weapons = set((mission or {}).get("required_weapons") or [])
+    budget = _estimate_capacity_budget(cands, archetype_id)
 
     ranked: dict[str, list[str]] = {}
     for slot in UNIT_SLOTS:
@@ -760,6 +801,8 @@ def _generate_weapon_loadouts(
                 if UNIT_SLOTS[s_i] in ("rightBack", "leftBack") and is_arm_only_bay_weapon(n)
             )
             cur_pulse = sum(1 for n in combo if CATALOG.get("Unit", n).get("_pa_interference", 0.0) >= 200.0)
+            cur_w = sum(CATALOG.get("Unit", n).get("Weight", 0.0) for n in combo)
+            cur_en = sum(CATALOG.get("Unit", n).get("ENLoad", 0.0) for n in combo)
 
             for name in ranked[slot]:
                 if slot == "rightBack" and name != "(NOTHING)" and name == combo[0]:
@@ -771,6 +814,8 @@ def _generate_weapon_loadouts(
                 is_locked_slot = slot in locked and locked[slot] == name
 
                 if not is_locked_slot:
+                    if cur_w + u.get("Weight", 0.0) > budget["weapon_weight_cap"] or cur_en + u.get("ENLoad", 0.0) > budget["weapon_en_cap"]:
+                        continue
                     if u.get("_has_hard_stance") and (cur_stance + 1) > stance_cap:
                         continue
                     is_lunging = bool(u.get("_is_melee") and not u.get("_is_ranged_melee"))
@@ -788,6 +833,10 @@ def _generate_weapon_loadouts(
                         continue
 
                 s = _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission)
+                if archetype_id in ("melee_rush", "missile_kite", "mid_kinetic") and name != "(NOTHING)":
+                    est_total = cur_w + u.get("Weight", 0.0) + budget["min_non_unit_weight"]
+                    if est_total > 75000.0:
+                        s -= min(45.0, (est_total - 75000.0) / 300.0)
                 if idx >= 1 and name != "(NOTHING)":
                     prev_units = [CATALOG.get("Unit", p) for p in combo if p != "(NOTHING)"]
                     has_high_stagger = any(pu["_acc_ips"] >= 160 for pu in prev_units)

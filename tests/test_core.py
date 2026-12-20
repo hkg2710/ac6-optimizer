@@ -595,6 +595,43 @@ class TestOptimizer(unittest.TestCase):
         for tb in tetra_builds:
             self.assertNotIn("44-143 HMMR", tb["build"].values())
 
+    def test_capacity_budget_pruning_and_tight_lock_fallback(self) -> None:
+        from backend.optimizer import _build_candidates, _estimate_capacity_budget
+
+        # Tight lightweight legs inventory: heavy cannons exceed leg capacity and should be pruned when lighter weapons exist
+        owned_light = {
+            "rightArm": ["DF-GA-08 HU-BEN", "MA-E-210 ETSUJIN"],
+            "leftArm": ["DF-GA-08 HU-BEN", "HI-32: BU-TT/A"],
+            "rightBack": ["VE-60LCB", "BML-G1/P20MLT-04"],
+            "leftBack": ["VE-60LCB", "BML-G1/P20MLT-04"],
+            "head": ["HC-2000 FINDER EYE"],
+            "core": ["CC-2000 ORBITER"],
+            "arms": ["AC-2000 TOOL ARM"],
+            "legs": ["NACHTREIHER/42E"],
+            "booster": ["BST-G1/P10"],
+            "fcs": ["FCS-G1/P01"],
+            "generator": ["AG-J-098 JOSO"],
+            "expansion": [],
+        }
+        cands = _build_candidates(owned_light, {}, set(), None, False)
+        budget = _estimate_capacity_budget(cands, "mid_kinetic")
+        self.assertGreater(budget["weapon_weight_cap"], 0.0)
+        self.assertGreater(budget["weapon_en_cap"], 0.0)
+
+        res = optimize_builds(owned=owned_light, preset_id="pve_auto", top_k=3)
+        self.assertIsNone(res["error"])
+        self.assertGreaterEqual(len(res["builds"]), 1)
+        self.assertTrue(all(b["stats"]["valid"] for b in res["builds"]))
+
+        # Tight lock fallback must still not return empty from _generate_weapon_loadouts
+        loadouts = _generate_weapon_loadouts(
+            cands,
+            {"ap": 50, "speed": 70, "stagger": 80, "damage": 90, "en": 60, "stability": 50},
+            archetype_id="melee_rush",
+            locked={"rightArm": "DF-GA-08 HU-BEN"},
+        )
+        self.assertGreaterEqual(len(loadouts), 1)
+
 
 class TestAPI(unittest.TestCase):
     def test_endpoints_direct(self) -> None:
