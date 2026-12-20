@@ -628,5 +628,116 @@ class TestMissionsCatalog(unittest.TestCase):
         self.assertIn("tactical_summary", summary)
 
 
+class TestMissionProgressParser(unittest.TestCase):
+    @staticmethod
+    def _build_synth_sl2(extra_pt_sections: bytes = b"") -> bytes:
+        import hashlib
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.save_parser import CHECKSUM_TAIL, SL2_AES_KEY
+
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        eq = bytearray(0x2E0)
+        struct.pack_into("<I", eq, 0xF0, 10010100)
+        struct.pack_into("<I", eq, 0x134, 50000000)
+        struct.pack_into("<I", eq, 0x138, 51000000)
+        struct.pack_into("<I", eq, 0x13C, 52000000)
+        struct.pack_into("<I", eq, 0x140, 53000000)
+        struct.pack_into("<I", eq, 0x148, 60070400)
+        struct.pack_into("<I", eq, 0x14C, 65000000)
+        struct.pack_into("<I", eq, 0x150, 70000000)
+        struct.pack_into("<IIII", eq, 0x290, 0x08000001, 10010100, 1, 1)
+        struct.pack_into("<IIII", eq, 0x2A0, 0x18000002, 0x10000000 | 50000000, 1, 2)
+        struct.pack_into("<IIII", eq, 0x2B0, 0x58000003, 0x50000000 | 65000000, 1, 3)
+        struct.pack_into("<IIII", eq, 0x2C0, 0x68000004, 0x60000000 | 60070400, 1, 4)
+        struct.pack_into("<IIII", eq, 0x2D0, 0x78000005, 0x70000000 | 70000000, 1, 5)
+
+        gdm_payload = sec("EquipData", bytes(eq))
+        pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", gdm_payload) + extra_pt_sections)
+        pad = (-len(pt) - CHECKSUM_TAIL) % 16
+        pt.extend(b"\x00" * pad)
+        md5 = hashlib.md5(pt[4:]).digest()
+        pt.extend(md5 + b"\x00" * 0x0C)
+        iv = b"\x02" * 16
+        enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+        blob = iv + enc.update(bytes(pt)) + enc.finalize()
+        hdr = bytearray(0x60)
+        hdr[:4] = b"BND4"
+        struct.pack_into("<i", hdr, 0x0C, 1)
+        struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+        return bytes(hdr) + blob
+
+    @staticmethod
+    def _sec(name: str, payload: bytes) -> bytes:
+        return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+    def test_save_flags_tier1_cleared_and_open_candidate(self) -> None:
+        mflag = struct.pack("<II", 256, 2) + b"".join([
+            struct.pack("<II", 2010, 0x13),
+            struct.pack("<II", 7900, 0x13),
+            struct.pack("<II", 7920, 0x03),
+            struct.pack("<II", 7970, 0x13),
+            struct.pack("<II", 7980, 0x00),
+            struct.pack("<II", 0, 0),
+        ])
+        mach = struct.pack("<I", 4) + b"".join([
+            struct.pack("<IB", 2010, 0xFF),
+            struct.pack("<IB", 7920, 0xFF),
+            struct.pack("<IB", 7970, 0xFF),
+            struct.pack("<IB", 7980, 0xFF),
+        ])
+        sl2 = self._build_synth_sl2(self._sec("MissionFlag", mflag) + self._sec("MissionAchieve", mach))
+        parsed = parse_save_bytes(sl2, source_label="ch1_flags.sl2")
+        mp = parsed["mission_progress"]
+        self.assertEqual(mp["detection_mode"], "save_flags")
+        self.assertEqual(mp["confidence"], "high")
+        self.assertEqual(mp["recommended_mission_id"], "ch1_attack_the_dam_complex")
+        self.assertIn("ch1_attack_the_dam_complex", mp["candidate_mission_ids"])
+        self.assertIn("ch1_illegal_entry", mp["cleared_mission_ids"])
+        self.assertIn("ch1_destroy_the_tester_ac", mp["cleared_mission_ids"])
+
+    def test_mission_achieve_rank_vs_0xff(self) -> None:
+        from backend.save_parser import infer_mission_progress
+
+        mp = infer_mission_progress({}, {2010: 0, 7980: 0xFF}, DEMO_PRESETS["chapter1"]["owned"])
+        self.assertEqual(mp["detection_mode"], "save_flags")
+        self.assertIn("ch1_illegal_entry", mp["cleared_mission_ids"])
+        self.assertNotIn("ch1_attack_the_dam_complex", mp["cleared_mission_ids"])
+
+    def test_unmapped_ids_fallback_to_inventory_inferred(self) -> None:
+        mflag = struct.pack("<II", 256, 2) + struct.pack("<II", 999999, 0x13) + struct.pack("<II", 0, 0)
+        sl2 = self._build_synth_sl2(self._sec("MissionFlag", mflag))
+        parsed = parse_save_bytes(sl2, source_label="unmapped.sl2")
+        mp = parsed["mission_progress"]
+        self.assertEqual(mp["detection_mode"], "inventory_inferred")
+        self.assertIn(mp["confidence"], {"medium", "low"})
+        self.assertTrue(mp["recommended_mission_id"])
+        self.assertGreaterEqual(len(mp["candidate_mission_ids"]), 1)
+
+    def test_truncated_or_missing_mission_sections_safe(self) -> None:
+        sl2_missing = self._build_synth_sl2(b"")
+        mp_missing = parse_save_bytes(sl2_missing, source_label="missing.sl2")["mission_progress"]
+        self.assertEqual(mp_missing["detection_mode"], "inventory_inferred")
+
+        sl2_trunc = self._build_synth_sl2(
+            self._sec("MissionFlag", b"\x00\x01\x00\x00\x02\x00")
+            + self._sec("MissionAchieve", b"\x04\x00\x00\x00\xda\x07\x00")
+        )
+        mp_trunc = parse_save_bytes(sl2_trunc, source_label="trunc.sl2")["mission_progress"]
+        self.assertEqual(mp_trunc["detection_mode"], "inventory_inferred")
+
+    def test_local_save_if_present_parses_mission_progress(self) -> None:
+        from backend.missions import MISSION_CATALOG
+
+        saves = discover_save_files()
+        if not saves:
+            self.skipTest("No local AC60000.sl2 found")
+        parsed = parse_save_file(saves[0]["path"])
+        mp = parsed["mission_progress"]
+        self.assertIn(mp["recommended_mission_id"], MISSION_CATALOG)
+        self.assertGreaterEqual(len(mp["candidate_mission_ids"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

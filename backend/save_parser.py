@@ -11,6 +11,7 @@ from typing import Any
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+from .missions import MISSION_CATALOG, MISSIONS_LIST
 from .stats import ALL_SLOTS
 
 SL2_AES_KEY = bytes([
@@ -236,6 +237,9 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
     owned_sorted = {k: sorted(v) for k, v in owned.items()}
     unique_count = len({n for k, vs in owned_sorted.items() for n in vs})
 
+    m_flags, m_achieve = parse_mission_sections(pt)
+    mission_progress = infer_mission_progress(m_flags, m_achieve, owned_sorted)
+
     return {
         "source": source_label,
         "md5_ok": md5_ok,
@@ -246,7 +250,188 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
         "unique_parts_count": unique_count,
         "os_status": os_status,
         "os_message": os_message,
+        "mission_progress": mission_progress,
         "warnings": [] if md5_ok else ["Cảnh báo: Checksum MD5 của USER_DATA000 không khớp."],
+    }
+
+
+def parse_mission_sections(pt: bytes) -> tuple[dict[int, int], dict[int, int]]:
+    """Safely parse MissionFlag and MissionAchieve sections from USER_DATA000."""
+    mission_flags: dict[int, int] = {}
+    mflag = _find_section(pt, "MissionFlag", start=4)
+    if mflag and len(mflag) >= 16:
+        for off in range(8, len(mflag) - 7, 8):
+            mid, state = struct.unpack_from("<II", mflag, off)
+            if mid == 0:
+                break
+            mission_flags[mid] = state
+
+    mission_achieve: dict[int, int] = {}
+    mach = _find_section(pt, "MissionAchieve", start=4)
+    if mach and len(mach) >= 4:
+        pos = 0
+        while pos + 4 <= len(mach):
+            count = struct.unpack_from("<I", mach, pos)[0]
+            pos += 4
+            if count == 0 or count > 512:
+                break
+            avail = min(count, (len(mach) - pos) // 5)
+            for _ in range(avail):
+                mid, rank = struct.unpack_from("<IB", mach, pos)
+                pos += 5
+                if mid != 0:
+                    mission_achieve[mid] = rank
+            if avail < count:
+                break
+    return mission_flags, mission_achieve
+
+
+def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool, list[dict[str, Any]]]:
+    owned_all = {p for ps in owned.values() for p in ps}
+    clue_hits: list[dict[str, Any]] = []
+    highest_clue_ch = 0
+    for m in MISSIONS_LIST:
+        clues = m.get("clue_parts") or []
+        if clues and any(c in owned_all for c in clues):
+            clue_hits.append(m)
+            if m["chapter"] > highest_clue_ch:
+                highest_clue_ch = m["chapter"]
+
+    unique_count = len(owned_all)
+    if unique_count >= 135:
+        count_ch = 5
+    elif unique_count >= 90:
+        count_ch = 4
+    elif unique_count >= 60:
+        count_ch = 3
+    elif unique_count >= 48:
+        count_ch = 2
+    else:
+        count_ch = 1
+
+    inferred_ch = max(highest_clue_ch, count_ch) if clue_hits else count_ch
+    return inferred_ch, bool(clue_hits), clue_hits
+
+
+def infer_mission_progress(
+    mission_flags: dict[int, int],
+    mission_achieve: dict[int, int],
+    owned: dict[str, list[str]],
+) -> dict[str, Any]:
+    """Infer current/next campaign mission from save flags with inventory fallback."""
+    id_to_mission: dict[int, dict[str, Any]] = {}
+    for m in MISSIONS_LIST:
+        for mid in m.get("save_mission_ids", []):
+            id_to_mission[mid] = m
+
+    cleared_list: list[dict[str, Any]] = []
+    open_list: list[dict[str, Any]] = []
+    seen_cleared: set[str] = set()
+    seen_open: set[str] = set()
+
+    for m in MISSIONS_LIST:
+        mids = m.get("save_mission_ids") or []
+        if not mids:
+            continue
+        is_cleared = any(
+            (mid in mission_achieve and mission_achieve[mid] != 0xFF)
+            or (mission_flags.get(mid, 0) != 0)
+            for mid in mids
+        )
+        is_open = any((mid in mission_flags and mission_flags[mid] == 0) for mid in mids) and not is_cleared
+        if is_cleared and m["id"] not in seen_cleared:
+            cleared_list.append(m)
+            seen_cleared.add(m["id"])
+        elif is_open and m["id"] not in seen_open:
+            open_list.append(m)
+            seen_open.add(m["id"])
+
+    inferred_ch, has_clues, clue_hits = _infer_chapter_from_inventory(owned)
+    cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
+
+    # Use Tier 1 save_flags when we have explicit open candidates or mapped progress matches inventory chapter
+    max_cleared_ch = max((m["chapter"] for m in cleared_list), default=0)
+    if open_list or (cleared_list and inferred_ch <= max_cleared_ch + 1 and inferred_ch == 1):
+        open_sorted = sorted(open_list, key=lambda x: x["order"])
+        if open_sorted:
+            rec = open_sorted[0]
+        else:
+            max_order = max(m["order"] for m in cleared_list)
+            ng_after = [m for m in MISSIONS_LIST if m["ng_cycle"] == "NG" and m["order"] > max_order]
+            rec = ng_after[0] if ng_after else cleared_list[-1]
+
+        candidates: list[str] = []
+        for m in [rec, *open_sorted]:
+            if m["id"] not in candidates:
+                candidates.append(m["id"])
+        if rec.get("branch_group"):
+            for m in MISSIONS_LIST:
+                if m.get("branch_group") == rec["branch_group"] and m["id"] not in candidates:
+                    candidates.append(m["id"])
+        for m in MISSIONS_LIST:
+            if m["ng_cycle"] == "NG" and m["order"] >= rec["order"] and m["id"] not in candidates:
+                candidates.append(m["id"])
+            if len(candidates) >= 4:
+                break
+
+        return {
+            "detection_mode": "save_flags",
+            "confidence": "high",
+            "recommended_mission_id": rec["id"],
+            "candidate_mission_ids": candidates[:4],
+            "cleared_mission_ids": cleared_ids,
+            "inferred_chapter": rec["chapter"],
+            "note": f"Nhận diện từ cờ tiến trình save AC60000.sl2 (Chapter {rec['chapter']}).",
+        }
+
+    # Tier 2: Inventory-based Chapter & Mission inference
+    owned_all = {p for ps in owned.values() for p in ps}
+    ch_missions = [m for m in MISSIONS_LIST if m["chapter"] == inferred_ch and m["ng_cycle"] == "NG"]
+    if not ch_missions:
+        ch_missions = [m for m in MISSIONS_LIST if m["chapter"] == inferred_ch]
+
+    if inferred_ch == 1:
+        if len(owned_all) >= 45 or "HI-16: GU-Q1" in owned_all:
+            rec_id = "ch1_attack_the_watchpoint"
+        elif "DF-HD-08 TIAN-QIANG" in owned_all:
+            rec_id = "ch1_operation_wallclimber"
+        else:
+            rec_id = "ch1_attack_the_dam_complex" if len(owned_all) >= 25 else "ch1_illegal_entry"
+    elif inferred_ch == 2:
+        rec_id = "ch2_ocean_crossing" if "SONGBIRDS" in owned_all else "ch2_infiltrate_grid_086"
+    elif inferred_ch == 3:
+        rec_id = "ch3_destroy_the_ice_worm" if "VE-60SNA" in owned_all else "ch3_attack_the_old_spaceport"
+    elif inferred_ch == 4:
+        if "IA-C01W1: NEBULA" in owned_all or "IA-C01C: EPHEMERA" in owned_all:
+            rec_id = "ch4_reach_the_coral_convergence"
+        else:
+            rec_id = "ch4_intercept_the_redguns"
+    else:
+        if "IB-C03W1: WLT 011" in owned_all or "IB-C03C: HAL 826" in owned_all:
+            rec_id = "ch5_shut_down_the_closure_satellite"
+        else:
+            rec_id = "ch5_destroy_the_drive_block"
+
+    rec = MISSION_CATALOG.get(rec_id) or ch_missions[-1]
+    candidates = [rec["id"]]
+    if rec.get("branch_group"):
+        for m in MISSIONS_LIST:
+            if m.get("branch_group") == rec["branch_group"] and m["id"] not in candidates:
+                candidates.append(m["id"])
+    for m in reversed(ch_missions):
+        if m["id"] not in candidates:
+            candidates.append(m["id"])
+        if len(candidates) >= 4:
+            break
+
+    return {
+        "detection_mode": "inventory_inferred",
+        "confidence": "medium" if has_clues else "low",
+        "recommended_mission_id": rec["id"],
+        "candidate_mission_ids": candidates[:4],
+        "cleared_mission_ids": cleared_ids,
+        "inferred_chapter": inferred_ch,
+        "note": f"Ước lượng đang ở Chapter {inferred_ch} dựa trên {len(owned_all)} parts trong kho (có thể đổi nhanh bên dưới).",
     }
 
 
