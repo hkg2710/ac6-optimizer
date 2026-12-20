@@ -557,6 +557,44 @@ class TestOptimizer(unittest.TestCase):
         picked = _select_diverse(pool, top_k=3, prefer_archetype_spread=True)
         self.assertEqual(len(picked), 3)
 
+    def test_fcs_matching_and_archetype_identity(self) -> None:
+        # Close-range melee_rush must not settle for weak starter FCS-G1/P01 or long-range VE-21A
+        boss_res = optimize_builds(owned=None, preset_id="pve_boss", top_k=5)
+        melee_builds = [b for b in boss_res["builds"] if b["archetype"] == "melee_rush"]
+        self.assertTrue(melee_builds)
+        self.assertNotIn(melee_builds[0]["build"]["fcs"], ("FCS-G1/P01", "VE-21A"))
+
+        # Balteus mission top build must not pair close-range weapons with long-range VE-21A
+        balt = optimize_builds(owned=None, mission_id="ch1_attack_the_watchpoint", top_k=3)
+        self.assertNotEqual(balt["builds"][0]["build"]["fcs"], "VE-21A")
+
+        # Full catalog preset identities: pve_tank leads with tank_juggernaut; pve_shield leads with pulse_breaker
+        tank_top = optimize_builds(owned=None, preset_id="pve_tank", top_k=3)["builds"][0]
+        self.assertEqual(tank_top["archetype"], "tank_juggernaut")
+        shield_top = optimize_builds(owned=None, preset_id="pve_shield", top_k=3)["builds"][0]
+        self.assertEqual(shield_top["archetype"], "pulse_breaker")
+
+        # missile_kite must not equip hard-stance bazookas/cannons unless user-locked
+        auto_res = optimize_builds(owned=None, preset_id="pve_auto", top_k=5)
+        kite_builds = [b for b in auto_res["builds"] if b["archetype"] == "missile_kite"]
+        for kb in kite_builds:
+            self.assertEqual(kb["stats"]["hardStanceCount"], 0)
+
+        # User locking a hard-stance weapon under tight leg/back constraints still yields valid builds
+        locked_kite = optimize_builds(
+            owned=None,
+            preset_id="pve_auto",
+            locked={"rightBack": "EARSHOT", "leftBack": "BML-G2/P03MLT-06", "legs": "KASUAR/42Z"},
+            top_k=2,
+        )
+        self.assertIsNone(locked_kite["error"])
+        self.assertGreaterEqual(len(locked_kite["builds"]), 1)
+
+        # tetra_artillery must not pick short-range whip 44-143 HMMR
+        tetra_builds = [b for b in auto_res["builds"] if b["archetype"] == "tetra_artillery"]
+        for tb in tetra_builds:
+            self.assertNotIn("44-143 HMMR", tb["build"].values())
+
 
 class TestAPI(unittest.TestCase):
     def test_endpoints_direct(self) -> None:

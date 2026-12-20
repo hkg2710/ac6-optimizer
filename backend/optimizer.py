@@ -97,7 +97,7 @@ ARCHETYPES: dict[str, dict[str, Any]] = {
         "label": "Cơ động Missile / AoE",
         "leg_types": {"Reverse-Joint", "Bipedal", "Tetrapod"},
         "preferred_expansion": "PULSE ARMOR",
-        "max_hard_stance": 1,
+        "max_hard_stance": 0,
     },
     "pulse_breaker": {
         "id": "pulse_breaker",
@@ -194,8 +194,8 @@ def score_build(
         0.45 * (stats["impactPerSec"] / NORM_REF["ips"])
         + 0.55 * (stats["accImpactPerSec"] / NORM_REF["accIps"])
     )
-    synergy = 0.72 + 0.28 * min(1.15, stats["rangeSynergy"])
-    track_factor = 0.85 + 0.15 * min(1.2, stats["targetTracking"] / 100.0)
+    synergy = 0.52 + 0.48 * min(1.15, stats["rangeSynergy"])
+    track_factor = 0.78 + 0.22 * min(1.2, stats["targetTracking"] / 100.0)
     s_dmg = (
         0.48 * (stats["dps"] / NORM_REF["dps"])
         + 0.52 * (stats["directDps"] / NORM_REF["directDps"])
@@ -254,6 +254,9 @@ def score_build(
             adj -= 0.06
     elif non_melee_firearms >= 2 and stats.get("armsFirearmSpec", 100) >= 115:
         adj += 0.03
+
+    if non_melee_firearms >= 1 and stats["rangeSynergy"] < 0.90:
+        adj -= min(0.09, 0.06 * ((0.90 - stats["rangeSynergy"]) / 0.10))
 
     if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
         over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"]) - 1.0)
@@ -341,9 +344,11 @@ def score_build(
             adj -= 0.05
     elif preset_id == "pve_tank":
         if is_tank:
-            adj += 0.14
+            adj += 0.10
         elif is_tetra and stats["totalWeight"] >= 80000:
             adj += 0.04
+        if archetype_id == "tank_juggernaut":
+            adj += 0.07
     elif preset_id == "pve_shield":
         if stats.get("maxPAInterference", 0.0) >= 450.0:
             adj += 0.24
@@ -353,15 +358,17 @@ def score_build(
             adj += 0.06
         else:
             adj -= 0.15
+        if archetype_id == "pulse_breaker" and stats.get("maxPAInterference", 0.0) >= 200.0:
+            adj += 0.06
         if stats.get("directDps", 0.0) >= 1700.0:
             adj += 0.04
 
     if archetype_id == "tetra_artillery":
         if is_tetra:
             adj += 0.03
-        # Airborne Tetrapod prefers hover cannons/whip rather than short-lunge Pile Bunker / Chainsaw
-        if stats.get("lungingMeleeCount", 0) >= 1 and is_tetra:
-            adj -= 0.02
+        # Airborne Tetrapod prefers hover cannons/rifles rather than short-lunge melee or Plasma Thrower
+        if stats.get("lungingMeleeCount", 0) >= 1:
+            adj -= 0.08
     elif archetype_id == "missile_kite":
         if stats.get("homingWeaponCount", 0) >= 2 and eff_boost >= 325.0:
             adj += 0.06
@@ -665,7 +672,7 @@ def _unit_quick_score(
     elif archetype_id == "tetra_artillery":
         if u.get("_has_hard_stance") or u.get("_has_charge_stance"):
             score += 65.0
-        if u.get("_is_melee") and not u.get("_is_ranged_melee") and desc != "Plasma Thrower":
+        if u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score -= 65.0
     elif archetype_id == "tank_juggernaut":
         if u.get("_has_hard_stance") or u.get("Weight", 0.0) >= 4500.0:
@@ -690,7 +697,7 @@ def _unit_quick_score(
             score += 35.0
 
     if not mission:
-        if preset_id == "pve_shield" and u.get("_pa_interference", 0.0) >= 200.0:
+        if preset_id == "pve_shield" and u.get("_pa_interference", 0.0) >= 200.0 and archetype_id != "melee_rush":
             score += 120.0 * min(1.5, u["_pa_interference"] / 500.0)
         elif preset_id == "pve_boss" and u.get("_is_melee") and archetype_id not in ("tank_juggernaut", "missile_kite", "mid_kinetic"):
             score += 15.0 + 0.3 * melee_punish_bonus
@@ -812,7 +819,9 @@ def _generate_weapon_loadouts(
         if not us:
             return True
         if archetype_id == "missile_kite":
-            return sum(1 for u in us if u.get("_is_homing")) >= 2
+            return sum(1 for u in us if u.get("_is_homing")) >= 2 and (
+                locked_stance > 0 or not any(u.get("_has_hard_stance") for u in us)
+            )
         if archetype_id == "energy_spec":
             return sum(1 for u in us if u.get("_is_en_weapon")) >= 2
         if archetype_id == "melee_rush":
