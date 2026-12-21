@@ -1451,6 +1451,35 @@ class TestLogicAuditRegressions(unittest.TestCase):
         up_hb = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], mission_id="ch3_eliminate_honest_brute")
         self.assertGreaterEqual(up_hb["dream_build"]["score"], up_hb["single_upgrades"][0]["new_score"] - 0.01)
 
+    def test_cqc_fcs_weighting_no_contradiction_and_deadweight_strength(self) -> None:
+        from backend.optimizer import _explain_build
+
+        base_cqc = {
+            "rightArm": "HG-003 COQUILLETT",
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "BML-G1/P31DUO-02",
+            "leftBack": "BML-G1/P31DUO-02",
+            "head": "HD-011 MELANDER",
+            "core": "VP-40S",
+            "arms": "VP-46S",
+            "legs": "NACHTREIHER/42E",
+            "booster": "BST-G2/P04",
+            "generator": "AG-J-098 JOSO",
+            "expansion": "ASSAULT ARMOR",
+        }
+        st_slt = compute_ac_stats({**base_cqc, "fcs": "FCS-G2/P10SLT"})
+        st_abbot = compute_ac_stats({**base_cqc, "fcs": "FC-006 ABBOT"})
+        st_talbot = compute_ac_stats({**base_cqc, "fcs": "FC-008 TALBOT"})
+        self.assertGreater(st_abbot["rangeSynergy"], st_slt["rangeSynergy"])
+        self.assertGreater(st_talbot["rangeSynergy"], st_slt["rangeSynergy"])
+        self.assertTrue(st_slt["fcsRangeWarning"])
+        reasons_slt = _explain_build({**base_cqc, "fcs": "FCS-G2/P10SLT"}, st_slt, "pve_boss", "melee_rush")
+        self.assertFalse(any("matches weapon range band" in r for r in reasons_slt))
+
+        # Healthy non-Tank build outside 75k-80k must not brag about avoiding deadweight
+        an_ok = analyze_build({**base_cqc, "fcs": "FC-006 ABBOT"}, st_abbot)
+        self.assertFalse(any("deadweight" in s.lower() for s in an_ok["strengths"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

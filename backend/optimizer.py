@@ -19,6 +19,8 @@ from .stats import (
     normalize_os_tuning,
 )
 
+_MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
+
 PRESETS: dict[str, dict[str, Any]] = {
     "pve_auto": {
         "id": "pve_auto",
@@ -470,7 +472,7 @@ def _explain_build(
     elif stats["boostSpeed"] >= 340:
         reasons.append(f"High mobility (Boost {stats['boostSpeed']:.0f}, QB {stats['qbSpeed']:.0f})")
 
-    if stats["rangeSynergy"] >= 0.96 and build.get("fcs"):
+    if stats["rangeSynergy"] >= 0.96 and build.get("fcs") and not stats.get("fcsRangeWarning"):
         reasons.append(f"FCS {build['fcs']} matches weapon range band")
 
     if baseline_stats:
@@ -693,7 +695,13 @@ def _unit_quick_score(
         elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score += 35.0
         elif u.get("_range_band") == "close":
-            score += 55.0 + 0.08 * u["_acc_ips"]
+            # Solo handguns shine akimbo; keep single-handgun affinity modest vs shotguns/SMGs
+            if desc == "Handgun":
+                score += 32.0 + 0.06 * u["_acc_ips"]
+            else:
+                score += 55.0 + 0.08 * u["_acc_ips"]
+        elif desc in _MID_RIFLE_DESCS and u.get("_range_band") == "mid":
+            score += 28.0
         elif u.get("_is_homing") and not u.get("_has_hard_stance"):
             score += 28.0 if u.get("Weight", 0.0) < 5000.0 else -35.0
         elif u.get("_range_band") == "long":
@@ -979,6 +987,13 @@ def _generate_weapon_loadouts(
                         s += 30.0
                     elif u["_acc_ips"] >= 160 and any(pu.get("_dh_adj", 100.0) >= 190.0 for pu in prev_units):
                         s += 30.0
+                    # Akimbo handguns compound stagger cadence; reliable mid rifles pair cleanly with lunging melee
+                    if slot == "leftArm" and u.get("Description") == "Handgun" and combo and CATALOG.get("Unit", combo[0]).get("Description") == "Handgun":
+                        s += 30.0
+                    if u.get("Description") in _MID_RIFLE_DESCS and any(pu.get("_is_lunging_melee") for pu in prev_units):
+                        s += 18.0
+                    elif u.get("_is_lunging_melee") and any(pu.get("Description") in _MID_RIFLE_DESCS for pu in prev_units):
+                        s += 18.0
                     if not u.get("_is_homing") and not u.get("_is_melee") and u.get("_range", 0.0) > 0:
                         for pu in prev_units:
                             if not pu.get("_is_homing") and not pu.get("_is_melee") and pu.get("_range", 0.0) > 0:
@@ -1269,9 +1284,12 @@ def _select_frame_inner_for_weapons(
         if extra not in arms_picked:
             arms_picked.append(extra)
 
-    # FCS: match range weights of the actual 4 weapons
-    tot_r = max(1.0, wp["w_close"] + wp["w_mid"] + wp["w_long"] + wp["w_msl"])
-    fc, fm, fl, fmsl = wp["w_close"] / tot_r, wp["w_mid"] / tot_r, wp["w_long"] / tot_r, wp["w_msl"] / tot_r
+    # FCS: match range weights of the actual 4 weapons (don't let homing missiles drown out direct-fire guns)
+    has_direct = (wp["w_close"] + wp["w_mid"] + wp["w_long"]) > 0
+    msl_scale = 0.4 if (has_direct and archetype_id != "missile_kite") else 1.0
+    w_msl_eff = wp["w_msl"] * msl_scale
+    tot_r = max(1.0, wp["w_close"] + wp["w_mid"] + wp["w_long"] + w_msl_eff)
+    fc, fm, fl, fmsl = wp["w_close"] / tot_r, wp["w_mid"] / tot_r, wp["w_long"] / tot_r, w_msl_eff / tot_r
 
     def fcs_key(n: str) -> float:
         f = CATALOG.get("FCS", n)

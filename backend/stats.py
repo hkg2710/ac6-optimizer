@@ -432,6 +432,47 @@ def normalize_os_tuning(raw: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+def _fcs_range_warning(fcs: dict[str, Any] | None, offensive: list[dict[str, Any]]) -> str | None:
+    """Return a warning if the FCS lacks assist for the build's non-homing, non-melee firearms."""
+    if not fcs or not offensive:
+        return None
+    non_homing = [u for u in offensive if not u.get("_is_homing") and not u.get("_is_melee")]
+    if not non_homing:
+        return None
+    avg_rng = sum(u.get("_range", 180.0) for u in non_homing) / len(non_homing)
+    if avg_rng < 140 and fcs["CloseRangeAssist"] < 55:
+        return f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider OCELLUS / ABBOT / TALBOT."
+    if 140 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
+        return f"Mid-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Medium Assist {fcs['MediumRangeAssist']} — consider P05 / WLT 001 / TALBOT."
+    if avg_rng >= 260 and fcs["LongRangeAssist"] < 50:
+        return f"Long-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Long Assist {fcs['LongRangeAssist']} — consider VE-21A / VE-21B / WLT 001."
+    return None
+
+
+def _compute_range_synergy(
+    u: dict[str, Any],
+    fcs: dict[str, Any],
+    melee_boost: float,
+) -> tuple[float, float]:
+    """Return (synergy_score, weight); direct-fire guns outweigh auto-locking missiles."""
+    if u.get("_is_homing"):
+        return 0.75 + 0.0025 * (fcs["MissileLockCorrection"] + fcs["MultiLockCorrection"]) * 0.5, 0.45
+    if u.get("_is_lunging_melee"):
+        return 0.8 + 0.002 * fcs["CloseRangeAssist"] + 0.001 * (melee_boost / 5.0), 0.85
+    if u.get("_is_ranged_melee"):
+        return 0.82 + 0.002 * fcs["MediumRangeAssist"], 0.85
+    if u.get("_is_melee"):
+        return 0.8 + 0.002 * fcs["CloseRangeAssist"], 0.85
+    rng = u.get("_range", 200.0)
+    if rng < 140:
+        assist = fcs["CloseRangeAssist"]
+    elif rng < 260:
+        assist = fcs["MediumRangeAssist"]
+    else:
+        assist = fcs["LongRangeAssist"]
+    return 0.75 + 0.003 * assist, 1.25
+
+
 def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | None = None) -> dict[str, Any]:
     """Compute exact AC6 stats + optimization scores for a build."""
     os_t = normalize_os_tuning(os_tuning)
@@ -584,34 +625,19 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
 
-        # FCS range-band synergy
-        if u.get("_is_homing"):
-            syn = 0.75 + 0.0025 * (fcs["MissileLockCorrection"] + fcs["MultiLockCorrection"]) * 0.5
-        elif u.get("_is_lunging_melee"):
-            syn = 0.8 + 0.002 * fcs["CloseRangeAssist"] + 0.001 * (melee_boost / 5.0)
-        elif u.get("_is_ranged_melee"):
-            syn = 0.82 + 0.002 * fcs["MediumRangeAssist"]
-        elif u.get("_is_melee"):
-            syn = 0.8 + 0.002 * fcs["CloseRangeAssist"]
-        else:
-            rng = u.get("_range", 200.0)
-            if rng < 140:
-                assist = fcs["CloseRangeAssist"]
-            elif rng < 260:
-                assist = fcs["MediumRangeAssist"]
-            else:
-                assist = fcs["LongRangeAssist"]
-            syn = 0.75 + 0.003 * assist
-        range_synergy_scores.append(syn)
+        # FCS range-band synergy (direct-fire guns outweigh homing missiles)
+        range_synergy_scores.append(_compute_range_synergy(u, fcs, melee_boost))
 
         total_dps += u["_dps"] * dmg_mult
         total_direct_dps += u["_direct_dps"] * dmg_mult * dh_os_mult
         total_ips += u["_ips"]
         total_acc_ips += u["_acc_ips"]
 
-    avg_synergy = sum(range_synergy_scores) / len(range_synergy_scores) if range_synergy_scores else 0.75
+    syn_w_sum = sum(w for _, w in range_synergy_scores)
+    avg_synergy = (sum(s * w for s, w in range_synergy_scores) / syn_w_sum) if syn_w_sum > 0 else 0.75
     fcs_avg = (fcs["CloseRangeAssist"] + fcs["MediumRangeAssist"] + fcs["LongRangeAssist"]) / 3.0
     offensive_units = [u for u in units if u["Name"] != "(NOTHING)" and not u.get("_is_shield")]
+    fcs_range_warning = _fcs_range_warning(fcs, offensive_units)
     melee_count = sum(1 for u in offensive_units if u.get("_is_melee"))
     lunging_melee_count = sum(1 for u in offensive_units if u.get("_is_lunging_melee"))
     homing_count = sum(1 for u in offensive_units if u.get("_is_homing"))
@@ -723,6 +749,7 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "targetTracking": round(target_tracking, 1),
         "fcsAvg": round(fcs_avg, 1),
         "rangeSynergy": round(avg_synergy, 3),
+        "fcsRangeWarning": fcs_range_warning,
         "meleeCount": melee_count,
         "lungingMeleeCount": lunging_melee_count,
         "homingWeaponCount": homing_count,
@@ -808,14 +835,12 @@ def analyze_build(
     if stats.get("enShortfall"):
         issues.append({"severity": "error", "text": f"EN shortfall ({stats['enLoad']:,} / {stats['enOutput']:,}) — cannot sortie; upgrade Generator or Core EN Output Adj."})
 
-    # Weight class breakpoint
+    # Weight class breakpoint (only flag when actually inside the 75k-80k deadweight band)
     if stats.get("isDeadweight"):
         issues.append({
             "severity": "warn",
             "text": f"Inside the 75k–80k deadweight zone ({stats['totalWeight']:,}): large speed penalty without Heavyweight durability. Drop to ≤75,000 or go ≥80,000.",
         })
-    elif leg_type != "Tank":
-        strengths.append(f"Weight Class: {stats['weightClass']} ({stats['totalWeight']:,}) avoids the 75k–80k deadweight zone")
 
     # Firing stance check
     if stats.get("effectiveFiringStance", 0) >= 2:
@@ -828,24 +853,9 @@ def analyze_build(
 
     # FCS vs weapon range band
     if fcs and offensive:
-        non_homing = [u for u in offensive if not u.get("_is_homing") and not u.get("_is_melee")]
-        if non_homing:
-            avg_rng = sum(u.get("_range", 180.0) for u in non_homing) / len(non_homing)
-            if avg_rng < 140 and fcs["CloseRangeAssist"] < 55:
-                issues.append({
-                    "severity": "warn",
-                    "text": f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider OCELLUS / ABBOT / TALBOT.",
-                })
-            elif 140 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
-                issues.append({
-                    "severity": "warn",
-                    "text": f"Mid-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Medium Assist {fcs['MediumRangeAssist']} — consider P05 / WLT 001 / TALBOT.",
-                })
-            elif avg_rng >= 260 and fcs["LongRangeAssist"] < 50:
-                issues.append({
-                    "severity": "warn",
-                    "text": f"Long-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Long Assist {fcs['LongRangeAssist']} — consider VE-21A / VE-21B / WLT 001.",
-                })
+        fcs_warn = stats["fcsRangeWarning"] if "fcsRangeWarning" in stats else _fcs_range_warning(fcs, offensive)
+        if fcs_warn:
+            issues.append({"severity": "warn", "text": fcs_warn})
         if stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
             issues.append({
                 "severity": "tip",
