@@ -1376,7 +1376,7 @@ async function init() {
   startSaveWatcher();
 }
 
-if (typeof document !== "undefined") {
+if (typeof document !== "undefined" && typeof module === "undefined") {
   init().catch((err) => {
     $("saveStatus").textContent = "Initialization error: " + err.message;
     $("saveStatus").className = "status-pill warn";

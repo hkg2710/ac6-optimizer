@@ -1821,10 +1821,11 @@ class TestLogicAuditRegressions(unittest.TestCase):
             expected_dps = (shots * atk) / (full_oh_reload + (shots - 1) / rf)
             self.assertAlmostEqual(u["_dps"], expected_dps, delta=0.5)
 
-        # #3 optimize_builds clamps top_k directly
+        # #3 optimize_builds clamps top_k directly (and keeps fcsRangeWarning in returned stats)
         r0 = optimize_builds(DEMO_PRESETS["chapter1"]["owned"], top_k=0)
         self.assertIsNone(r0["error"])
         self.assertEqual(len(r0["builds"]), 1)
+        self.assertIn("fcsRangeWarning", r0["builds"][0]["stats"])
 
         # #4 TIAN-LAO (FirearmSpec=76) triggers diagnosis warning matching scoring threshold (< 80)
         self.assertEqual(LOW_FIREARM_SPEC_THRESHOLD, 80)

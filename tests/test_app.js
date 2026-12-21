@@ -48,8 +48,9 @@ function setupGlobals(storageData = {}) {
 }
 
 test("renderLoadBar shows real percentage above 100% while capping bar width", () => {
-  setupGlobals();
+  const { elements } = setupGlobals();
   const app = require("../static/app.js");
+  assert.equal(elements.get("saveStatus"), undefined);
   const html = app.renderLoadBar("Legs Load", 10800, 10000);
   assert.match(html, /\(108%\)/);
   assert.match(html, /width:100%/);

@@ -1268,8 +1268,7 @@ def optimize_builds(
 
     formatted = []
     for rank, (sc, b, st, aid) in enumerate(diverse, start=1):
-        # analyze_build recomputes FCS range warnings when owned_fcs is known, so skip extra recomputation here.
-        full_st = st if (owned_fcs is not None or "fcsRangeWarning" in st) else compute_ac_stats(b, os_t, _pre_normalized_os=True)
+        full_st = compute_ac_stats(b, os_t, _pre_normalized_os=True) if "fcsRangeWarning" not in st else st
         formatted.append({
             "rank": rank,
             "score": sc,
