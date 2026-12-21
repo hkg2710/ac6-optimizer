@@ -908,7 +908,8 @@
         "kinetic": 0.45,
         "energy": 0.1,
         "explosive": 0.45
-      }
+      },
+      "enemy_en_resist": -0.28
     },
     "tactical_summary": "Long mission packed with Combat Logs and Smart Cleaner. Bring enough ammo for the foundry and strong flight/hover to target the top smokestack."
   },
@@ -1035,7 +1036,8 @@
         "kinetic": 0.25,
         "energy": 0.45,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": -0.07
     },
     "tactical_summary": "Chapter 2 finale against Sea Spider. Rush Stagger in Phase 1 with Shotguns/Songbirds/Pile Bunker, and keep solid EN/Upward Speed to dodge and track Phase 2 in the air."
   },
@@ -1550,7 +1552,8 @@
         "kinetic": 0.5,
         "energy": 0.15,
         "explosive": 0.35
-      }
+      },
+      "enemy_en_resist": -0.07
     },
     "tactical_summary": "Head-on fight against Cataphract on flat ice. Close-range weapons (Shotgun, Gatling, Pile Bunker, Bazooka) punched straight into the front core shred it."
   },
@@ -2341,7 +2344,8 @@
         "kinetic": 0.25,
         "energy": 0.5,
         "explosive": 0.25
-      }
+      },
+      "enemy_en_resist": -0.07
     },
     "tactical_summary": "Long mission featuring both Iguazu and Enforcer indoors. Prioritize AP/Energy defense and close/mid-range Stagger; avoid vertical missiles clipping ceilings."
   },
@@ -2407,7 +2411,8 @@
         "kinetic": 0.3,
         "energy": 0.45,
         "explosive": 0.25
-      }
+      },
+      "enemy_en_resist": -0.07
     },
     "tactical_summary": "NG++ variant swapping Iguazu for the trickier Coldcall. Use a responsive close-range FCS and high Direct Hit combos."
   },
@@ -2874,7 +2879,8 @@
         "kinetic": 0.15,
         "energy": 0.55,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.21
     },
     "tactical_summary": "Infamous Chapter 4 boss CEL 240 (Ibis). Maximize reaction speed + Direct Hit punish for its short idle windows, or overwhelm it with a heavy quad-gun Tank."
   },

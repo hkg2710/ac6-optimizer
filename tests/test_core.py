@@ -1480,6 +1480,57 @@ class TestLogicAuditRegressions(unittest.TestCase):
         an_ok = analyze_build({**base_cqc, "fcs": "FC-006 ABBOT"}, st_abbot)
         self.assertFalse(any("deadweight" in s.lower() for s in an_ok["strengths"]))
 
+    def test_akimbo_range_mismatch_and_enemy_en_resist(self) -> None:
+        from backend.missions import get_mission, validate_missions_catalog
+        from backend.optimizer import score_build, _explain_build
+
+        self.assertEqual(validate_missions_catalog(), [])
+
+        base = {
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER",
+            "core": "VP-40S",
+            "arms": "VP-46S",
+            "legs": "NACHTREIHER/42E",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VE-20C",
+            "expansion": "ASSAULT ARMOR",
+        }
+        # Akimbo pistols (including Burst Handgun SAMPU) flagged properly and rewarded in score_build
+        st_akimbo = compute_ac_stats({**base, "rightArm": "HG-003 COQUILLETT", "leftArm": "MA-E-211 SAMPU"})
+        self.assertTrue(st_akimbo["akimboPistol"])
+        self.assertTrue(st_akimbo["akimboPair"])
+        self.assertFalse(st_akimbo["armRangeMismatch"])
+
+        # Mismatched direct-fire primary arm pair flagged; close gun + back hard-stance cannon is NOT flagged
+        st_mis = compute_ac_stats({**base, "rightArm": "WR-0777 SWEET SIXTEEN", "leftArm": "VE-66LRA"})
+        self.assertTrue(st_mis["armRangeMismatch"])
+        an_mis = analyze_build({**base, "rightArm": "WR-0777 SWEET SIXTEEN", "leftArm": "VE-66LRA"}, st_mis)
+        self.assertTrue(any("mismatched engagement ranges" in i["text"] for i in an_mis["issues"]))
+
+        st_punish = compute_ac_stats({**base, "rightArm": "SG-027 ZIMMERMAN", "leftArm": "HI-32: BU-TT/A", "rightBack": "VE-60SNA"})
+        self.assertFalse(st_punish["armRangeMismatch"])
+
+        # enemy_en_resist adjusts score for EN-heavy loadouts against CEL 240 vs Smart Cleaner
+        en_build = {**base, "legs": "VP-422", "core": "VP-40S", "rightArm": "VP-66LR", "leftArm": "VP-66LR"}
+        st_en = compute_ac_stats(en_build)
+        self.assertTrue(st_en["valid"], f"Expected valid EN build, got: {st_en}")
+        w = {"ap": 50, "speed": 65, "stagger": 80, "damage": 90, "en": 70, "stability": 55}
+        ibis = get_mission("ch4_reach_the_coral_convergence")
+        cleaner = get_mission("ch2_infiltrate_grid_086")
+        ibis_neutral = {**ibis, "score_profile": {**ibis["score_profile"], "enemy_en_resist": 0.0}}
+        clean_neutral = {**cleaner, "score_profile": {**cleaner["score_profile"], "enemy_en_resist": 0.0}}
+        sc_ibis = score_build(st_en, w, "pve_boss", "energy_spec", mission=ibis, use_mission_preset=True)
+        sc_ibis_0 = score_build(st_en, w, "pve_boss", "energy_spec", mission=ibis_neutral, use_mission_preset=True)
+        sc_clean = score_build(st_en, w, "pve_mission", "energy_spec", mission=cleaner, use_mission_preset=True)
+        sc_clean_0 = score_build(st_en, w, "pve_mission", "energy_spec", mission=clean_neutral, use_mission_preset=True)
+        self.assertLess(sc_ibis, sc_ibis_0)
+        self.assertGreater(sc_clean, sc_clean_0)
+        self.assertTrue(any("EN resistance" in r for r in _explain_build(en_build, st_en, "pve_boss", "energy_spec", mission=ibis)))
+        self.assertTrue(any("low EN defense" in r for r in _explain_build(en_build, st_en, "pve_mission", "energy_spec", mission=cleaner)))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

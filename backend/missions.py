@@ -78,7 +78,12 @@ def validate_missions_catalog() -> list[str]:
             if pname not in valid_parts:
                 errors.append(f"Unknown part '{pname}' referenced on {mid}")
 
-        db = (m.get("score_profile") or {}).get("defense_bias") or {}
+        sp = m.get("score_profile") or {}
+        if "enemy_en_resist" in sp:
+            en_res = sp["enemy_en_resist"]
+            if not isinstance(en_res, (int, float)) or not (-0.5 <= en_res <= 0.5):
+                errors.append(f"Invalid enemy_en_resist on {mid}: {en_res}")
+        db = sp.get("defense_bias") or {}
         if set(db.keys()) != {"kinetic", "energy", "explosive"}:
             errors.append(f"Invalid defense_bias keys on {mid}: {list(db.keys())}")
         elif not (0.95 <= sum(db.values()) <= 1.05):

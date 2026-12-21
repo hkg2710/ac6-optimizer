@@ -7,6 +7,8 @@ from typing import Any
 
 from .missions import get_mission, summarize_mission
 from .stats import (
+    AKIMBO_PAIR_DESCS,
+    AKIMBO_PISTOL_DESCS,
     ALL_SLOTS,
     CATALOG,
     FRAME_SLOTS,
@@ -273,6 +275,11 @@ def score_build(
         over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"]) - 1.0)
         adj -= 0.035 * over_ratio
 
+    if stats.get("akimboPair"):
+        adj += 0.035 if stats.get("akimboPistol") else 0.02
+    if stats.get("armRangeMismatch"):
+        adj -= 0.035
+
     # 6. Mission-specific profile vs user-selected preset (avoid double-stacking)
     if mission:
         sp = mission.get("score_profile") or {}
@@ -328,6 +335,10 @@ def score_build(
             tank_pen = float(sp.get("tank_penalty", 0.0))
             if tank_pen > 0.0 and is_tank and eff_boost < 325.0:
                 adj -= tank_pen
+
+            en_res = float(sp.get("enemy_en_resist", 0.0))
+            if en_res != 0.0:
+                adj -= 0.25 * en_res * stats.get("enWeaponRatio", 0.0)
 
             if archetype_id:
                 pref_archs = mission.get("preferred_archetypes") or []
@@ -446,6 +457,11 @@ def _explain_build(
                 reasons.append(f"Enough ammo for a long mission{aoe_txt}")
         if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
             reasons.append("Strong vertical/hover mobility for aerial terrain")
+        en_res = float(sp.get("enemy_en_resist", 0.0))
+        if en_res <= -0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+            reasons.append(f"Energy weapons exploit {boss_name}'s low EN defense")
+        elif en_res >= 0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+            reasons.append(f"Note: {boss_name} has higher EN resistance — mixing Kinetic/Explosive helps")
     elif stats["maxPAInterference"] >= 200 and preset_id == "pve_shield":
         reasons.append(f"Fast Pulse Shield break (PA Interference {stats['maxPAInterference']:.0f})")
 
@@ -695,8 +711,8 @@ def _unit_quick_score(
         elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score += 35.0
         elif u.get("_range_band") == "close":
-            # Solo handguns shine akimbo; keep single-handgun affinity modest vs shotguns/SMGs
-            if desc == "Handgun":
+            # Solo pistols shine akimbo; keep single-pistol affinity modest vs shotguns/SMGs
+            if desc in AKIMBO_PISTOL_DESCS:
                 score += 32.0 + 0.06 * u["_acc_ips"]
             else:
                 score += 55.0 + 0.08 * u["_acc_ips"]
@@ -987,9 +1003,25 @@ def _generate_weapon_loadouts(
                         s += 30.0
                     elif u["_acc_ips"] >= 160 and any(pu.get("_dh_adj", 100.0) >= 190.0 for pu in prev_units):
                         s += 30.0
-                    # Akimbo handguns compound stagger cadence; reliable mid rifles pair cleanly with lunging melee
-                    if slot == "leftArm" and u.get("Description") == "Handgun" and combo and CATALOG.get("Unit", combo[0]).get("Description") == "Handgun":
-                        s += 30.0
+                    # Akimbo pairs compound stagger cadence; penalize mismatched direct-fire arm guns
+                    if slot == "leftArm" and combo:
+                        ra_u = CATALOG.get("Unit", combo[0])
+                        ra_desc = ra_u.get("Description") or ""
+                        la_desc = u.get("Description") or ""
+                        if la_desc in AKIMBO_PISTOL_DESCS and ra_desc in AKIMBO_PISTOL_DESCS:
+                            s += 30.0
+                        elif la_desc in AKIMBO_PAIR_DESCS and la_desc == ra_desc:
+                            s += 16.0
+                        elif (
+                            ra_u["Name"] != "(NOTHING)"
+                            and not ra_u.get("_is_shield") and not u.get("_is_shield")
+                            and not ra_u.get("_is_melee") and not u.get("_is_melee")
+                            and not ra_u.get("_is_homing") and not u.get("_is_homing")
+                            and not ra_u.get("_has_hard_stance") and not u.get("_has_hard_stance")
+                            and ra_u.get("_range", 0.0) > 0.0 and u.get("_range", 0.0) > 0.0
+                            and abs(ra_u["_range"] - u["_range"]) >= 120.0
+                        ):
+                            s -= 14.0
                     if u.get("Description") in _MID_RIFLE_DESCS and any(pu.get("_is_lunging_melee") for pu in prev_units):
                         s += 18.0
                     elif u.get("_is_lunging_melee") and any(pu.get("Description") in _MID_RIFLE_DESCS for pu in prev_units):

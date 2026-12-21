@@ -36,6 +36,9 @@ SINGLE_BULLET_RAPID_FIRE_UNITS = {
     "MA-J-201 RANSETSU-AR",
 }
 
+AKIMBO_PISTOL_DESCS = ("Handgun", "Burst Handgun")
+AKIMBO_PAIR_DESCS = ("Shotgun", "Machine Gun", "Burst Machine Gun")
+
 BOOST_BP = [(4.0, 1.0), (6.25, 0.925), (7.5, 0.85), (8.0, 0.775), (12.0, 0.65)]
 QB_BP = [(4.0, 1.0), (6.25, 0.9), (7.5, 0.85), (8.0, 0.8), (12.0, 0.7)]
 OVERWEIGHT_BP = [(1.0, 1.0), (1.05, 0.95), (1.1, 0.8), (1.3, 0.75), (1.5, 0.7)]
@@ -653,6 +656,21 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
 
     ranged_vals = [u.get("_range", 0.0) for u in offensive_units if not u.get("_is_melee") and not u.get("_is_homing") and u.get("_range", 0.0) > 0]
     avg_weapon_range = sum(ranged_vals) / len(ranged_vals) if ranged_vals else 0.0
+    ra, la = units[0], units[1]
+    ra_desc = ra.get("Description") or ""
+    la_desc = la.get("Description") or ""
+    akimbo_pistol = ra_desc in AKIMBO_PISTOL_DESCS and la_desc in AKIMBO_PISTOL_DESCS
+    akimbo_pair = akimbo_pistol or (ra_desc in AKIMBO_PAIR_DESCS and la_desc == ra_desc)
+    arm_direct = [
+        u for u in (ra, la)
+        if u["Name"] != "(NOTHING)"
+        and not u.get("_is_shield")
+        and not u.get("_is_melee")
+        and not u.get("_is_homing")
+        and not u.get("_has_hard_stance")
+        and u.get("_range", 0.0) > 0.0
+    ]
+    arm_range_mismatch = len(arm_direct) == 2 and abs(arm_direct[0]["_range"] - arm_direct[1]["_range"]) >= 120.0
     max_pa_interference = max((u.get("_pa_interference", 0.0) for u in offensive_units), default=0.0)
     pa_weapon_count = sum(1 for u in offensive_units if u.get("_pa_interference", 0.0) >= 200.0)
 
@@ -750,6 +768,9 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "fcsAvg": round(fcs_avg, 1),
         "rangeSynergy": round(avg_synergy, 3),
         "fcsRangeWarning": fcs_range_warning,
+        "akimboPistol": akimbo_pistol,
+        "akimboPair": akimbo_pair,
+        "armRangeMismatch": arm_range_mismatch,
         "meleeCount": melee_count,
         "lungingMeleeCount": lunging_melee_count,
         "homingWeaponCount": homing_count,
@@ -950,6 +971,14 @@ def analyze_build(
             "severity": "tip",
             "text": "Multiple low-ammo weapons — great for short boss fights, but may run dry on long missions.",
         })
+
+    if stats.get("armRangeMismatch"):
+        issues.append({
+            "severity": "tip",
+            "text": "Primary arm weapons have mismatched engagement ranges — pairing closer-range guns improves FCS and arm synergy.",
+        })
+    elif stats.get("akimboPair"):
+        strengths.append("Akimbo arm pairing boosts stagger/burst cadence")
 
     return {
         "archetype": archetype,
