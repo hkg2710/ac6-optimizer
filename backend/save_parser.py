@@ -100,7 +100,7 @@ def _extract_user_data0(buf: bytes) -> tuple[bytes, bool]:
 
     entry_offset = 0x40
     size, data_off = struct.unpack_from("<qI", buf, entry_offset + 8)
-    if size <= 0 or data_off < 0 or data_off + size > len(buf):
+    if size <= 0 or data_off < 0x60 or data_off + size > len(buf):
         raise ValueError("USER_DATA000 offset/size exceeds file bounds.")
     raw = buf[data_off : data_off + size]
     pt = _decrypt_entry(raw)

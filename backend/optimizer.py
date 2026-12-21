@@ -32,6 +32,7 @@ from .stats import (
     analyze_build,
     classify_archetype,
     compute_ac_stats,
+    is_arm_range_mismatch,
     normalize_os_tuning,
 )
 
@@ -356,15 +357,7 @@ def _generate_weapon_loadouts(
                             s += 30.0
                         elif la_desc in AKIMBO_PAIR_DESCS and la_desc == ra_desc:
                             s += 16.0
-                        elif (
-                            ra_u["Name"] != "(NOTHING)"
-                            and not ra_u.get("_is_shield") and not u.get("_is_shield")
-                            and not ra_u.get("_is_melee") and not u.get("_is_melee")
-                            and not ra_u.get("_is_homing") and not u.get("_is_homing")
-                            and not ra_u.get("_has_hard_stance") and not u.get("_has_hard_stance")
-                            and ra_u.get("_range", 0.0) > 0.0 and u.get("_range", 0.0) > 0.0
-                            and abs(ra_u["_range"] - u["_range"]) >= 120.0
-                        ):
+                        elif is_arm_range_mismatch(ra_u, u):
                             s -= 14.0
                     if u.get("Description") in _MID_RIFLE_DESCS and any(pu.get("_is_lunging_melee") for pu in prev_units):
                         s += 18.0
@@ -792,6 +785,61 @@ def _canonicalize_bay_arms(
     return (w[0], w[1], w[2], w[3])
 
 
+def _recover_valid_seed(
+    weapons: tuple[str, str, str, str],
+    leg: str,
+    b_list: list[str],
+    sel: dict[str, list[str]],
+    cg_seeds: list[tuple[str, str]],
+    exp_name: str,
+    heads_light: list[str],
+    arms_light: list[str],
+    cores_out: list[str],
+    cores_light: list[str],
+    gens_out: list[str],
+    eval_build: Any,
+) -> tuple[float, dict[str, str | None], dict[str, Any]] | None:
+    """Find the first feasible frame/inner seed when default seeds are overburdened or short on EN."""
+    b_low_en = min(b_list, key=lambda b: (CATALOG.get("Booster", b).get("ENLoad", 0.0), CATALOG.get("Booster", b).get("Weight", 0.0)))
+    f_low_en = min(sel["fcs"], key=lambda f: (CATALOG.get("FCS", f).get("ENLoad", 0.0), CATALOG.get("FCS", f).get("Weight", 0.0)))
+    h_low_en = min(sel["head"], key=lambda h: (CATALOG.get("Head", h).get("ENLoad", 0.0), CATALOG.get("Head", h).get("Weight", 0.0)))
+    a_low_en = min(sel["arms"], key=lambda a: (CATALOG.get("Arms", a).get("ENLoad", 0.0), CATALOG.get("Arms", a).get("Weight", 0.0)))
+    b_tries = list(dict.fromkeys((b_list[0], b_low_en)))
+    f_tries = list(dict.fromkeys((sel["fcs"][0], f_low_en)))
+    h_tries = list(dict.fromkeys((heads_light[0], h_low_en)))
+    a_tries = list(dict.fromkeys((sel["arms"][0], arms_light[0], a_low_en)))
+    rec_seed: dict[str, str | None] = {
+        "rightArm": weapons[0],
+        "leftArm": weapons[1],
+        "rightBack": weapons[2],
+        "leftBack": weapons[3],
+        "head": h_tries[0],
+        "core": cores_out[0],
+        "arms": sel["arms"][0],
+        "legs": leg,
+        "booster": b_list[0],
+        "fcs": sel["fcs"][0],
+        "generator": gens_out[0],
+        "expansion": exp_name,
+    }
+    for g_try in dict.fromkeys([cg_seeds[0][1]] + gens_out):
+        for c_try in dict.fromkeys([cg_seeds[0][0], cores_out[0]] + cores_light[:2]):
+            for a_try in a_tries:
+                for h_try in h_tries:
+                    for b_try in b_tries:
+                        for f_try in f_tries:
+                            rec_seed["generator"] = g_try
+                            rec_seed["core"] = c_try
+                            rec_seed["arms"] = a_try
+                            rec_seed["head"] = h_try
+                            rec_seed["booster"] = b_try
+                            rec_seed["fcs"] = f_try
+                            ev = eval_build(rec_seed)
+                            if ev is not None and ev[1]["valid"]:
+                                return (ev[0], rec_seed, ev[1])
+    return None
+
+
 def _optimize_frame_for_weapons(
     weapons: tuple[str, str, str, str],
     cands: dict[str, list[str]],
@@ -901,59 +949,13 @@ def _optimize_frame_for_weapons(
                 valid_seeds.append((ev[0], seed, ev[1]))
 
         if not valid_seeds:
-            # Try recovering feasibility with high-OutputAdj/light core, lightest/lowest-EN head & arms, higher-output/light gen, or low-EN booster/FCS
-            b_low_en = min(b_list, key=lambda b: (CATALOG.get("Booster", b).get("ENLoad", 0.0), CATALOG.get("Booster", b).get("Weight", 0.0)))
-            f_low_en = min(sel["fcs"], key=lambda f: (CATALOG.get("FCS", f).get("ENLoad", 0.0), CATALOG.get("FCS", f).get("Weight", 0.0)))
-            h_low_en = min(sel["head"], key=lambda h: (CATALOG.get("Head", h).get("ENLoad", 0.0), CATALOG.get("Head", h).get("Weight", 0.0)))
-            a_low_en = min(sel["arms"], key=lambda a: (CATALOG.get("Arms", a).get("ENLoad", 0.0), CATALOG.get("Arms", a).get("Weight", 0.0)))
-            b_tries = list(dict.fromkeys((b_list[0], b_low_en)))
-            f_tries = list(dict.fromkeys((sel["fcs"][0], f_low_en)))
-            h_tries = list(dict.fromkeys((heads_light[0], h_low_en)))
-            a_tries = list(dict.fromkeys((sel["arms"][0], arms_light[0], a_low_en)))
-            rec_seed: dict[str, str | None] = {
-                "rightArm": weapons[0],
-                "leftArm": weapons[1],
-                "rightBack": weapons[2],
-                "leftBack": weapons[3],
-                "head": h_tries[0],
-                "core": cores_out[0],
-                "arms": sel["arms"][0],
-                "legs": leg,
-                "booster": b_list[0],
-                "fcs": sel["fcs"][0],
-                "generator": gens_out[0],
-                "expansion": exp_name,
-            }
-            recovered = False
-            for g_try in dict.fromkeys([cg_seeds[0][1]] + gens_out):
-                for c_try in dict.fromkeys([cg_seeds[0][0], cores_out[0]] + cores_light[:2]):
-                    for a_try in a_tries:
-                        for h_try in h_tries:
-                            for b_try in b_tries:
-                                for f_try in f_tries:
-                                    rec_seed["generator"] = g_try
-                                    rec_seed["core"] = c_try
-                                    rec_seed["arms"] = a_try
-                                    rec_seed["head"] = h_try
-                                    rec_seed["booster"] = b_try
-                                    rec_seed["fcs"] = f_try
-                                    ev = eval_build(rec_seed)
-                                    if ev is not None and ev[1]["valid"]:
-                                        valid_seeds.append((ev[0], rec_seed, ev[1]))
-                                        recovered = True
-                                        break
-                                if recovered:
-                                    break
-                            if recovered:
-                                break
-                        if recovered:
-                            break
-                    if recovered:
-                        break
-                if recovered:
-                    break
-            if not valid_seeds:
+            recovered = _recover_valid_seed(
+                weapons, leg, b_list, sel, cg_seeds, exp_name,
+                heads_light, arms_light, cores_out, cores_light, gens_out, eval_build,
+            )
+            if recovered is None:
                 continue
+            valid_seeds.append(recovered)
 
         valid_seeds.sort(key=lambda x: x[0], reverse=True)
         opt_slots: list[tuple[str, list[str]]] = [
@@ -1041,8 +1043,7 @@ def _build_diff_count(a: dict[str, str | None], b: dict[str, str | None]) -> int
     b_r = {b.get("rightArm"), b.get("rightBack")}
     a_l = {a.get("leftArm"), a.get("leftBack")}
     b_l = {b.get("leftArm"), b.get("leftBack")}
-    diff = len(a_r ^ b_r) // 2 + (1 if len(a_r ^ b_r) % 2 else 0)
-    diff += len(a_l ^ b_l) // 2 + (1 if len(a_l ^ b_l) % 2 else 0)
+    diff = (len(a_r ^ b_r) + 1) // 2 + (len(a_l ^ b_l) + 1) // 2
     diff += sum(a.get(s) != b.get(s) for s in FRAME_SLOTS + INNER_SLOTS)
     return diff
 
@@ -1149,6 +1150,7 @@ def optimize_builds(
     archetype: str | None = None,
 ) -> dict[str, Any]:
     """Run archetype-aware PvE optimization and return Top K diverse builds + analysis."""
+    top_k = max(1, min(10, top_k))
     eff_preset, weights, mission = _resolve_mission_context(preset_id, custom_weights, mission_id, use_mission_preset)
     mission_summary = summarize_mission(mission) if mission else None
     os_t = normalize_os_tuning(os_tuning)

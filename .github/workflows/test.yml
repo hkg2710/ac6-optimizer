@@ -27,4 +27,6 @@ jobs:
           python -m compileall -q backend tests
           node --check static/app.js
       - name: Run unit tests
-        run: python -m unittest tests/test_core.py -v
+        run: |
+          node --test tests/test_app.js
+          python -m unittest tests/test_core.py -v

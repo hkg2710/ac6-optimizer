@@ -37,10 +37,9 @@ GitHub Actions automatically runs this suite on pushes and pull requests.
 If you're looking for a concrete place to jump in:
 
 1. **OS Tuning (`OsReinforce`) save decoding:** Documenting and verifying the 80-byte `OsReinforce` layout in `AC60000.sl2` so OS damage bonuses and `Core Expansion` unlocks can be auto-detected accurately.
-2. **COAM prices & shop unlock progression:** Adding part costs and chapter unlock availability so the **Worthwhile Upgrades** tab only recommends parts you can actually buy right now.
-3. **Mission progression flags & tactics tuning:** Expanding verified `.sl2` progression flags and refining `data/missions.json` weights/archetypes (especially NG+ / NG++ missions).
-4. **Stat formula verification:** Double-checking edge-case weapons and patch 1.09 mechanics against in-game Garage numbers.
-5. **UI/UX & accessibility polish:** Improving readability, keyboard navigation, or mobile/narrow-window layout in `static/`.
+2. **Mission progression flags & tactics tuning:** Expanding verified `.sl2` progression flags and refining `data/missions.json` weights/archetypes (especially NG+ / NG++ missions).
+3. **Stat formula verification:** Double-checking edge-case weapons and patch 1.09 mechanics against in-game Garage numbers.
+4. **UI/UX & accessibility polish:** Improving readability, keyboard navigation, or mobile/narrow-window layout in `static/`.
 
 ## Pull Request Workflow
 

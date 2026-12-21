@@ -110,7 +110,7 @@ The test suite covers patch 1.09 formulas, Tank/booster rules, `EN Shortfall`/`O
 ## Known Limitations
 
 - **OS Tuning & Core Expansions**: The exact byte ordering of the 20 OS skills inside the `OsReinforce` section (80 bytes) still needs verification with a non-zero `.sl2` save. Because of this, `Core Expansion` unlocks and OS damage sliders are not auto-parsed from `.sl2`; the UI prompts you to set them manually when OS data is present.
-- **Heuristic Optimization**: The optimizer uses beam search + coordinate ascent for fast interactive results (~200–700 ms on full 231-part catalogs) rather than exhaustive global search.
+- **Heuristic Optimization**: The optimizer uses beam search + coordinate ascent for fast interactive results (~290–560 ms on full 231-part catalogs, ~770 ms for upgrade scans) rather than exhaustive global search.
 - **Mission Flag Coverage**: Some progression flags in `.sl2` are still mapped heuristically, falling back to owned-part inference when uncertain.
 
 ---

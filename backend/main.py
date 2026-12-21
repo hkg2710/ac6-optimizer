@@ -9,6 +9,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from .missions import MISSIONS_LIST, summarize_mission
 from .optimizer import ARCHETYPES, PRESETS, optimize_builds
@@ -220,7 +221,7 @@ async def api_upload_save(file: UploadFile = File(...)) -> dict[str, Any]:
     if len(buf) > max_bytes:
         raise HTTPException(status_code=400, detail="File too large (> 100 MB).")
     try:
-        return parse_save_bytes(buf, source_label=file.filename or "uploaded.sl2")
+        return await run_in_threadpool(parse_save_bytes, buf, source_label=file.filename or "uploaded.sl2")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -257,7 +258,7 @@ def api_optimize(req: OptimizeRequest) -> dict[str, Any]:
         leg_types=req.leg_types,
         os_tuning=req.os_tuning,
         current_build=req.current_build,
-        top_k=max(1, min(10, req.top_k)),
+        top_k=req.top_k,
         mission_id=req.mission_id,
         use_mission_preset=req.use_mission_preset,
         archetype=req.archetype,
