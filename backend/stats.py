@@ -38,6 +38,7 @@ SINGLE_BULLET_RAPID_FIRE_UNITS = {
 
 AKIMBO_PISTOL_DESCS = ("Handgun", "Burst Handgun")
 AKIMBO_PAIR_DESCS = ("Shotgun", "Machine Gun", "Burst Machine Gun")
+LOW_FIREARM_SPEC_THRESHOLD = 80
 
 BOOST_BP = [(4.0, 1.0), (6.25, 0.925), (7.5, 0.85), (8.0, 0.775), (12.0, 0.65)]
 QB_BP = [(4.0, 1.0), (6.25, 0.9), (7.5, 0.85), (8.0, 0.8), (12.0, 0.7)]
@@ -182,8 +183,8 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             if heat_per_shot > 0:
                 oh_delay = float(u.get("OverheatCoolingDelay") or cool_delay)
                 oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
-                mag_size = max(bullet_group, (math.ceil(1000.0 / heat_per_shot) - 1) * bullet_group)
-                reload_time = oh_delay + heat_per_shot * (mag_size / bullet_group) / (cool * oh_scale)
+                mag_size = max(bullet_group, math.ceil(1000.0 / heat_per_shot) * bullet_group)
+                reload_time = oh_delay + 1000.0 / (cool * oh_scale)
             elif heat <= 0.0:
                 # Orbits (ORBT, HUXLEY): EquipParamWeapon gives exact overheat delay (1.6s) & cooling scale (85%), but omits ATKHeatBuildup; use ~4.5s active burst.
                 active_time = 4.5
@@ -566,6 +567,21 @@ def _compute_range_synergy(
     return 0.75 + 0.003 * assist, 1.25
 
 
+def is_arm_range_mismatch(ra: dict[str, Any], la: dict[str, Any]) -> bool:
+    """Return True when both arms hold non-homing, non-melee direct-fire guns with ranges >= 120m apart."""
+    for u in (ra, la):
+        if (
+            u["Name"] == "(NOTHING)"
+            or u.get("_is_shield")
+            or u.get("_is_melee")
+            or u.get("_is_homing")
+            or u.get("_has_hard_stance")
+            or u.get("_range", 0.0) <= 0.0
+        ):
+            return False
+    return abs(ra["_range"] - la["_range"]) >= 120.0
+
+
 def compute_ac_stats(
     build: dict[str, str | None],
     os_tuning: dict[str, Any] | None = None,
@@ -616,6 +632,13 @@ def compute_ac_stats(
     overburdened = legs_load > legs_load_limit
     arms_overburdened = arms_load > arms_load_limit
     en_shortfall = total_en_load > en_output
+    if _skip_warnings and (overburdened or arms_overburdened or en_shortfall):
+        return {
+            "valid": False,
+            "overburdened": overburdened,
+            "armsOverburdened": arms_overburdened,
+            "enShortfall": en_shortfall,
+        }
 
     ap = head["AP"] + core["AP"] + arms["AP"] + legs["AP"]
     def_k = head["AntiKineticDefense"] + core["AntiKineticDefense"] + arms["AntiKineticDefense"] + legs["AntiKineticDefense"]
@@ -721,8 +744,6 @@ def compute_ac_stats(
     charge_stance_count = 0
     max_pa_interference = 0.0
     pa_weapon_count = 0
-    ranged_sum = 0.0
-    ranged_cnt = 0
     syn_weighted = 0.0
     syn_w_sum = 0.0
     band_close = 0.0
@@ -804,11 +825,6 @@ def compute_ac_stats(
             tr = u.get("TotalRounds") or 0
             if tr > 0:
                 total_ammo_cost += int(u.get("_bullet_cost", 0)) * int(tr)
-            if not is_homing:
-                rng = u.get("_range", 0.0)
-                if rng > 0.0:
-                    ranged_sum += rng
-                    ranged_cnt += 1
         b = u.get("_range_band", "mid")
         bw = u_dps + u_acc
         if b == "close" or b == "melee":
@@ -827,29 +843,12 @@ def compute_ac_stats(
     is_tetra = leg_type == "Tetrapod"
     effective_firing_stance = 0 if (is_tank or is_tetra) else hard_stance_count
 
-    avg_weapon_range = (ranged_sum / ranged_cnt) if ranged_cnt > 0 else 0.0
     ra, la = units[0], units[1]
     ra_desc = ra.get("Description") or ""
     la_desc = la.get("Description") or ""
     akimbo_pistol = ra_desc in AKIMBO_PISTOL_DESCS and la_desc in AKIMBO_PISTOL_DESCS
     akimbo_pair = akimbo_pistol or (ra_desc in AKIMBO_PAIR_DESCS and la_desc == ra_desc)
-    ra_direct = (
-        ra["Name"] != "(NOTHING)"
-        and not ra.get("_is_shield")
-        and not ra.get("_is_melee")
-        and not ra.get("_is_homing")
-        and not ra.get("_has_hard_stance")
-        and ra.get("_range", 0.0) > 0.0
-    )
-    la_direct = (
-        la["Name"] != "(NOTHING)"
-        and not la.get("_is_shield")
-        and not la.get("_is_melee")
-        and not la.get("_is_homing")
-        and not la.get("_has_hard_stance")
-        and la.get("_range", 0.0) > 0.0
-    )
-    arm_range_mismatch = ra_direct and la_direct and abs(ra["_range"] - la["_range"]) >= 120.0
+    arm_range_mismatch = is_arm_range_mismatch(ra, la)
 
     en_weapon_ratio = (en_spec_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
 
@@ -915,7 +914,6 @@ def compute_ac_stats(
         "enOutput": round(en_output),
         "enLoad": round(total_en_load),
         "enSupplyEfficiency": round(en_supply_eff),
-        "enRechargeDelay": round(en_recharge_delay, 2),
         "enRedlineDelay": round(en_redline_delay, 2),
         "fullRechargeTime": round(full_recharge, 2),
         "generatorType": gen.get("GeneratorType", ""),
@@ -923,7 +921,6 @@ def compute_ac_stats(
         "enFirearmSpec": round(gen.get("EnergyFirearmSpec", 100)),
         "coreOutputAdj": round(core.get("GeneratorOutputAdj", 100)),
         "coreSupplyAdj": round(core.get("GeneratorSupplyAdj", 100)),
-        "coreBoosterEffAdj": round(core.get("BoosterEfficiencyAdj", 100)),
         "armsMeleeSpec": round(arms.get("MeleeSpecialization", 100)),
         "armsFirearmSpec": round(arms.get("FirearmSpecialization", 100)),
         "armsRecoilControl": round(arms.get("RecoilControl", 100)),
@@ -966,7 +963,6 @@ def compute_ac_stats(
         "enWeaponRatio": round(en_weapon_ratio, 2),
         "recoilLoad": round(recoil_load, 1),
         "primaryRangeBand": primary_band,
-        "avgWeaponRange": round(avg_weapon_range, 1),
         "maxPAInterference": round(max_pa_interference, 0),
         "paWeaponCount": pa_weapon_count,
         "expansion": exp_name,
@@ -1134,7 +1130,7 @@ def analyze_build(
         })
 
     non_melee_firearms = sum(1 for u in offensive if not u.get("_is_melee") and not u.get("_is_homing"))
-    if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < 75 and (
+    if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < LOW_FIREARM_SPEC_THRESHOLD and (
         stats.get("lungingMeleeCount", 0) == 0 or stats.get("primaryRangeBand") in ("mid", "long")
     ):
         issues.append({

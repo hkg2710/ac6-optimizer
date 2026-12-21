@@ -6,7 +6,7 @@ import math
 from typing import Any
 
 from .missions import get_mission
-from .stats import AKIMBO_PISTOL_DESCS, CATALOG, UNIT_SLOTS
+from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, UNIT_SLOTS
 
 _MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
 
@@ -246,7 +246,7 @@ def score_build(
         0,
         stats["equippedUnitCount"] - stats.get("meleeCount", 0) - stats.get("homingWeaponCount", 0) - stats.get("shieldCount", 0),
     )
-    if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < 80:
+    if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < LOW_FIREARM_SPEC_THRESHOLD:
         # Low Firearm Spec arms (BASHO 53, WRECKER 26) hurt tracking whenever ranged guns/lasers do the work
         if stats.get("primaryRangeBand") in ("mid", "long") or is_en_focused:
             adj -= 0.10

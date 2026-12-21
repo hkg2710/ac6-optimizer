@@ -797,12 +797,24 @@ class TestAPI(unittest.TestCase):
             asyncio.run(api_upload_save(UploadFile(filename="bad.sl2", file=io.BytesIO(b"INVALID"))))
         self.assertEqual(bad_up.exception.status_code, 400)
 
-        with self.assertRaises(HTTPException) as ctx:
-            api_check_save(r"C:\Windows\System32\drivers\etc\hosts")
-        self.assertIn(ctx.exception.status_code, (403, 404))
-        with self.assertRaises(HTTPException) as ctx2:
-            api_load_save(r"C:\Windows\System32\drivers\etc\hosts")
-        self.assertIn(ctx2.exception.status_code, (403, 404))
+        class _OversizedUpload:
+            filename = "huge.sl2"
+            async def read(self, n: int) -> bytes:
+                return b"\x00" * n
+
+        with self.assertRaises(HTTPException) as big_up:
+            asyncio.run(api_upload_save(_OversizedUpload()))  # type: ignore[arg-type]
+        self.assertEqual(big_up.exception.status_code, 400)
+
+        from unittest.mock import patch
+        fake_save = [{"path": str(Path(__file__).resolve()), "steam_id": "0", "size": 1, "mtime": 1.0}]
+        with patch("backend.main.discover_save_files", return_value=fake_save):
+            with self.assertRaises(HTTPException) as ctx:
+                api_check_save(r"C:\Windows\System32\drivers\etc\hosts")
+            self.assertEqual(ctx.exception.status_code, 403)
+            with self.assertRaises(HTTPException) as ctx2:
+                api_load_save(r"C:\Windows\System32\drivers\etc\hosts")
+            self.assertEqual(ctx2.exception.status_code, 403)
 
     def test_mission_api_endpoints(self) -> None:
         from backend.main import OptimizeRequest, UpgradesRequest, api_get_demo, api_optimize, api_upgrades, get_meta
@@ -1787,6 +1799,61 @@ class TestLogicAuditRegressions(unittest.TestCase):
         # Tank legs expose non-zero meleeBoost from legs MeleeAttackThrust
         tank_b = {**DEMO_PRESETS["full"]["equipped"], "legs": "LG-022T BORNEMISSZA", "booster": "(NOTHING)"}
         self.assertGreater(compute_ac_stats(tank_b)["meleeBoost"], 0.0)
+
+    def test_ponytail_audit_review_fixes(self) -> None:
+        import math
+        from backend.save_parser import _extract_user_data0
+        from backend.stats import CATALOG, LOW_FIREARM_SPEC_THRESHOLD, analyze_build, compute_ac_stats, is_arm_range_mismatch
+
+        # #2 Overheat reload uses consistent full-overheat cycle matching ReloadTimeOverheat
+        for name in ("VE-60LCA", "FASAN/60E", "VE-66LRB", "IA-C01W1: NEBULA"):
+            u = CATALOG.get("Unit", name)
+            rf = float(u["RapidFire"])
+            cool = float(u["Cooling"])
+            cd = float(u["CoolingDelay"])
+            hps = float(u["ATKHeatBuildup"]) - max(0.0, 1.0 / rf - cd) * cool
+            oh_delay = float(u["OverheatCoolingDelay"])
+            oh_scale = float(u["OverheatCoolingScale"])
+            shots = math.ceil(1000.0 / hps)
+            full_oh_reload = oh_delay + 1000.0 / (cool * oh_scale)
+            self.assertAlmostEqual(full_oh_reload, float(u["ReloadTimeOverheat"]), delta=0.25)
+            atk = float(u["AttackPower"][0]) * float(u["AttackPower"][1]) if isinstance(u["AttackPower"], list) else float(u["AttackPower"])
+            expected_dps = (shots * atk) / (full_oh_reload + (shots - 1) / rf)
+            self.assertAlmostEqual(u["_dps"], expected_dps, delta=0.5)
+
+        # #3 optimize_builds clamps top_k directly
+        r0 = optimize_builds(DEMO_PRESETS["chapter1"]["owned"], top_k=0)
+        self.assertIsNone(r0["error"])
+        self.assertEqual(len(r0["builds"]), 1)
+
+        # #4 TIAN-LAO (FirearmSpec=76) triggers diagnosis warning matching scoring threshold (< 80)
+        self.assertEqual(LOW_FIREARM_SPEC_THRESHOLD, 80)
+        tian_lao_b = {**DEMO_PRESETS["midgame"]["equipped"], "arms": "DF-AR-09 TIAN-LAO", "leftArm": "RF-024 TURNER"}
+        tl_st = compute_ac_stats(tian_lao_b)
+        tl_an = analyze_build(tian_lao_b, tl_st)
+        self.assertTrue(any("Firearm Spec" in it["text"] for it in tl_an["issues"]))
+
+        # #6 Invalid fast-path returns early without offensive/derived keys
+        heavy_bad = {**DEMO_PRESETS["chapter1"]["equipped"], "generator": "AG-J-098 JOSO", "rightBack": "VE-60LCA", "leftBack": "VE-60LCA"}
+        bad_fast = compute_ac_stats(heavy_bad, _skip_warnings=True)
+        self.assertFalse(bad_fast["valid"])
+        self.assertNotIn("dps", bad_fast)
+
+        # #9 Shared arm-range-mismatch helper & #10 unused keys removed
+        self.assertTrue(is_arm_range_mismatch(CATALOG.get("Unit", "WR-0777 SWEET SIXTEEN"), CATALOG.get("Unit", "VE-66LRA")))
+        self.assertFalse(is_arm_range_mismatch(CATALOG.get("Unit", "SG-027 ZIMMERMAN"), CATALOG.get("Unit", "PB-033M ASHMEAD")))
+        ok_st = compute_ac_stats(DEMO_PRESETS["chapter1"]["equipped"])
+        for dead_key in ("enRechargeDelay", "coreBoosterEffAdj", "avgWeaponRange"):
+            self.assertNotIn(dead_key, ok_st)
+
+        # #17 Reject BND4 data_off overlapping the header (< 0x60)
+        import struct
+        buf = bytearray(0x80)
+        buf[:4] = b"BND4"
+        struct.pack_into("<i", buf, 0x0C, 1)
+        struct.pack_into("<qI", buf, 0x40 + 8, 0x20, 0x20)
+        with self.assertRaises(ValueError):
+            _extract_user_data0(bytes(buf))
 
 
 if __name__ == "__main__":

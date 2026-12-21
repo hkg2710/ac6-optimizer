@@ -83,6 +83,7 @@ const STAT_ROWS = [
 
 const state = {
   meta: null,
+  legMeta: new Map(),
   saveData: null,
   savePath: null,
   saveMtime: null,
@@ -140,11 +141,12 @@ function fmt(val, dec = 0) {
   });
 }
 
-function fmtDeltaCell(diff, dec = 0) {
+function fmtDeltaCell(diff, dec = 0, higherBetter = true) {
   if (diff === null || diff === undefined || Number.isNaN(diff)) return `<td class="num">—</td>`;
   if (Math.abs(diff) < (dec === 0 ? 0.5 : 0.01)) return `<td class="num">0</td>`;
+  const isGood = higherBetter ? diff > 0 : diff < 0;
   const sign = diff > 0 ? "+" : "";
-  return `<td class="num ${diff > 0 ? "good" : "bad"}">${sign}${fmt(diff, dec)}</td>`;
+  return `<td class="num ${isGood ? "good" : "bad"}">${sign}${fmt(diff, dec)}</td>`;
 }
 
 async function fetchJson(url, opts) {
@@ -373,8 +375,7 @@ function renderLegTypes() {
         if (state.legTypes.size === 1) return; // keep at least one
         state.legTypes.delete(lt);
         if (state.locked.legs) {
-          const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
-          if (!state.legTypes.has(legMeta.get(state.locked.legs))) {
+          if (!state.legTypes.has(state.legMeta.get(state.locked.legs))) {
             const dropped = state.locked.legs;
             delete state.locked.legs;
             renderLockSelectors();
@@ -472,8 +473,7 @@ function getSlotOptions(slot) {
   if (["rightArm", "leftArm", "rightBack", "leftBack", "expansion"].includes(slot)) {
     list.push("(NOTHING)");
   } else if (slot === "booster") {
-    const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
-    const hasTank = (state.saveData.owned.legs || []).some((n) => legMeta.get(n) === "Tank");
+    const hasTank = (state.saveData.owned.legs || []).some((n) => state.legMeta.get(n) === "Tank");
     if (hasTank) list.push("(NOTHING)");
   }
   return list;
@@ -487,10 +487,9 @@ function applySlotLock(slot, value) {
   }
   state.locked[slot] = value;
   if (state.excluded.delete(value)) renderExcludeTags();
-  const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
   let message = null;
   if (slot === "legs") {
-    const lt = legMeta.get(value);
+    const lt = state.legMeta.get(value);
     if (lt && !state.legTypes.has(lt)) {
       state.legTypes.add(lt);
       renderLegTypes();
@@ -504,7 +503,7 @@ function applySlotLock(slot, value) {
       message = "Non-Tank legs require a Booster — cleared (NOTHING) lock.";
     }
   } else if (slot === "booster" && state.locked.legs) {
-    const lt = legMeta.get(state.locked.legs);
+    const lt = state.legMeta.get(state.locked.legs);
     if (value === "(NOTHING)" && lt !== "Tank") {
       delete state.locked.legs;
       message = "Booster = (NOTHING) is only valid on Tank legs — cleared legs lock.";
@@ -595,8 +594,7 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
 
   // Reset leg filter if the newly loaded inventory has no matching legs
   const ownedLegs = data.owned.legs || [];
-  const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
-  if (ownedLegs.length && !ownedLegs.some((n) => state.legTypes.has(legMeta.get(n)))) {
+  if (ownedLegs.length && !ownedLegs.some((n) => state.legTypes.has(state.legMeta.get(n)))) {
     state.legTypes = new Set(state.meta.leg_types);
     renderLegTypes();
   }
@@ -619,6 +617,9 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
     state.osTuning.weapon_bay = false;
     state.osTuning.expansions = [];
+  } else {
+    // Restore stored OS Tuning when leaving an empty save for a non-empty save or demo mode
+    loadOsFromStorage();
   }
   syncManualExpansions();
   renderOsControls();
@@ -883,6 +884,21 @@ function formatBuildMarkdown(chosen) {
   return lines.join("\n");
 }
 
+function renderLoadBar(label, cur, limit) {
+  const rawPct = limit > 0 ? (cur / limit) * 100 : 0;
+  const barPct = Math.min(100, rawPct);
+  const cls = cur > limit ? "over" : (rawPct > 92 ? "warn" : "");
+  return `
+    <div class="load-bar-box">
+      <div class="load-bar-top">
+        <span>${label}</span>
+        <strong>${fmt(cur)} / ${fmt(limit)} (${fmt(rawPct, 0)}%)</strong>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${cls}" style="width:${barPct}%"></div></div>
+    </div>
+  `;
+}
+
 function renderCompareDetail() {
   const res = state.lastResults;
   const sec = $("compareSection");
@@ -964,23 +980,10 @@ function renderCompareDetail() {
   }).join("");
 
   // Load limit bars
-  const mkBar = (label, cur, limit) => {
-    const pct = limit > 0 ? Math.min(100, (cur / limit) * 100) : 0;
-    const cls = cur > limit ? "over" : (pct > 92 ? "warn" : "");
-    return `
-      <div class="load-bar-box">
-        <div class="load-bar-top">
-          <span>${label}</span>
-          <strong>${fmt(cur)} / ${fmt(limit)} (${fmt(pct, 0)}%)</strong>
-        </div>
-        <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
-      </div>
-    `;
-  };
   $("loadBars").innerHTML =
-    mkBar("Arms Load", st.totalArmsLoad, st.armsLoadLimit) +
-    mkBar("Legs Load", st.totalLoad, st.loadLimit) +
-    mkBar("EN Load / Output", st.enLoad, st.enOutput);
+    renderLoadBar("Arms Load", st.totalArmsLoad, st.armsLoadLimit) +
+    renderLoadBar("Legs Load", st.totalLoad, st.loadLimit) +
+    renderLoadBar("EN Load / Output", st.enLoad, st.enOutput);
 
   const cmpAn = $("compareAnalysis");
   if (chosen.analysis) {
@@ -995,17 +998,9 @@ function renderCompareDetail() {
   const rows = STAT_ROWS.map(([key, label, higherBetter, dec]) => {
     const newVal = st[key];
     const oldVal = baseStats ? baseStats[key] : null;
-    let deltaHtml = "<td>—</td>";
-    if (oldVal !== null && oldVal !== undefined) {
-      const diff = newVal - oldVal;
-      if (Math.abs(diff) < (dec === 0 ? 0.5 : 0.01)) {
-        deltaHtml = `<td class="num">0</td>`;
-      } else {
-        const isGood = higherBetter ? diff > 0 : diff < 0;
-        const sign = diff > 0 ? "+" : "";
-        deltaHtml = `<td class="num ${isGood ? "good" : "bad"}">${sign}${fmt(diff, dec)}</td>`;
-      }
-    }
+    const deltaHtml = (oldVal !== null && oldVal !== undefined)
+      ? fmtDeltaCell(newVal - oldVal, dec, higherBetter)
+      : `<td class="num">—</td>`;
     return `
       <tr>
         <td>${label}</td>
@@ -1264,6 +1259,7 @@ function startSaveWatcher() {
 async function init() {
   loadOsFromStorage();
   state.meta = await fetchJson("/api/meta");
+  state.legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
 
   // Populate demo dropdown
   const ds = $("demoSelect");
@@ -1380,7 +1376,22 @@ async function init() {
   startSaveWatcher();
 }
 
-init().catch((err) => {
-  $("saveStatus").textContent = "Initialization error: " + err.message;
-  $("saveStatus").className = "status-pill warn";
-});
+if (typeof document !== "undefined") {
+  init().catch((err) => {
+    $("saveStatus").textContent = "Initialization error: " + err.message;
+    $("saveStatus").className = "status-pill warn";
+  });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    state,
+    fmtDeltaCell,
+    renderLoadBar,
+    loadOsFromStorage,
+    applySaveData,
+    applySlotLock,
+    excludePart,
+    getSlotOptions,
+  };
+}
