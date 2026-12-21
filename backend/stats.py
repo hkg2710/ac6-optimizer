@@ -566,9 +566,15 @@ def _compute_range_synergy(
     return 0.75 + 0.003 * assist, 1.25
 
 
-def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | None = None) -> dict[str, Any]:
+def compute_ac_stats(
+    build: dict[str, str | None],
+    os_tuning: dict[str, Any] | None = None,
+    *,
+    _pre_normalized_os: bool = False,
+    _skip_warnings: bool = False,
+) -> dict[str, Any]:
     """Compute exact AC6 stats + optimization scores for a build."""
-    os_t = normalize_os_tuning(os_tuning)
+    os_t = os_tuning if (_pre_normalized_os and os_tuning is not None) else normalize_os_tuning(os_tuning)
 
     head = CATALOG.get("Head", build.get("head"))
     core = CATALOG.get("Core", build.get("core"))
@@ -618,7 +624,7 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
 
     # OS Tuning ACS Dynamic Deflection Control reduces incoming damage by up to 15%
     # AC6 incoming damage multiplier is (2000 - Defense) / 1000
-    mit_mult = 1.0 + (os_t["mitigation"] * OS_STEP_PCT["mitigation"]) / 100.0
+    mit_mult = 1.0 / (1.0 - (os_t["mitigation"] * OS_STEP_PCT["mitigation"]) / 100.0)
     eff_ap_k, eff_ap_e, eff_ap_x = (
         ap / max(0.1, (2000.0 - d) / 1000.0) * mit_mult
         for d in (def_k, def_e, def_x)
@@ -697,16 +703,51 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     total_direct_dps = 0.0
     total_ips = 0.0
     total_acc_ips = 0.0
-    range_synergy_scores = []
+    raw_dps_sum = 0.0
+    en_spec_dps = 0.0
+    recoil_load = 0.0
+    melee_count = 0
+    lunging_melee_count = 0
+    homing_count = 0
+    shield_count = 0
+    vertical_kinetic_count = 0
+    aoe_count = 0
+    low_ammo_count = 0
+    good_charge_count = 0
+    total_ammo_cost = 0
+    has_stagger_setup = False
+    has_burst_punish = False
+    hard_stance_count = 0
+    charge_stance_count = 0
+    max_pa_interference = 0.0
+    pa_weapon_count = 0
+    ranged_sum = 0.0
+    ranged_cnt = 0
+    syn_weighted = 0.0
+    syn_w_sum = 0.0
+    band_close = 0.0
+    band_mid = 0.0
+    band_long = 0.0
+    band_msl = 0.0
+    equipped_unit_count = 0
+    offensive_units: list[dict[str, Any]] = []
 
     for u in units:
-        if u["Name"] == "(NOTHING)" or u.get("_is_shield"):
+        if u["Name"] == "(NOTHING)":
             continue
+        equipped_unit_count += 1
+        if u.get("_is_shield"):
+            shield_count += 1
+            continue
+        offensive_units.append(u)
         atk_t = u.get("_atk_type", "")
         dmg_mult = 1.0
         if u.get("_is_melee_spec"):
             dmg_mult *= melee_spec_mult
         if u.get("_is_melee"):
+            melee_count += 1
+            if u.get("_is_lunging_melee"):
+                lunging_melee_count += 1
             dmg_mult *= 1.0 + (os_t["melee"] * OS_STEP_PCT["melee"]) / 100.0
         elif atk_t == "Kinetic":
             dmg_mult *= 1.0 + (os_t["kinetic"] * OS_STEP_PCT["kinetic"]) / 100.0
@@ -715,66 +756,102 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         elif atk_t == "Energy":
             dmg_mult *= 1.0 + (os_t["energy"] * OS_STEP_PCT["energy"]) / 100.0
         # MOONLIGHT uses both Melee Spec (arms) and EN Firearm Spec (generator); TAI-YANG-SHOU uses Explosive OS only
+        u_dps = u["_dps"]
+        raw_dps_sum += u_dps
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
+            en_spec_dps += u_dps
 
         # FCS range-band synergy (direct-fire guns outweigh homing missiles)
-        range_synergy_scores.append(_compute_range_synergy(u, fcs, melee_boost))
+        syn_s, syn_w = _compute_range_synergy(u, fcs, melee_boost)
+        syn_weighted += syn_s * syn_w
+        syn_w_sum += syn_w
 
-        total_dps += u["_dps"] * dmg_mult
+        u_acc = u["_acc_ips"]
+        total_dps += u_dps * dmg_mult
         total_direct_dps += u["_direct_dps"] * dmg_mult * dh_os_mult
         total_ips += u["_ips"]
-        total_acc_ips += u["_acc_ips"]
+        total_acc_ips += u_acc
 
-    syn_w_sum = sum(w for _, w in range_synergy_scores)
-    avg_synergy = (sum(s * w for s, w in range_synergy_scores) / syn_w_sum) if syn_w_sum > 0 else 0.75
+        is_homing = u.get("_is_homing")
+        if is_homing:
+            homing_count += 1
+        if u.get("_is_vertical_kinetic"):
+            vertical_kinetic_count += 1
+        if u.get("_has_aoe"):
+            aoe_count += 1
+        if u.get("_is_low_ammo"):
+            low_ammo_count += 1
+        if u.get("_has_good_charge"):
+            good_charge_count += 1
+        if u.get("_has_hard_stance"):
+            hard_stance_count += 1
+        if u.get("_has_charge_stance"):
+            charge_stance_count += 1
+        ptags = u.get("_pairing_tags")
+        if ptags:
+            if "stagger_setup" in ptags:
+                has_stagger_setup = True
+            if "burst_punish" in ptags:
+                has_burst_punish = True
+        pa_i = u.get("_pa_interference", 0.0)
+        if pa_i > max_pa_interference:
+            max_pa_interference = pa_i
+        if pa_i >= 200.0:
+            pa_weapon_count += 1
+        recoil_load += u.get("_recoil_load", 0.0)
+        if not u.get("_is_melee"):
+            tr = u.get("TotalRounds") or 0
+            if tr > 0:
+                total_ammo_cost += int(u.get("_bullet_cost", 0)) * int(tr)
+            if not is_homing:
+                rng = u.get("_range", 0.0)
+                if rng > 0.0:
+                    ranged_sum += rng
+                    ranged_cnt += 1
+        b = u.get("_range_band", "mid")
+        bw = u_dps + u_acc
+        if b == "close" or b == "melee":
+            band_close += bw
+        elif b == "long":
+            band_long += bw
+        elif b == "missile":
+            band_msl += bw
+        else:
+            band_mid += bw
+
+    avg_synergy = (syn_weighted / syn_w_sum) if syn_w_sum > 0 else 0.75
     fcs_avg = (fcs["CloseRangeAssist"] + fcs["MediumRangeAssist"] + fcs["LongRangeAssist"]) / 3.0
-    offensive_units = [u for u in units if u["Name"] != "(NOTHING)" and not u.get("_is_shield")]
-    fcs_range_warning = _fcs_range_warning(fcs, offensive_units)
-    melee_count = sum(1 for u in offensive_units if u.get("_is_melee"))
-    lunging_melee_count = sum(1 for u in offensive_units if u.get("_is_lunging_melee"))
-    homing_count = sum(1 for u in offensive_units if u.get("_is_homing"))
-    shield_count = sum(1 for u in units if u.get("_is_shield"))
-    vertical_kinetic_count = sum(1 for u in offensive_units if u.get("_is_vertical_kinetic"))
-    aoe_count = sum(1 for u in offensive_units if u.get("_has_aoe"))
-    low_ammo_count = sum(1 for u in offensive_units if u.get("_is_low_ammo"))
-    good_charge_count = sum(1 for u in offensive_units if u.get("_has_good_charge"))
-    total_ammo_cost = sum(
-        int(u.get("_bullet_cost", 0)) * int(u.get("TotalRounds") or 0)
-        for u in offensive_units
-        if not u.get("_is_melee") and (u.get("TotalRounds") or 0) > 0
-    )
-    has_stagger_setup = any("stagger_setup" in u.get("_pairing_tags", ()) for u in offensive_units)
-    has_burst_punish = any("burst_punish" in u.get("_pairing_tags", ()) for u in offensive_units)
-    hard_stance_count = sum(1 for u in offensive_units if u.get("_has_hard_stance"))
-    charge_stance_count = sum(1 for u in offensive_units if u.get("_has_charge_stance"))
+    fcs_range_warning = None if _skip_warnings else _fcs_range_warning(fcs, offensive_units)
     leg_type = legs.get("LegType", "")
     is_tetra = leg_type == "Tetrapod"
     effective_firing_stance = 0 if (is_tank or is_tetra) else hard_stance_count
 
-    ranged_vals = [u.get("_range", 0.0) for u in offensive_units if not u.get("_is_melee") and not u.get("_is_homing") and u.get("_range", 0.0) > 0]
-    avg_weapon_range = sum(ranged_vals) / len(ranged_vals) if ranged_vals else 0.0
+    avg_weapon_range = (ranged_sum / ranged_cnt) if ranged_cnt > 0 else 0.0
     ra, la = units[0], units[1]
     ra_desc = ra.get("Description") or ""
     la_desc = la.get("Description") or ""
     akimbo_pistol = ra_desc in AKIMBO_PISTOL_DESCS and la_desc in AKIMBO_PISTOL_DESCS
     akimbo_pair = akimbo_pistol or (ra_desc in AKIMBO_PAIR_DESCS and la_desc == ra_desc)
-    arm_direct = [
-        u for u in (ra, la)
-        if u["Name"] != "(NOTHING)"
-        and not u.get("_is_shield")
-        and not u.get("_is_melee")
-        and not u.get("_is_homing")
-        and not u.get("_has_hard_stance")
-        and u.get("_range", 0.0) > 0.0
-    ]
-    arm_range_mismatch = len(arm_direct) == 2 and abs(arm_direct[0]["_range"] - arm_direct[1]["_range"]) >= 120.0
-    max_pa_interference = max((u.get("_pa_interference", 0.0) for u in offensive_units), default=0.0)
-    pa_weapon_count = sum(1 for u in offensive_units if u.get("_pa_interference", 0.0) >= 200.0)
+    ra_direct = (
+        ra["Name"] != "(NOTHING)"
+        and not ra.get("_is_shield")
+        and not ra.get("_is_melee")
+        and not ra.get("_is_homing")
+        and not ra.get("_has_hard_stance")
+        and ra.get("_range", 0.0) > 0.0
+    )
+    la_direct = (
+        la["Name"] != "(NOTHING)"
+        and not la.get("_is_shield")
+        and not la.get("_is_melee")
+        and not la.get("_is_homing")
+        and not la.get("_has_hard_stance")
+        and la.get("_range", 0.0) > 0.0
+    )
+    arm_range_mismatch = ra_direct and la_direct and abs(ra["_range"] - la["_range"]) >= 120.0
 
-    en_spec_dps = sum(u["_dps"] for u in offensive_units if u.get("_is_en_weapon"))
-    en_weapon_ratio = (en_spec_dps / sum(u["_dps"] for u in offensive_units)) if offensive_units and sum(u["_dps"] for u in offensive_units) > 0 else 0.0
-    recoil_load = sum(u.get("_recoil_load", 0.0) for u in offensive_units)
+    en_weapon_ratio = (en_spec_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
 
     # Weight class breakpoints (dsaBOSS Weight Classes / Leg Types guides); Tanks have no deadweight cliff
     if total_weight < 65000.0:
@@ -794,13 +871,17 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     qb_jet_duration = float(src.get("QBJetDuration") or 0.0)
 
     # Primary combat band weighted by weapon impact + DPS
-    band_weights = {"close": 0.0, "mid": 0.0, "long": 0.0, "missile": 0.0}
-    for u in offensive_units:
-        b = u.get("_range_band", "mid")
-        if b == "melee":
-            b = "close"
-        band_weights[b] = band_weights.get(b, 0.0) + u["_dps"] + u["_acc_ips"]
-    primary_band = max(band_weights, key=band_weights.get) if offensive_units else "mid"
+    if offensive_units:
+        primary_band = "close"
+        best_bw = band_close
+        if band_mid > best_bw:
+            primary_band, best_bw = "mid", band_mid
+        if band_long > best_bw:
+            primary_band, best_bw = "long", band_long
+        if band_msl > best_bw:
+            primary_band = "missile"
+    else:
+        primary_band = "mid"
 
     # Expansion bonus (small survivability/offense bonus score metadata)
     exp_name = exp.get("Name", "(NOTHING)")
@@ -865,7 +946,7 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "targetTracking": round(target_tracking, 1),
         "fcsAvg": round(fcs_avg, 1),
         "rangeSynergy": round(avg_synergy, 3),
-        "fcsRangeWarning": fcs_range_warning,
+        **({} if _skip_warnings else {"fcsRangeWarning": fcs_range_warning}),
         "akimboPistol": akimbo_pistol,
         "akimboPair": akimbo_pair,
         "armRangeMismatch": arm_range_mismatch,
@@ -889,7 +970,7 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "maxPAInterference": round(max_pa_interference, 0),
         "paWeaponCount": pa_weapon_count,
         "expansion": exp_name,
-        "equippedUnitCount": sum(1 for u in units if u["Name"] != "(NOTHING)"),
+        "equippedUnitCount": equipped_unit_count,
     }
 
 

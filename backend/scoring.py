@@ -1,0 +1,711 @@
+"""Preset definitions, archetype metadata, and PvE build scoring/explanation helpers."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from .missions import get_mission
+from .stats import AKIMBO_PISTOL_DESCS, CATALOG, UNIT_SLOTS
+
+_MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
+
+PRESETS: dict[str, dict[str, Any]] = {
+    "pve_auto": {
+        "id": "pve_auto",
+        "label": "Auto PvE Analysis",
+        "description": "Analyzes your inventory & locked parts to recommend meta PvE archetypes (Stagger-Punish, Energy VE-20, Tetrapod Hover, Tank, Mobile).",
+        "weights": {"ap": 60, "speed": 65, "stagger": 85, "damage": 90, "en": 70, "stability": 60},
+        "preferred_expansion": "ASSAULT ARMOR",
+    },
+    "pve_boss": {
+        "id": "pve_boss",
+        "label": "Boss / S-Rank",
+        "description": "Prioritizes fast Stagger buildup, Direct Hit / Melee punish, and high mobility for bosses and S-Ranks.",
+        "weights": {"ap": 40, "speed": 75, "stagger": 95, "damage": 95, "en": 65, "stability": 50},
+        "preferred_expansion": "ASSAULT ARMOR",
+    },
+    "pve_mission": {
+        "id": "pve_mission",
+        "label": "Mission / All-Rounder",
+        "description": "Balances AP, sustained DPS, generous ammo/AoE for adds, and smooth EN regen to clear long missions with fewer Repair Kits.",
+        "weights": {"ap": 75, "speed": 65, "stagger": 70, "damage": 75, "en": 75, "stability": 65},
+        "preferred_expansion": "PULSE ARMOR",
+    },
+    "pve_tank": {
+        "id": "pve_tank",
+        "label": "Tank / Brute-Force",
+        "description": "Maximizes AP, Stability, and Tank load capacity (Bornemissza / VE-42B / Fortaleza) to fire heavy weapons without stance lock.",
+        "weights": {"ap": 100, "speed": 20, "stagger": 75, "damage": 95, "en": 55, "stability": 95},
+        "preferred_expansion": "TERMINAL ARMOR",
+    },
+    "pve_shield": {
+        "id": "pve_shield",
+        "label": "Shield Breaker (Pulse)",
+        "description": "Prioritizes high PA Interference weapons (Pulse Gun / Pulse Blade / Kranich) with Direct Hit punish for Balteus and shielded bosses.",
+        "weights": {"ap": 55, "speed": 70, "stagger": 75, "damage": 90, "en": 75, "stability": 55},
+        "preferred_expansion": "ASSAULT ARMOR",
+    },
+}
+
+ARCHETYPES: dict[str, dict[str, Any]] = {
+    "melee_rush": {
+        "id": "melee_rush",
+        "label": "Close-Range Stagger & Melee",
+        "leg_types": {"Bipedal", "Reverse-Joint"},
+        "preferred_expansion": "ASSAULT ARMOR",
+        "max_hard_stance": 1,
+    },
+    "mid_kinetic": {
+        "id": "mid_kinetic",
+        "label": "Dual-Gun Mid-Range / S-Rank",
+        "leg_types": {"Bipedal", "Reverse-Joint", "Tetrapod"},
+        "preferred_expansion": "PULSE ARMOR",
+        "max_hard_stance": 1,
+    },
+    "energy_spec": {
+        "id": "energy_spec",
+        "label": "Energy Specialist (VE-20)",
+        "leg_types": {"Bipedal", "Tetrapod", "Reverse-Joint", "Tank"},
+        "preferred_expansion": "PULSE ARMOR",
+        "max_hard_stance": 2,
+    },
+    "tetra_artillery": {
+        "id": "tetra_artillery",
+        "label": "Tetrapod Hover Heavy Artillery",
+        "leg_types": {"Tetrapod"},
+        "preferred_expansion": "PULSE ARMOR",
+        "max_hard_stance": 4,
+    },
+    "tank_juggernaut": {
+        "id": "tank_juggernaut",
+        "label": "Tank Juggernaut (Brute-Force)",
+        "leg_types": {"Tank"},
+        "preferred_expansion": "TERMINAL ARMOR",
+        "max_hard_stance": 4,
+    },
+    "missile_kite": {
+        "id": "missile_kite",
+        "label": "Mobile Missile / AoE",
+        "leg_types": {"Reverse-Joint", "Bipedal", "Tetrapod"},
+        "preferred_expansion": "PULSE ARMOR",
+        "max_hard_stance": 0,
+    },
+    "pulse_breaker": {
+        "id": "pulse_breaker",
+        "label": "Pulse Shield Breaker",
+        "leg_types": {"Bipedal", "Reverse-Joint", "Tetrapod", "Tank"},
+        "preferred_expansion": "ASSAULT ARMOR",
+        "max_hard_stance": 2,
+    },
+}
+
+NORM_REF = {
+    "effectiveAP": 16000.0,
+    "stability": 2300.0,
+    "boostSpeed": 385.0,
+    "qbSpeed": 430.0,
+    "enSupply": 9000.0,
+    "enCapacity": 4000.0,
+    "fullRecharge": 2.2,
+    "dps": 1800.0,
+    "directDps": 3100.0,
+    "ips": 1100.0,
+    "accIps": 650.0,
+}
+
+
+def resolve_weights(preset_id: str, custom_weights: dict[str, Any] | None = None) -> dict[str, float]:
+    preset = PRESETS.get(preset_id, PRESETS["pve_auto"])
+    w = {k: float(v) for k, v in preset["weights"].items()}
+    if custom_weights:
+        for k in w:
+            if k in custom_weights and custom_weights[k] is not None:
+                try:
+                    val = float(custom_weights[k])
+                    if math.isfinite(val):
+                        w[k] = max(0.0, min(100.0, val))
+                except (TypeError, ValueError):
+                    pass
+    if sum(w.values()) <= 0:
+        w = {k: 50.0 for k in w}
+    return w
+
+
+def score_build(
+    stats: dict[str, Any],
+    weights: dict[str, float],
+    preset_id: str = "pve_mission",
+    archetype_id: str | None = None,
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
+) -> float:
+    """Compute a normalized PvE composite score accounting for synergies, breakpoints, and stance."""
+    if not stats["valid"]:
+        return -1e9
+
+    leg_type = stats.get("legType", "")
+    is_tank = leg_type == "Tank"
+    is_tetra = leg_type == "Tetrapod"
+
+    ap_ratio = stats["effectiveAP"] / NORM_REF["effectiveAP"]
+    # Soft-compress extreme Tank AP above 1.0 so AP weight stays balanced against mobility/offense
+    s_ap = (ap_ratio if ap_ratio <= 1.0 else 1.0 + 0.45 * (ap_ratio - 1.0)) + 0.08 * (stats["shieldMitigation"] / 100.0)
+    s_stab = (stats["attitudeStability"] / NORM_REF["stability"]) + 0.12 * (stats["attitudeRecovery"] / 150.0)
+
+    # Mobility: Tetrapod hover speed + QB duration matter in real play; Tank upward/QB reload lag matters
+    eff_boost = stats["boostSpeed"]
+    eff_qb = stats["qbSpeed"]
+    if is_tetra and stats.get("hoverSpeed"):
+        eff_boost = 0.35 * stats["boostSpeed"] + 0.65 * stats["hoverSpeed"]
+        eff_qb = 0.35 * stats["qbSpeed"] + 0.65 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
+        if stats.get("qbJetDuration", 0.0) >= 0.38:
+            eff_qb *= 1.07
+
+    qb_rel_score = max(0.0, 1.0 - max(0.0, stats["qbReloadTime"] - 0.35) / 1.5)
+    vert_score = min(1.15, stats.get("upwardSpeed", 250.0) / 360.0)
+    s_spd = (
+        0.50 * (eff_boost / NORM_REF["boostSpeed"])
+        + 0.28 * (eff_qb / NORM_REF["qbSpeed"])
+        + 0.14 * qb_rel_score
+        + 0.08 * vert_score
+    )
+
+    # Coral generators operate by redlining rather than passive Supply Efficiency
+    if stats.get("generatorType") == "Coral":
+        redline_factor = max(0.35, 1.25 - stats.get("enRedlineDelay", 3.5) / 4.2)
+        post_ratio = min(1.0, stats.get("postRecoveryENSupply", 0) / max(1.0, stats["enCapacity"]))
+        sup_adj_bonus = 0.08 if stats.get("coreSupplyAdj", 100) >= 106 else 0.0
+        sup_pen = 0.0 if stats["enSupplyEfficiency"] >= 2500 else -0.08 * (1.0 - stats["enSupplyEfficiency"] / 2500.0)
+        s_en = 0.35 * (stats["enCapacity"] / NORM_REF["enCapacity"]) + 0.35 * post_ratio + 0.30 * redline_factor + sup_adj_bonus + sup_pen
+    else:
+        eff_ratio = stats["enSupplyEfficiency"] / NORM_REF["enSupply"]
+        eff_score = eff_ratio if eff_ratio <= 1.0 else 1.0 + 0.25 * (eff_ratio - 1.0)
+        s_en = (
+            0.50 * eff_score
+            + 0.25 * (stats["enCapacity"] / NORM_REF["enCapacity"])
+            + 0.25 * max(0.0, 1.25 - stats["fullRechargeTime"] / NORM_REF["fullRecharge"])
+        )
+
+    s_stag = (
+        0.45 * (stats["impactPerSec"] / NORM_REF["ips"])
+        + 0.55 * (stats["accImpactPerSec"] / NORM_REF["accIps"])
+    )
+    synergy = 0.52 + 0.48 * min(1.15, stats["rangeSynergy"])
+    track_factor = 0.78 + 0.22 * min(1.2, stats["targetTracking"] / 100.0)
+    s_dmg = (
+        0.48 * (stats["dps"] / NORM_REF["dps"])
+        + 0.52 * (stats["directDps"] / NORM_REF["directDps"])
+    ) * synergy * track_factor
+
+    # Synergy & real-assembly adjustments (grounded in playlist guides)
+    adj = 0.0
+
+    # 1. Weight breakpoint: avoid 75k-80k deadweight cliff on non-Tank builds (scaled by speed priority)
+    if stats.get("isDeadweight"):
+        adj -= 0.08 * min(1.0, max(0.0, weights["speed"] / 65.0))
+
+    # 2. Firing-stance penalty on Biped / RJ (max 1 hard-stance weapon for punish)
+    eff_stance = stats.get("effectiveFiringStance", 0)
+    if eff_stance >= 2:
+        adj -= 0.09 * (eff_stance - 1)
+
+    # 3. Stagger -> Punish completeness vs pure Energy/Direct damage
+    has_stagger_punish = stats["accImpactPerSec"] >= 300.0 and stats["directDps"] >= 1800.0
+    is_en_focused = stats.get("enWeaponRatio", 0.0) >= 0.45
+    if has_stagger_punish:
+        adj += 0.04
+    elif is_en_focused and stats["dps"] >= 950.0:
+        adj += 0.03
+
+    # 4. Redundant double lunging melee or Tank carrying lunging melee (Tanks lack a separate Booster)
+    if stats.get("lungingMeleeCount", 0) >= 2:
+        adj -= 0.05
+    if is_tank and stats.get("lungingMeleeCount", 0) >= 1:
+        adj -= 0.14
+
+    # 5. Part-synergy matches
+    if is_en_focused:
+        en_spec = stats.get("enFirearmSpec", 100)
+        if en_spec >= 140:
+            adj += 0.10
+        elif en_spec >= 120:
+            adj += 0.06
+        elif en_spec < 105:
+            adj -= 0.04
+
+    if stats.get("lungingMeleeCount", 0) >= 1:
+        if stats.get("armsMeleeSpec", 100) >= 135:
+            adj += 0.03
+        if stats.get("meleeBoost", 0.0) >= 350.0:
+            adj += 0.03
+        elif not is_tank and stats.get("meleeBoost", 0.0) < 280.0:
+            adj -= 0.02
+
+    non_melee_firearms = max(
+        0,
+        stats["equippedUnitCount"] - stats.get("meleeCount", 0) - stats.get("homingWeaponCount", 0) - stats.get("shieldCount", 0),
+    )
+    if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < 80:
+        # Low Firearm Spec arms (BASHO 53, WRECKER 26) hurt tracking whenever ranged guns/lasers do the work
+        if stats.get("primaryRangeBand") in ("mid", "long") or is_en_focused:
+            adj -= 0.10
+        elif archetype_id != "melee_rush" or non_melee_firearms >= 2:
+            adj -= 0.06
+    elif non_melee_firearms >= 2 and stats.get("armsFirearmSpec", 100) >= 115:
+        adj += 0.03
+
+    if non_melee_firearms >= 1 and stats["rangeSynergy"] < 0.90:
+        adj -= min(0.09, 0.06 * ((0.90 - stats["rangeSynergy"]) / 0.10))
+
+    if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
+        over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"]) - 1.0)
+        adj -= 0.035 * over_ratio
+
+    if stats.get("akimboPair"):
+        adj += 0.035 if stats.get("akimboPistol") else 0.02
+    if stats.get("armRangeMismatch"):
+        adj -= 0.035
+
+    # 6. Mission-specific profile vs user-selected preset (avoid double-stacking)
+    if mission:
+        sp = mission.get("score_profile") or {}
+        db = sp.get("defense_bias") or {}
+        if db:
+            mission_eff_ap = (
+                db.get("kinetic", 0.33) * stats.get("effectiveAPKinetic", stats["effectiveAP"])
+                + db.get("energy", 0.33) * stats.get("effectiveAPEnergy", stats["effectiveAP"])
+                + db.get("explosive", 0.34) * stats.get("effectiveAPExplosive", stats["effectiveAP"])
+            )
+            adj += 0.06 * ((mission_eff_ap - stats["effectiveAP"]) / NORM_REF["effectiveAP"])
+
+        terrain_tags = (mission.get("terrain") or {}).get("tags") or []
+        if "tight_corridor" in terrain_tags:
+            if stats.get("homingWeaponCount", 0) >= 3:
+                adj -= 0.03
+            if stats.get("verticalKineticCount", 0) >= 1:
+                adj -= 0.08 * stats["verticalKineticCount"]
+
+        if use_mission_preset:
+            ammo_imp = sp.get("ammo_importance", "medium")
+            if ammo_imp == "high" or mission.get("length") == "long":
+                if stats.get("lowAmmoCount", 0) >= 2:
+                    adj -= 0.14
+                elif stats.get("lowAmmoCount", 0) == 1:
+                    adj -= 0.05
+            elif ammo_imp == "medium" and stats.get("lowAmmoCount", 0) >= 2:
+                adj -= 0.05
+
+            aoe_b = float(sp.get("aoe_bonus", 0.0))
+            if aoe_b > 0.0 and stats.get("aoeWeaponCount", 0) >= 1:
+                adj += aoe_b * min(1.5, 0.7 + 0.3 * stats["aoeWeaponCount"])
+
+            sh_b = float(sp.get("shield_break_bonus", 0.0))
+            if sh_b > 0.0:
+                pa = stats.get("maxPAInterference", 0.0)
+                if pa >= 450.0:
+                    adj += sh_b * 1.15
+                elif pa >= 200.0:
+                    adj += sh_b * 0.85
+                elif pa >= 140.0:
+                    adj += sh_b * 0.35
+                elif sh_b >= 0.12:
+                    adj -= 0.12
+
+            vert_b = float(sp.get("vertical_bonus", 0.0))
+            if vert_b > 0.0:
+                vert_delta = max(-0.5, min(1.2, (stats.get("upwardSpeed", 250.0) - 260.0) / 140.0))
+                adj += vert_b * vert_delta
+                if is_tetra and stats.get("hoverSpeed"):
+                    adj += min(0.03, vert_b * 0.4)
+
+            tank_pen = float(sp.get("tank_penalty", 0.0))
+            if tank_pen > 0.0 and is_tank and eff_boost < 325.0:
+                adj -= tank_pen
+
+            en_res = float(sp.get("enemy_en_resist", 0.0))
+            if en_res != 0.0:
+                # shortcut: applies a flat fight-wide EN adjustment; does not model weak-spot or phase-shield states.
+                adj -= 0.25 * en_res * stats.get("enWeaponRatio", 0.0)
+
+            if archetype_id:
+                pref_archs = mission.get("preferred_archetypes") or []
+                if archetype_id in pref_archs:
+                    adj += 0.06
+                elif pref_archs:
+                    adj -= 0.10
+
+    if (not mission) or (not use_mission_preset):
+        if preset_id == "pve_boss":
+            if stats.get("meleeCount", 0) >= 1 and not is_tank:
+                adj += 0.04
+            if is_tank and eff_boost < 320.0:
+                adj -= 0.07
+            if eff_boost >= 325.0:
+                adj += 0.03
+        elif preset_id == "pve_mission":
+            if stats.get("aoeWeaponCount", 0) >= 1:
+                adj += 0.04
+            if stats.get("lowAmmoCount", 0) >= 2:
+                adj -= 0.11
+            elif stats.get("lowAmmoCount", 0) == 1:
+                adj -= 0.04
+            if eff_boost >= 325.0:
+                adj += 0.04
+            elif is_tank and eff_boost < 310.0:
+                adj -= 0.05
+        elif preset_id == "pve_tank":
+            if is_tank:
+                adj += 0.12 if mission else 0.10
+            elif is_tetra and stats["totalWeight"] >= 80000:
+                adj += 0.04
+            if archetype_id == "tank_juggernaut":
+                adj += 0.07
+        elif preset_id == "pve_shield":
+            if stats.get("maxPAInterference", 0.0) >= 450.0:
+                adj += 0.24
+            elif stats.get("maxPAInterference", 0.0) >= 200.0:
+                adj += 0.16
+            elif stats.get("maxPAInterference", 0.0) >= 140.0:
+                adj += 0.06
+            else:
+                adj -= 0.15
+            if archetype_id == "pulse_breaker":
+                adj += 0.05
+            if archetype_id == "pulse_breaker" and stats.get("maxPAInterference", 0.0) >= 200.0:
+                adj += 0.14
+            if stats.get("directDps", 0.0) >= 1700.0:
+                adj += 0.04
+
+    if archetype_id == "tetra_artillery":
+        if is_tetra:
+            adj += 0.03
+        # Airborne Tetrapod prefers hover cannons/rifles rather than short-lunge melee or Plasma Thrower
+        if stats.get("lungingMeleeCount", 0) >= 1:
+            adj -= 0.08
+    elif archetype_id == "missile_kite":
+        if stats.get("homingWeaponCount", 0) >= 2 and eff_boost >= 325.0:
+            adj += 0.06
+        if stats["totalWeight"] >= 75000 or eff_boost < 325.0:
+            adj -= 0.12
+    elif archetype_id == "energy_spec":
+        if is_en_focused and stats.get("enFirearmSpec", 100) >= 120:
+            adj += 0.08
+    elif archetype_id == "melee_rush":
+        if stats.get("lungingMeleeCount", 0) >= 1 and not is_tank:
+            adj += 0.06
+        if stats["totalWeight"] >= 75000 or eff_boost < 325.0:
+            adj -= 0.14
+        elif eff_boost >= 340.0:
+            adj += 0.04
+    elif archetype_id == "mid_kinetic":
+        if stats.get("primaryRangeBand") == "mid" and not is_tank:
+            adj += 0.05
+        if stats["totalWeight"] >= 76000 or eff_boost < 315.0:
+            adj -= 0.08
+
+    empty_penalty = 0.0
+    if stats["equippedUnitCount"] < 4:
+        empty_penalty = 0.08 * (4 - stats["equippedUnitCount"])
+
+    total_w = sum(weights.values())
+    raw = (
+        weights["ap"] * s_ap
+        + weights["stability"] * s_stab
+        + weights["speed"] * s_spd
+        + weights["en"] * s_en
+        + weights["stagger"] * s_stag
+        + weights["damage"] * s_dmg
+    ) / total_w
+
+    return round((raw + adj - empty_penalty) * 100.0, 2)
+
+
+def _explain_build(
+    build: dict[str, str | None],
+    stats: dict[str, Any],
+    preset_id: str,
+    archetype_id: str | None = None,
+    baseline_stats: dict[str, Any] | None = None,
+    mission: dict[str, Any] | None = None,
+) -> list[str]:
+    reasons: list[str] = []
+    if archetype_id and archetype_id in ARCHETYPES:
+        reasons.append(f"Archetype: {ARCHETYPES[archetype_id]['label']} ({stats['weightClass']}, {stats['totalWeight']:,})")
+
+    if mission:
+        sp = mission.get("score_profile") or {}
+        req_w = [w for w in mission.get("required_weapons", []) if w in build.values()]
+        if req_w:
+            reasons.append(f"Equips required mission weapon: {', '.join(req_w)}")
+        boss_name = (mission.get("boss") or {}).get("name") or mission["name"]
+        if sp.get("shield_break_bonus", 0.0) >= 0.08 and stats["maxPAInterference"] >= 140:
+            reasons.append(f"Strong Pulse Shield break against {boss_name} (PA Interference {stats['maxPAInterference']:.0f})")
+        if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
+            if stats.get("lowAmmoCount", 0) == 0:
+                aoe_txt = " + AoE clear" if stats.get("aoeWeaponCount", 0) >= 1 else ""
+                reasons.append(f"Enough ammo for a long mission{aoe_txt}")
+        if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
+            reasons.append("Strong vertical/hover mobility for aerial terrain")
+        en_res = float(sp.get("enemy_en_resist", 0.0))
+        if en_res <= -0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+            reasons.append(f"Energy weapons exploit {boss_name}'s low EN defense")
+        elif en_res >= 0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+            reasons.append(f"Note: {boss_name} has higher EN resistance — mixing Kinetic/Explosive helps")
+    elif stats["maxPAInterference"] >= 200 and preset_id == "pve_shield":
+        reasons.append(f"Fast Pulse Shield break (PA Interference {stats['maxPAInterference']:.0f})")
+
+    if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
+        bonus_pct = round((stats["enFirearmSpec"] - 100) * 0.5)
+        reasons.append(f"Gen {build.get('generator')} (+{bonus_pct}% Energy dmg) + Core {build.get('core')} (Output Adj {stats['coreOutputAdj']})")
+    elif stats.get("generatorType") == "Coral" and stats.get("coreSupplyAdj", 100) >= 106:
+        reasons.append(f"Coral Gen {build.get('generator')} + Core Supply Adj {stats['coreSupplyAdj']} for fast redline recovery")
+
+    if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("armsMeleeSpec", 100) >= 125:
+        reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) + Booster {build.get('booster')} amplify melee strikes")
+
+    if stats["accImpactPerSec"] >= 420 and stats["directDps"] >= 1900:
+        reasons.append(f"Strong Stagger → Punish (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
+    elif stats["accImpactPerSec"] >= 420:
+        reasons.append(f"Fast Stagger buildup (Acc. Impact {stats['accImpactPerSec']:.0f}/s)")
+    elif stats["directDps"] >= 1900:
+        reasons.append(f"High Direct Hit burst ({stats['directDps']:.0f} DPS while staggered)")
+
+    if stats["legType"] == "Tetrapod" and stats.get("hoverSpeed"):
+        reasons.append(f"Tetrapod Hover speed {stats['hoverSpeed']:.0f}, negates heavy Firing Stance")
+    elif stats["legType"] == "Tank":
+        reasons.append(f"Tank legs AP {stats['ap']:,} / Stability {stats['attitudeStability']}, fires heavy weapons without stance lock")
+    elif stats["boostSpeed"] >= 340:
+        reasons.append(f"High mobility (Boost {stats['boostSpeed']:.0f}, QB {stats['qbSpeed']:.0f})")
+
+    if stats["rangeSynergy"] >= 0.96 and build.get("fcs") and not stats.get("fcsRangeWarning"):
+        reasons.append(f"FCS {build['fcs']} matches weapon range band")
+
+    if baseline_stats:
+        d_ap = stats["ap"] - baseline_stats["ap"]
+        d_spd = stats["boostSpeed"] - baseline_stats["boostSpeed"]
+        d_dps = stats["directDps"] - baseline_stats["directDps"]
+        deltas = []
+        if abs(d_ap) >= 300:
+            deltas.append(f"AP {d_ap:+,}")
+        if abs(d_spd) >= 12:
+            deltas.append(f"Speed {d_spd:+.0f}")
+        if abs(d_dps) >= 120:
+            deltas.append(f"Direct DPS {d_dps:+.0f}")
+        if deltas:
+            reasons.append("vs. current: " + ", ".join(deltas))
+
+    if not reasons:
+        reasons.append("Well-balanced within current Weight / EN Load limits.")
+    return reasons[:4]
+
+
+def _pick_expansion(
+    allowed_expansions: list[str],
+    preset_id: str,
+    locked_exp: str | None,
+    archetype_id: str | None = None,
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
+) -> str:
+    if locked_exp is not None:
+        return locked_exp
+    sh_b = float(((mission or {}).get("score_profile") or {}).get("shield_break_bonus", 0.0))
+    if mission and use_mission_preset and sh_b >= 0.08:
+        pref = "ASSAULT ARMOR"
+    elif preset_id == "pve_tank" or archetype_id == "tank_juggernaut":
+        pref = "TERMINAL ARMOR"
+    elif preset_id == "pve_shield":
+        pref = "ASSAULT ARMOR"
+    elif archetype_id and archetype_id in ARCHETYPES:
+        pref = ARCHETYPES[archetype_id]["preferred_expansion"]
+    else:
+        pref = PRESETS.get(preset_id, PRESETS["pve_mission"])["preferred_expansion"]
+    if pref in allowed_expansions:
+        return pref
+    for fallback in ("PULSE ARMOR", "ASSAULT ARMOR", "TERMINAL ARMOR", "PULSE PROTECTION"):
+        if fallback in allowed_expansions:
+            return fallback
+    return "(NOTHING)"
+
+
+def _pa_quick_bonus(
+    u: dict[str, Any],
+    preset_id: str,
+    mission: dict[str, Any] | None,
+    use_mission_preset: bool,
+) -> float:
+    pa = u.get("_pa_interference", 0.0)
+    if pa < 140.0:
+        return 0.0
+    mult = 1.15 if pa >= 450.0 else (0.85 if pa >= 200.0 else 0.35)
+    if mission and use_mission_preset:
+        sh_b = float((mission.get("score_profile") or {}).get("shield_break_bonus", 0.0))
+        if sh_b <= 0.0:
+            return 0.0
+        return 130.0 * mult * min(1.5, sh_b / 0.16)
+    if preset_id == "pve_shield" and ((not mission) or (not use_mission_preset)):
+        return 120.0 * mult
+    return 0.0
+
+
+def _unit_quick_score(
+    name: str,
+    weights: dict[str, float],
+    preset_id: str = "pve_mission",
+    archetype_id: str | None = None,
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
+    include_pa_bonus: bool = True,
+) -> float:
+    if name == "(NOTHING)":
+        return -50.0
+    u = CATALOG.get("Unit", name)
+    if u.get("_is_shield"):
+        base = (weights["ap"] * 0.55 + weights["stability"] * 0.45) * (u.get("_damage_mit", 40.0) / 100.0)
+        return base - 15.0 if archetype_id in ("melee_rush", "tetra_artillery", "tank_juggernaut") else base
+
+    s_dmg = 0.45 * u["_dps"] / 500.0 + 0.55 * u["_direct_dps"] / 850.0
+    s_stag = 0.45 * u["_ips"] / 300.0 + 0.55 * u["_acc_ips"] / 180.0
+    cost = (u.get("Weight", 0.0) / 12000.0) * (weights["speed"] / 100.0) * 0.35 + (
+        u.get("ENLoad", 0.0) / 900.0
+    ) * (weights["en"] / 100.0) * 0.35
+    score = (weights["damage"] * s_dmg + weights["stagger"] * s_stag) - cost * 35.0
+
+    # Universal PvE sanity adjustments
+    if u.get("_is_vertical_kinetic"):
+        terrain_tags = ((mission or {}).get("terrain") or {}).get("tags") or []
+        if "tight_corridor" in terrain_tags:
+            score -= 140.0  # Hits ceilings indoors
+        elif not mission:
+            score -= 60.0
+    if u.get("_is_low_pve_utility"):
+        score -= 110.0
+    if mission:
+        sp = mission.get("score_profile") or {}
+        if name in (mission.get("required_weapons") or []):
+            score += 240.0
+        if use_mission_preset:
+            if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
+                if u.get("_is_low_ammo"):
+                    score -= 85.0
+            aoe_b = float(sp.get("aoe_bonus", 0.0))
+            if aoe_b > 0.0 and u.get("_has_aoe"):
+                score += 40.0 * (1.0 + aoe_b * 5.0)
+    if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
+        if u.get("_is_low_ammo"):
+            score -= 65.0
+        if u.get("_has_aoe"):
+            score += 28.0
+    if include_pa_bonus:
+        score += _pa_quick_bonus(u, preset_id, mission, use_mission_preset)
+
+    # Archetype-specific weapon affinity
+    desc = u.get("Description") or ""
+    raw_chg = u.get("ChgAttackPower")
+    chg_atk = (float(raw_chg[0]) * float(raw_chg[1])) if isinstance(raw_chg, list) else float(raw_chg or 0.0)
+    melee_punish_bonus = min(75.0, (chg_atk * (u["_dh_adj"] / 100.0)) / 120.0) if u.get("_is_melee") else 0.0
+
+    if archetype_id == "melee_rush":
+        if u.get("_is_lunging_melee"):
+            # Agile melee rush favors true blades/bunkers over stationary Whip/Chainsaw trap on fast bosses
+            whip_adj = -20.0 if name == "WB-0010 DOUBLE TROUBLE" else 25.0
+            score += 90.0 + melee_punish_bonus + whip_adj
+        elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
+            score += 35.0
+        elif u.get("_range_band") == "close":
+            # Solo pistols shine akimbo; keep single-pistol affinity modest vs shotguns/SMGs
+            if desc in AKIMBO_PISTOL_DESCS:
+                score += 32.0 + 0.06 * u["_acc_ips"]
+            else:
+                score += 55.0 + 0.08 * u["_acc_ips"]
+        elif desc in _MID_RIFLE_DESCS and u.get("_range_band") == "mid":
+            score += 28.0
+        elif u.get("_is_homing") and not u.get("_has_hard_stance"):
+            score += 28.0 if u.get("Weight", 0.0) < 5000.0 else -35.0
+        elif u.get("_range_band") == "long":
+            score -= 35.0
+        if u.get("Weight", 0.0) >= 5800.0:
+            score -= 30.0
+    elif archetype_id == "mid_kinetic":
+        if u.get("_is_melee") and not u.get("_is_ranged_melee"):
+            score -= 45.0
+        elif desc == "Shotgun":
+            score -= 45.0
+        elif not u.get("_is_en_weapon") and u.get("_range_band") == "mid" and not u.get("_is_homing"):
+            score += 55.0
+        elif u.get("_has_hard_stance") and desc != "Plasma Thrower":
+            score += 22.0
+        elif u.get("_is_homing"):
+            score += 20.0
+    elif archetype_id == "energy_spec":
+        if u.get("_is_en_weapon"):
+            score += 120.0
+        elif u.get("_atk_type") == "Energy":
+            score += 35.0
+        elif u.get("_is_melee") and not u.get("_is_ranged_melee"):
+            # Plasma Thrower (HMMR) works as a ranged defensive whip without breaking Energy Spec builds
+            score += 0.0 if desc == "Plasma Thrower" else -55.0
+        else:
+            score -= 45.0
+    elif archetype_id == "tetra_artillery":
+        if u.get("_has_hard_stance") or u.get("_has_charge_stance"):
+            score += 65.0
+        if u.get("_is_melee") and not u.get("_is_ranged_melee"):
+            score -= 65.0
+    elif archetype_id == "tank_juggernaut":
+        if u.get("_has_hard_stance") or u.get("Weight", 0.0) >= 4500.0:
+            score += 55.0
+        if u.get("_is_melee") and not u.get("_is_ranged_melee"):
+            score -= 90.0
+    elif archetype_id == "missile_kite":
+        if u.get("_is_homing"):
+            score += 95.0 - (25.0 if u.get("Weight", 0.0) >= 6000.0 else 0.0)
+        elif u.get("_range_band") in ("mid", "long") and not u.get("_has_hard_stance"):
+            score += 45.0
+        elif desc == "Shotgun" or (u.get("_is_melee") and not u.get("_is_ranged_melee")):
+            score -= 70.0
+    elif archetype_id == "pulse_breaker":
+        if u.get("_pa_interference", 0.0) >= 450.0:
+            score += 155.0 if include_pa_bonus else 25.0
+        elif u.get("_pa_interference", 0.0) >= 200.0:
+            score += 120.0 if include_pa_bonus else 15.0
+        elif u.get("_is_melee") and name != "WB-0010 DOUBLE TROUBLE":
+            score += 35.0 + melee_punish_bonus
+        elif u["_dh_adj"] >= 180.0 or u["_acc_ips"] >= 200.0:
+            score += 35.0
+
+    if ((not mission) or (not use_mission_preset)) and preset_id == "pve_boss":
+        if u.get("_is_melee") and archetype_id not in ("tank_juggernaut", "missile_kite", "mid_kinetic"):
+            score += 15.0 + 0.3 * melee_punish_bonus
+
+    return score
+
+
+def _resolve_mission_context(
+    preset_id: str,
+    custom_weights: dict[str, Any] | None,
+    mission_id: str | None,
+    use_mission_preset: bool,
+) -> tuple[str, dict[str, float], dict[str, Any] | None]:
+    if preset_id not in PRESETS:
+        preset_id = "pve_auto"
+    mission = get_mission(mission_id)
+    if mission and use_mission_preset:
+        eff_preset = mission["preset_base"]
+        base_w = dict(mission["weights"])
+        if custom_weights:
+            base_w.update({k: v for k, v in custom_weights.items() if v is not None})
+        weights = resolve_weights(eff_preset, base_w)
+    else:
+        eff_preset = preset_id
+        weights = resolve_weights(eff_preset, custom_weights)
+    return eff_preset, weights, mission
+
+
+def _required_weapon_bonus(build: dict[str, str | None], req_names: list[str]) -> float:
+    if not req_names:
+        return 0.0
+    equipped_units = {build.get(s) for s in UNIT_SLOTS}
+    return 40.0 if any(r in equipped_units for r in req_names) else 0.0
+

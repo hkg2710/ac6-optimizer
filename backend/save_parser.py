@@ -363,20 +363,26 @@ def infer_mission_progress(
     inferred_ch, has_clues = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
 
-    # Use Tier 1 save_flags only when save flags are up to date with the inventory's chapter
+    # Use Tier 1 save_flags when flags match inventory chapter, or when NG+ / NG Ch.5 completion is present
     max_cleared_ch = max((m["chapter"] for m in cleared_list), default=0)
     max_open_ch = max((m["chapter"] for m in open_list), default=0)
-    open_matches_inv = bool(open_list) and inferred_ch <= max_open_ch
-    cleared_matches_inv = bool(cleared_list) and not open_list and inferred_ch <= max_cleared_ch
+    has_ngp_flags = any(m["ng_cycle"] != "NG" for m in cleared_list) or any(m["ng_cycle"] != "NG" for m in open_list)
+    has_ng_ch5_cleared = any(m["ng_cycle"] == "NG" and m["chapter"] == 5 for m in cleared_list)
+    open_matches_inv = bool(open_list) and (inferred_ch <= max_open_ch or has_ngp_flags or has_ng_ch5_cleared)
+    cleared_matches_inv = bool(cleared_list) and not open_list and (inferred_ch <= max_cleared_ch or has_ngp_flags)
     if open_matches_inv or cleared_matches_inv:
         open_sorted = sorted(open_list, key=lambda x: x["order"])
         cleared_sorted = sorted(cleared_list, key=lambda x: x["order"])
         if open_sorted:
             rec = open_sorted[0]
         else:
-            max_order = max(m["order"] for m in cleared_sorted)
-            ng_after = [m for m in MISSIONS_LIST if m["ng_cycle"] == "NG" and m["order"] > max_order]
-            rec = ng_after[0] if ng_after else cleared_sorted[-1]
+            last_cleared = max(cleared_sorted, key=lambda m: m["order"])
+            target_cycle = last_cleared["ng_cycle"]
+            same_cycle_after = [
+                m for m in MISSIONS_LIST
+                if m["ng_cycle"] == target_cycle and m["order"] > last_cleared["order"]
+            ]
+            rec = same_cycle_after[0] if same_cycle_after else last_cleared
 
         candidates: list[str] = []
         for m in [rec, *open_sorted]:
@@ -387,7 +393,7 @@ def infer_mission_progress(
                 if m.get("branch_group") == rec["branch_group"] and m["id"] not in candidates:
                     candidates.append(m["id"])
         for m in MISSIONS_LIST:
-            if m["ng_cycle"] == "NG" and m["order"] >= rec["order"] and m["id"] not in candidates:
+            if m["ng_cycle"] == rec["ng_cycle"] and m["order"] >= rec["order"] and m["id"] not in candidates:
                 candidates.append(m["id"])
             if len(candidates) >= 4:
                 break

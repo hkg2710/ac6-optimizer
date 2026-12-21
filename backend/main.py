@@ -11,7 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .missions import MISSIONS_LIST, summarize_mission
-from .optimizer import ARCHETYPES, PRESETS, compute_shop_upgrades, optimize_builds
+from .optimizer import ARCHETYPES, PRESETS, optimize_builds
+from .upgrades import compute_shop_upgrades
 from .save_parser import discover_save_files, infer_mission_progress, parse_save_bytes, parse_save_file
 from .stats import CATALOG, DEFAULT_OS_TUNING
 

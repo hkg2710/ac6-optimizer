@@ -54,7 +54,7 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
 
 def validate_missions_catalog() -> list[str]:
     """Validate missions.json integrity against parts catalog, presets, and archetypes."""
-    from .optimizer import ARCHETYPES, PRESETS
+    from .scoring import ARCHETYPES, PRESETS
 
     errors: list[str] = []
     seen_ids: set[str] = set()

@@ -64,9 +64,11 @@ ac6-optimizer/
 ├── backend/
 │   ├── main.py          # FastAPI server, API routes, Demo/Sandbox presets
 │   ├── missions.py      # Mission tactical catalog loader and validation
-│   ├── optimizer.py     # Beam search (weapons) + coordinate ascent (frame/inner) & upgrades
+│   ├── optimizer.py     # Beam search (weapons) + coordinate ascent (frame/inner)
 │   ├── save_parser.py   # Read-only AC60000.sl2 parser (BND4 + AES-128-CBC + MD5)
-│   └── stats.py         # 231-part catalog & patch 1.09 AC stat/diagnosis formulas
+│   ├── scoring.py       # Presets, archetypes, PvE scoring, and explanations
+│   ├── stats.py         # 231-part catalog & patch 1.09 AC stat/diagnosis formulas
+│   └── upgrades.py      # Single-slot/combo shop upgrades & Dream Build analysis
 ├── data/
 │   ├── id_map.json      # Internal part ID -> part name mapping (227/227 non-expansion parts)
 │   ├── missions.json    # 56-mission tactical profiles (NG / NG+ / NG++)
@@ -108,7 +110,7 @@ The test suite covers patch 1.09 formulas, Tank/booster rules, `EN Shortfall`/`O
 ## Known Limitations
 
 - **OS Tuning & Core Expansions**: The exact byte ordering of the 20 OS skills inside the `OsReinforce` section (80 bytes) still needs verification with a non-zero `.sl2` save. Because of this, `Core Expansion` unlocks and OS damage sliders are not auto-parsed from `.sl2`; the UI prompts you to set them manually when OS data is present.
-- **Heuristic Optimization**: The optimizer uses beam search + coordinate ascent for fast interactive results (~100–300 ms) rather than exhaustive global search.
+- **Heuristic Optimization**: The optimizer uses beam search + coordinate ascent for fast interactive results (~200–700 ms on full 231-part catalogs) rather than exhaustive global search.
 - **Mission Flag Coverage**: Some progression flags in `.sl2` are still mapped heuristically, falling back to owned-part inference when uncertain.
 
 ---

@@ -140,6 +140,13 @@ function fmt(val, dec = 0) {
   });
 }
 
+function fmtDeltaCell(diff, dec = 0) {
+  if (diff === null || diff === undefined || Number.isNaN(diff)) return `<td class="num">—</td>`;
+  if (Math.abs(diff) < (dec === 0 ? 0.5 : 0.01)) return `<td class="num">0</td>`;
+  const sign = diff > 0 ? "+" : "";
+  return `<td class="num ${diff > 0 ? "good" : "bad"}">${sign}${fmt(diff, dec)}</td>`;
+}
+
 async function fetchJson(url, opts) {
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
@@ -472,6 +479,45 @@ function getSlotOptions(slot) {
   return list;
 }
 
+function applySlotLock(slot, value) {
+  if (!value) {
+    delete state.locked[slot];
+    state.upgradesDirty = true;
+    return { ok: true, message: null };
+  }
+  state.locked[slot] = value;
+  if (state.excluded.delete(value)) renderExcludeTags();
+  const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
+  let message = null;
+  if (slot === "legs") {
+    const lt = legMeta.get(value);
+    if (lt && !state.legTypes.has(lt)) {
+      state.legTypes.add(lt);
+      renderLegTypes();
+      message = `Enabled ${lt} leg filter to match locked ${value}.`;
+    }
+    if (lt === "Tank" && state.locked.booster && state.locked.booster !== "(NOTHING)") {
+      delete state.locked.booster;
+      message = "Tank legs do not use a separate Booster — Booster lock cleared.";
+    } else if (lt && lt !== "Tank" && state.locked.booster === "(NOTHING)") {
+      delete state.locked.booster;
+      message = "Non-Tank legs require a Booster — cleared (NOTHING) lock.";
+    }
+  } else if (slot === "booster" && state.locked.legs) {
+    const lt = legMeta.get(state.locked.legs);
+    if (value === "(NOTHING)" && lt !== "Tank") {
+      delete state.locked.legs;
+      message = "Booster = (NOTHING) is only valid on Tank legs — cleared legs lock.";
+    } else if (value !== "(NOTHING)" && lt === "Tank") {
+      delete state.locked.legs;
+      message = "Separate Boosters cannot be used with Tank legs — cleared legs lock.";
+    }
+  }
+  renderLockSelectors();
+  state.upgradesDirty = true;
+  return { ok: true, message };
+}
+
 function renderLockSelectors() {
   const grid = $("lockGrid");
   grid.innerHTML = "";
@@ -486,38 +532,8 @@ function renderLockSelectors() {
       (n) => `<option value="${escapeHtml(n)}"${n === curLock ? " selected" : ""}>${escapeHtml(n)}</option>`
     ).join("");
     sel.onchange = () => {
-      if (sel.value) {
-        state.locked[slot] = sel.value;
-        if (state.excluded.delete(sel.value)) renderExcludeTags();
-        const legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
-        if (slot === "legs") {
-          const lt = legMeta.get(sel.value);
-          if (lt === "Tank" && state.locked.booster && state.locked.booster !== "(NOTHING)") {
-            delete state.locked.booster;
-            renderLockSelectors();
-            showToast("Tank legs do not use a separate Booster — Booster lock cleared.");
-          } else if (lt && lt !== "Tank" && state.locked.booster === "(NOTHING)") {
-            delete state.locked.booster;
-            renderLockSelectors();
-            showToast("Non-Tank legs require a Booster — cleared (NOTHING) lock.");
-          }
-        } else if (slot === "booster" && state.locked.legs) {
-          const lt = legMeta.get(state.locked.legs);
-          if (sel.value === "(NOTHING)" && lt !== "Tank") {
-            delete state.locked.legs;
-            renderLockSelectors();
-            showToast("Booster = (NOTHING) is only valid on Tank legs — cleared legs lock.");
-          } else if (sel.value !== "(NOTHING)" && lt === "Tank") {
-            delete state.locked.legs;
-            renderLockSelectors();
-            showToast("Separate Boosters cannot be used with Tank legs — cleared legs lock.");
-          }
-        }
-      } else {
-        delete state.locked[slot];
-      }
-      sel.className = sel.value ? "locked" : "";
-      state.upgradesDirty = true;
+      const { message } = applySlotLock(slot, sel.value);
+      if (message) showToast(message);
     };
     const lbl = document.createElement("label");
     lbl.textContent = SLOT_LABELS[slot];
@@ -599,10 +615,10 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
   $("invCountBadge").textContent = String(count);
   $("osMessage").textContent = data.os_message || "";
   if (data.os_status === "empty") {
+    // Reset in-memory view only so peeking at a fresh save does not wipe stored endgame OS settings
     for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
     state.osTuning.weapon_bay = false;
     state.osTuning.expansions = [];
-    saveOsToStorage();
   }
   syncManualExpansions();
   renderOsControls();
@@ -636,9 +652,9 @@ async function loadLocalSave(path = null, isAutoWatch = false) {
     const data = await fetchJson(url);
     $("demoSelect").value = "";
     applySaveData(data, { isAutoWatch });
-    return true;
+    return { ok: true, error: null };
   } catch (err) {
-    return false;
+    return { ok: false, error: err.message || "Failed to load AC60000.sl2." };
   }
 }
 
@@ -1076,11 +1092,11 @@ async function loadUpgrades() {
           <td>${escapeHtml(u.replaces || "—")}</td>
           <td class="num">${typeof u.price_coam === "number" ? fmt(u.price_coam) : "—"}</td>
           <td class="num good">+${fmt(u.score_delta, 2)}${u.score_per_100k_coam !== null && u.score_per_100k_coam !== undefined ? `<div class="hint-text" style="margin:0">${fmt(u.score_per_100k_coam, 1)}/100k</div>` : ""}</td>
-          <td class="num ${u.delta_ap >= 0 ? "good" : "bad"}">${u.delta_ap >= 0 ? "+" : ""}${fmt(u.delta_ap)}</td>
-          <td class="num ${u.delta_speed >= 0 ? "good" : "bad"}">${u.delta_speed >= 0 ? "+" : ""}${fmt(u.delta_speed, 1)}</td>
-          <td class="num ${u.delta_dps >= 0 ? "good" : "bad"}">${u.delta_dps >= 0 ? "+" : ""}${fmt(u.delta_dps, 1)}</td>
-          <td class="num ${u.delta_stagger >= 0 ? "good" : "bad"}">${u.delta_stagger >= 0 ? "+" : ""}${fmt(u.delta_stagger, 1)}</td>
-          <td class="num ${u.delta_en >= 0 ? "good" : "bad"}">${u.delta_en >= 0 ? "+" : ""}${fmt(u.delta_en)}</td>
+          ${fmtDeltaCell(u.delta_ap, 0)}
+          ${fmtDeltaCell(u.delta_speed, 1)}
+          ${fmtDeltaCell(u.delta_dps, 1)}
+          ${fmtDeltaCell(u.delta_stagger, 1)}
+          ${fmtDeltaCell(u.delta_en, 0)}
         </tr>
       `).join("");
       wrap.innerHTML = warnHtml + `
@@ -1113,12 +1129,12 @@ async function loadUpgrades() {
             <td>${pairTxt}</td>
             <td>${repTxt}</td>
             <td class="num">${typeof c.total_price_coam === "number" ? fmt(c.total_price_coam) : "—"}</td>
-            <td class="num good">+${fmt(c.score_delta, 2)}</td>
-            <td class="num ${c.delta_ap >= 0 ? "good" : "bad"}">${c.delta_ap >= 0 ? "+" : ""}${fmt(c.delta_ap)}</td>
-            <td class="num ${c.delta_speed >= 0 ? "good" : "bad"}">${c.delta_speed >= 0 ? "+" : ""}${fmt(c.delta_speed, 1)}</td>
-            <td class="num ${c.delta_dps >= 0 ? "good" : "bad"}">${c.delta_dps >= 0 ? "+" : ""}${fmt(c.delta_dps, 1)}</td>
-            <td class="num ${c.delta_stagger >= 0 ? "good" : "bad"}">${c.delta_stagger >= 0 ? "+" : ""}${fmt(c.delta_stagger, 1)}</td>
-            <td class="num ${c.delta_en >= 0 ? "good" : "bad"}">${c.delta_en >= 0 ? "+" : ""}${fmt(c.delta_en)}</td>
+            <td class="num good">+${fmt(c.score_delta, 2)}${c.score_per_100k_coam !== null && c.score_per_100k_coam !== undefined ? `<div class="hint-text" style="margin:0">${fmt(c.score_per_100k_coam, 1)}/100k</div>` : ""}</td>
+            ${fmtDeltaCell(c.delta_ap, 0)}
+            ${fmtDeltaCell(c.delta_speed, 1)}
+            ${fmtDeltaCell(c.delta_dps, 1)}
+            ${fmtDeltaCell(c.delta_stagger, 1)}
+            ${fmtDeltaCell(c.delta_en, 0)}
           </tr>
         `;
       }).join("");
@@ -1201,11 +1217,8 @@ function renderInventory() {
           </span>
         `;
         row.querySelector('[data-act="lock"]').onclick = () => {
-          state.locked[slot] = name;
-          if (state.excluded.delete(name)) renderExcludeTags();
-          renderLockSelectors();
-          state.upgradesDirty = true;
-          showToast(`Locked ${SLOT_LABELS[slot]}: ${name}`);
+          const { message } = applySlotLock(slot, name);
+          showToast(message ? `Locked ${SLOT_LABELS[slot]}: ${name} (${message})` : `Locked ${SLOT_LABELS[slot]}: ${name}`);
         };
         row.querySelector('[data-act="exc"]').onclick = () => {
           const unlocked = excludePart(name);
@@ -1307,8 +1320,8 @@ async function init() {
   if ($("upgradeChapterFilter")) $("upgradeChapterFilter").onchange = () => loadUpgrades();
   if ($("upgradeSortSelect")) $("upgradeSortSelect").onchange = () => loadUpgrades();
   $("btnAutoLoad").onclick = async () => {
-    const ok = await loadLocalSave();
-    showToast(ok ? "Reloaded AC60000.sl2!" : "Default AC60000.sl2 not found on this PC.");
+    const res = await loadLocalSave();
+    showToast(res.ok ? "Reloaded AC60000.sl2!" : (res.error || "Default AC60000.sl2 not found on this PC."), 4000);
   };
   $("btnClearLocks").onclick = () => {
     state.locked = {};
@@ -1323,7 +1336,16 @@ async function init() {
   $("btnAddExclude").onclick = () => {
     const v = $("excludeSearch").value.trim();
     if (!v) return;
-    excludePart(v);
+    const allNames = new Map();
+    for (const items of Object.values(state.meta.catalog)) {
+      for (const p of items) allNames.set(p.name.toLowerCase(), p.name);
+    }
+    const canonical = allNames.get(v.toLowerCase());
+    if (!canonical) {
+      showToast(`Unknown part: "${v}". Pick a name from the suggestions.`);
+      return;
+    }
+    excludePart(canonical);
     $("excludeSearch").value = "";
   };
   $("excludeSearch").onkeydown = (e) => {
@@ -1350,7 +1372,7 @@ async function init() {
 
   // Auto-load local Steam save, fallback to Demo Chapter 1
   const loaded = await loadLocalSave();
-  if (!loaded) {
+  if (!loaded.ok) {
     $("demoSelect").value = "chapter1";
     await loadDemo("chapter1");
     showToast("No Steam save found — switched to Demo mode.");

@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from backend.main import DEMO_PRESETS
-from backend.optimizer import _build_signature, _generate_weapon_loadouts, compute_shop_upgrades, optimize_builds
+from backend.optimizer import _build_signature, _generate_weapon_loadouts, optimize_builds
+from backend.upgrades import compute_shop_upgrades
 from backend.save_parser import discover_save_files, parse_save_bytes, parse_save_file
 from backend.stats import CATALOG, analyze_build, compute_ac_stats
 
@@ -71,7 +72,7 @@ class TestCatalogAndStats(unittest.TestCase):
         s1 = compute_ac_stats(b, {"kinetic": 5, "direct_hit": 3, "mitigation": 5})
         self.assertGreater(s1["dps"], s0["dps"])
         self.assertGreater(s1["directDps"], s0["directDps"])
-        self.assertAlmostEqual(s1["effectiveAP"] / s0["effectiveAP"], 1.15, delta=0.01)
+        self.assertAlmostEqual(s1["effectiveAP"] / s0["effectiveAP"], 1.0 / 0.85, delta=0.01)
         # Verify exact AC6 damage-reduction EHP formula: AP / ((2000 - Defense) / 1000)
         expected_k = round(s0["ap"] / ((2000.0 - s0["defKinetic"]) / 1000.0))
         self.assertEqual(s0["effectiveAPKinetic"], expected_k)
@@ -1626,7 +1627,7 @@ class TestLogicAuditRegressions(unittest.TestCase):
         self.assertEqual(udata["owned_best"]["stats"]["legType"], "Tetrapod")
 
     def test_charge_dps_pairing_tags_and_combo_upgrades(self) -> None:
-        from backend.optimizer import compute_shop_upgrades
+        from backend.upgrades import compute_shop_upgrades
 
         # B-05: Charge-mode derived stats & goodChargeCount flagged on strong charge weapons
         harris = CATALOG.get("Unit", "LR-037 HARRIS")
@@ -1734,6 +1735,58 @@ class TestLogicAuditRegressions(unittest.TestCase):
             self.assertIsNotNone(u["price_coam"])
         vals = [u["score_per_100k_coam"] for u in up_ch1["single_upgrades"] if u["score_per_100k_coam"] is not None]
         self.assertEqual(vals, sorted(vals, reverse=True))
+
+    def test_audit_fixes_ngp_shop_value_tank_melee_and_fast_stats(self) -> None:
+        import inspect
+        from backend.missions import MISSIONS_LIST
+        from backend.optimizer import optimize_builds
+        from backend.upgrades import compute_shop_upgrades
+        from backend.save_parser import infer_mission_progress
+        from backend.stats import normalize_os_tuning
+
+        # 1. NG+ Ch.1 open (with NG Ch.5 cleared) + full inventory uses save_flags instead of falling back to Ch.5
+        full_owned = DEMO_PRESETS["full"]["owned"]
+        ng_ch1_id = next(m["save_mission_ids"][0] for m in MISSIONS_LIST if m["id"] == "ch1_illegal_entry")
+        ng_ch5_id = next(m["save_mission_ids"][0] for m in MISSIONS_LIST if m["ng_cycle"] == "NG" and m["chapter"] == 5)
+        mp_ngp = infer_mission_progress({ng_ch5_id: 0x13, ng_ch1_id: 0}, {}, full_owned)
+        self.assertEqual(mp_ngp["detection_mode"], "save_flags")
+        self.assertEqual(mp_ngp["recommended_mission_id"], "ch1_illegal_entry")
+
+        # NG+ mission cleared without open_list stays in NG+ cycle rather than falling back to Ch.5
+        ngp_cleared = next(m for m in MISSIONS_LIST if m["ng_cycle"] == "NG+")
+        mp_ngp_after = infer_mission_progress({ngp_cleared["save_mission_ids"][0]: 0x13}, {}, full_owned)
+        self.assertEqual(mp_ngp_after["detection_mode"], "save_flags")
+        rec_m = next(m for m in MISSIONS_LIST if m["id"] == mp_ngp_after["recommended_mission_id"])
+        self.assertEqual(rec_m["ng_cycle"], "NG+")
+
+        # 2. Non-shop parts (reward_or_loghunt / hidden_or_special) never expose shop price or score_per_100k_coam
+        up_err = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], archetype="not_a_real_archetype")
+        self.assertEqual(up_err["combo_upgrades"], [])
+        self.assertEqual(up_err["single_upgrades"], [])
+        up_all = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], preset_id="pve_auto", sort_by="value")
+        self.assertIsNone(up_all["error"])
+        for u in up_all["single_upgrades"]:
+            if u["unlock_source"] != "shop":
+                self.assertIsNone(u["price_coam"])
+                self.assertIsNone(u["score_per_100k_coam"])
+        cvals = [c["score_per_100k_coam"] for c in up_all["combo_upgrades"] if c["score_per_100k_coam"] is not None]
+        self.assertEqual(cvals, sorted(cvals, reverse=True))
+
+        # 3. optimize_builds drops unused max_chapter / sort_by params
+        sig_params = inspect.signature(optimize_builds).parameters
+        self.assertNotIn("max_chapter", sig_params)
+        self.assertNotIn("sort_by", sig_params)
+
+        # 4. compute_ac_stats fast path matches full path (minus fcsRangeWarning)
+        b = DEMO_PRESETS["midgame"]["equipped"]
+        os_t = normalize_os_tuning({"kinetic": 3, "mitigation": 5})
+        st_full = compute_ac_stats(b, os_t)
+        st_fast = compute_ac_stats(b, os_t, _pre_normalized_os=True, _skip_warnings=True)
+        self.assertNotIn("fcsRangeWarning", st_fast)
+        self.assertEqual({k: v for k, v in st_full.items() if k != "fcsRangeWarning"}, st_fast)
+        # Tank legs expose non-zero meleeBoost from legs MeleeAttackThrust
+        tank_b = {**DEMO_PRESETS["full"]["equipped"], "legs": "LG-022T BORNEMISSZA", "booster": "(NOTHING)"}
+        self.assertGreater(compute_ac_stats(tank_b)["meleeBoost"], 0.0)
 
 
 if __name__ == "__main__":
