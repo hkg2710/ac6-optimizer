@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .missions import MISSIONS_LIST, summarize_mission
-from .optimizer import PRESETS, compute_shop_upgrades, optimize_builds
+from .optimizer import ARCHETYPES, PRESETS, compute_shop_upgrades, optimize_builds
 from .save_parser import discover_save_files, infer_mission_progress, parse_save_bytes, parse_save_file
 from .stats import CATALOG, DEFAULT_OS_TUNING
 
@@ -140,6 +140,7 @@ class OptimizeRequest(BaseModel):
     top_k: int = 5
     mission_id: str | None = None
     use_mission_preset: bool = True
+    archetype: str | None = None
 
 
 class UpgradesRequest(BaseModel):
@@ -152,12 +153,16 @@ class UpgradesRequest(BaseModel):
     os_tuning: dict[str, Any] = Field(default_factory=lambda: dict(DEFAULT_OS_TUNING))
     mission_id: str | None = None
     use_mission_preset: bool = True
+    archetype: str | None = None
+    max_chapter: int | None = Field(default=None, ge=1, le=5)
+    sort_by: Literal["score", "value"] = "score"
 
 
 @app.get("/api/meta")
 def get_meta() -> dict[str, Any]:
     return {
         "presets": list(PRESETS.values()),
+        "archetypes": [{"id": k, "label": v["label"]} for k, v in ARCHETYPES.items()],
         "leg_types": CATALOG.leg_types,
         "default_os_tuning": DEFAULT_OS_TUNING,
         "catalog": CATALOG.serialize_catalog(),
@@ -254,6 +259,7 @@ def api_optimize(req: OptimizeRequest) -> dict[str, Any]:
         top_k=max(1, min(10, req.top_k)),
         mission_id=req.mission_id,
         use_mission_preset=req.use_mission_preset,
+        archetype=req.archetype,
     )
 
 
@@ -269,6 +275,9 @@ def api_upgrades(req: UpgradesRequest) -> dict[str, Any]:
         os_tuning=req.os_tuning,
         mission_id=req.mission_id,
         use_mission_preset=req.use_mission_preset,
+        archetype=req.archetype,
+        max_chapter=req.max_chapter,
+        sort_by=req.sort_by,
     )
 
 

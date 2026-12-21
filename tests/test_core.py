@@ -958,10 +958,10 @@ class TestMissionProgressParser(unittest.TestCase):
         mp = parsed["mission_progress"]
         self.assertEqual(mp["detection_mode"], "save_flags")
         self.assertEqual(mp["confidence"], "high")
-        self.assertEqual(mp["recommended_mission_id"], "ch1_attack_the_dam_complex")
-        self.assertIn("ch1_attack_the_dam_complex", mp["candidate_mission_ids"])
+        self.assertEqual(mp["recommended_mission_id"], "ch1_destroy_the_tester_ac")
+        self.assertIn("ch1_destroy_the_tester_ac", mp["candidate_mission_ids"])
         self.assertIn("ch1_illegal_entry", mp["cleared_mission_ids"])
-        self.assertIn("ch1_destroy_the_tester_ac", mp["cleared_mission_ids"])
+        self.assertIn("ch1_destroy_artillery_installations", mp["cleared_mission_ids"])
 
     def test_mission_achieve_rank_vs_0xff(self) -> None:
         from backend.save_parser import infer_mission_progress
@@ -1530,6 +1530,210 @@ class TestLogicAuditRegressions(unittest.TestCase):
         self.assertGreater(sc_clean, sc_clean_0)
         self.assertTrue(any("EN resistance" in r for r in _explain_build(en_build, st_en, "pve_boss", "energy_spec", mission=ibis)))
         self.assertTrue(any("low EN defense" in r for r in _explain_build(en_build, st_en, "pve_mission", "energy_spec", mission=cleaner)))
+
+    def test_backlog_batch1_and_quick_wins(self) -> None:
+        import hashlib
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.missions import get_mission, summarize_mission
+        from backend.optimizer import _select_diverse
+        from backend.save_parser import CHECKSUM_TAIL, EQ_INVENTORY_MAX_SLOTS, EQ_INVENTORY_OFFSET, SL2_AES_KEY
+        from backend.stats import _fcs_range_warning
+
+        # B-01: _fcs_range_warning uses DPS+AccImpact-weighted average range
+        fcs_bad_close = {"Name": "FCS-G2/P10SLT", "CloseRangeAssist": 20, "MediumRangeAssist": 80, "LongRangeAssist": 80}
+        heavy_cqc = {"_is_homing": False, "_is_melee": False, "_range": 100.0, "_dps": 900.0, "_acc_ips": 600.0}
+        light_long = {"_is_homing": False, "_is_melee": False, "_range": 350.0, "_dps": 150.0, "_acc_ips": 100.0}
+        w_rng = _fcs_range_warning(fcs_bad_close, [heavy_cqc, light_long])
+        self.assertIsNotNone(w_rng)
+        self.assertIn("Close-range", w_rng)
+
+        # B-04: owned_fcs annotates unowned recommendations and lists owned FCS
+        w_own = _fcs_range_warning(fcs_bad_close, [heavy_cqc], owned_fcs={"FCS-G1/P01", "FCS-G2/P10SLT"})
+        self.assertIsNotNone(w_own)
+        self.assertIn("not owned yet", w_own)
+        self.assertIn("FCS-G1/P01", w_own)
+
+        # B-02: _select_diverse prefers distinct weapon sets before repeating same 4 weapons
+        base_b = dict(DEMO_PRESETS["chapter1"]["equipped"])
+        st = compute_ac_stats(base_b)
+        same_w_diff_frame = {**base_b, "head": "HD-011 MELANDER", "core": "BD-011 MELANDER"}
+        diff_w = {**base_b, "rightArm": "HG-003 COQUILLETT", "head": "VP-44S", "core": "VP-40S"}
+        picked = _select_diverse(
+            [
+                (100.0, base_b, st, "mid_kinetic"),
+                (99.0, same_w_diff_frame, st, "mid_kinetic"),
+                (95.0, diff_w, st, "mid_kinetic"),
+            ],
+            top_k=2,
+            prefer_archetype_spread=False,
+        )
+        self.assertEqual(len(picked), 2)
+        self.assertEqual(picked[1][1]["rightArm"], "HG-003 COQUILLETT")
+
+        # B-06: warn when inventory hits EQ_INVENTORY_MAX_SLOTS occupied entries
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        eq = bytearray(EQ_INVENTORY_OFFSET + EQ_INVENTORY_MAX_SLOTS * 16)
+        for i in range(EQ_INVENTORY_MAX_SLOTS):
+            struct.pack_into("<IIII", eq, EQ_INVENTORY_OFFSET + i * 16, 0x08000001, 10010100, 1, i + 1)
+        gdm_payload = sec("EquipData", bytes(eq))
+        pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", gdm_payload))
+        pt.extend(b"\x00" * ((-len(pt) - CHECKSUM_TAIL) % 16))
+        pt.extend(hashlib.md5(pt[4:]).digest() + b"\x00" * 0x0C)
+        iv = b"\x02" * 16
+        enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+        blob = iv + enc.update(bytes(pt)) + enc.finalize()
+        hdr = bytearray(0x60)
+        hdr[:4] = b"BND4"
+        struct.pack_into("<i", hdr, 0x0C, 1)
+        struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+        parsed = parse_save_bytes(bytes(hdr) + blob, source_label="full_slots.sl2")
+        self.assertTrue(any("1024-slot" in w for w in parsed["warnings"]))
+
+        # B-08: summarize_mission exposes enemy_en_resist
+        ibis_sum = summarize_mission(get_mission("ch4_reach_the_coral_convergence"))
+        self.assertIn("enemy_en_resist", ibis_sum)
+        self.assertIsNotNone(ibis_sum["enemy_en_resist"])
+
+        # F-04: get_meta exposes archetypes & optimize_builds/API filter by archetype
+        from backend.main import OptimizeRequest, UpgradesRequest, api_optimize, api_upgrades, get_meta
+
+        meta = get_meta()
+        arch_ids = {a["id"] for a in meta["archetypes"]}
+        self.assertIn("tetra_artillery", arch_ids)
+
+        bad_arch = optimize_builds(owned=None, archetype="not_a_real_archetype")
+        self.assertTrue(bad_arch["error"])
+
+        tdata = api_optimize(OptimizeRequest(
+            owned=None,
+            preset="pve_auto",
+            archetype="tetra_artillery",
+            top_k=3,
+        ))
+        self.assertIsNone(tdata["error"])
+        self.assertEqual(tdata["archetype"], "tetra_artillery")
+        self.assertTrue(tdata["builds"])
+        self.assertTrue(all(b["stats"]["legType"] == "Tetrapod" for b in tdata["builds"]))
+
+        udata = api_upgrades(UpgradesRequest(
+            owned=DEMO_PRESETS["midgame"]["owned"],
+            preset="pve_auto",
+            archetype="tetra_artillery",
+        ))
+        self.assertIsNone(udata["error"])
+        self.assertEqual(udata["owned_best"]["stats"]["legType"], "Tetrapod")
+
+    def test_charge_dps_pairing_tags_and_combo_upgrades(self) -> None:
+        from backend.optimizer import compute_shop_upgrades
+
+        # B-05: Charge-mode derived stats & goodChargeCount flagged on strong charge weapons
+        harris = CATALOG.get("Unit", "LR-037 HARRIS")
+        self.assertGreater(harris["_chg_dps"], 0.0)
+        self.assertIn("_has_good_charge", harris)
+        self.assertTrue(CATALOG.get("Unit", "PB-033M ASHMEAD")["_has_good_charge"])
+
+        # F-06: Behavior-based pairing tags derived from stats
+        zim = CATALOG.get("Unit", "SG-027 ZIMMERMAN")
+        self.assertIn("akimbo_preferred", zim["_pairing_tags"])
+        self.assertIn("solo_reliable", CATALOG.get("Unit", "RF-024 TURNER")["_pairing_tags"])
+        self.assertIn("burst_punish", CATALOG.get("Unit", "PB-033M ASHMEAD")["_pairing_tags"])
+
+        base_b = {
+            **DEMO_PRESETS["chapter1"]["equipped"],
+            "rightArm": "LR-037 HARRIS",
+            "leftArm": "PB-033M ASHMEAD",
+        }
+        st = compute_ac_stats(base_b)
+        self.assertGreaterEqual(st["goodChargeCount"], 1)
+        self.assertIn("hasStaggerPunishCombo", st)
+        an = analyze_build(base_b, st)
+        self.assertTrue(any("charge-mode" in s for s in an["strengths"]))
+
+        # F-07: compute_shop_upgrades returns combo_upgrades list without error
+        up = compute_shop_upgrades(owned=DEMO_PRESETS["chapter1"]["owned"], preset_id="pve_boss")
+        self.assertIsNone(up["error"])
+        self.assertIsInstance(up["combo_upgrades"], list)
+        for c in up["combo_upgrades"]:
+            self.assertEqual(len(c["parts"]), 2)
+            self.assertGreater(c["score_delta"], 1.0)
+
+        # D-03: short-range shotgun/handgun tip on mid-range mission without close_range trait
+        from backend.missions import get_mission
+        mid_mission = {"recommended_traits": ["mid_range"]}
+        sg_build = {**base_b, "rightArm": "SG-027 ZIMMERMAN"}
+        an_sg = analyze_build(sg_build, compute_ac_stats(sg_build), mission=mid_mission)
+        self.assertTrue(any("ricochet" in i["text"].lower() for i in an_sg["issues"]))
+
+        # F-05: verified Fextralife percentage enemy_en_resist entries present
+        self.assertEqual(get_mission("ch3_destroy_the_ice_worm")["score_profile"]["enemy_en_resist"], -0.07)
+        self.assertEqual(get_mission("ch5_destroy_the_drive_block")["score_profile"]["enemy_en_resist"], 0.28)
+        self.assertEqual(get_mission("ch5_shut_down_the_closure_satellite")["score_profile"]["enemy_en_resist"], 0.0)
+        self.assertEqual(get_mission("ch5_coral_release")["score_profile"]["enemy_en_resist"], 0.07)
+        # F-05 from NpcParam.param (0x1B4 EN multiplier -> resist = round(1 - mult, 2))
+        self.assertEqual(get_mission("ch1_illegal_entry")["score_profile"]["enemy_en_resist"], -0.14)
+        self.assertEqual(get_mission("ch1_operation_wallclimber")["score_profile"]["enemy_en_resist"], -0.35)
+        self.assertEqual(get_mission("ch1_attack_the_watchpoint")["score_profile"]["enemy_en_resist"], -0.07)
+        self.assertEqual(get_mission("ch1_destroy_the_weaponized_mining_ship")["score_profile"]["enemy_en_resist"], 0.21)
+
+        # F-03: all 56/56 campaign missions have unique save_mission_ids from MissionParam.param
+        # F-05: all 40/40 boss missions have enemy_en_resist (NpcParam + CharaInitParam)
+        from backend.missions import MISSIONS_LIST
+        all_sids = [sid for m in MISSIONS_LIST for sid in (m.get("save_mission_ids") or [])]
+        self.assertEqual(sum(1 for m in MISSIONS_LIST if m.get("save_mission_ids")), len(MISSIONS_LIST))
+        self.assertEqual(len(all_sids), len(set(all_sids)))
+        boss_ms = [m for m in MISSIONS_LIST if m.get("boss")]
+        self.assertEqual(len(boss_ms), 40)
+        self.assertEqual(sum(1 for m in boss_ms if "enemy_en_resist" in (m.get("score_profile") or {})), 40)
+
+        # D-02: parts_data.json provides BulletSpeed (87/107 units) exposed as _bullet_speed
+        self.assertGreater(CATALOG.get("Unit", "LR-037 HARRIS")["_bullet_speed"], 2000.0)
+        self.assertEqual(CATALOG.get("Unit", "WB-0000 BAD COOK")["_bullet_speed"], 828.0)
+        slow_build = {**base_b, "rightArm": "DF-BA-06 XUAN-GE"}
+        an_slow = analyze_build(slow_build, compute_ac_stats(slow_build), mission={"recommended_traits": ["aerial_mobility"]})
+        self.assertTrue(any("bulletspeed" in i["text"].lower() for i in an_slow["issues"]))
+
+        # D-04: exact EquipParamWeapon overheat delay/scale wired for ORBT & HUXLEY
+        orbt = CATALOG.get("Unit", "45-091 ORBT")
+        hux = CATALOG.get("Unit", "BO-044 HUXLEY")
+        self.assertEqual(orbt["OverheatCoolingDelay"], 1.6)
+        self.assertEqual(orbt["OverheatCoolingScale"], 0.85)
+        self.assertEqual(hux["OverheatCoolingDelay"], 1.6)
+        self.assertEqual(hux["OverheatCoolingScale"], 0.85)
+
+        # Regulation 1.09 audit fixes: TotalRounds, BulletCost, Overheat params, MissionParam S-Rank metadata
+        self.assertEqual(CATALOG.get("Unit", "LITTLE GEM")["TotalRounds"], 36)
+        self.assertEqual(CATALOG.get("Unit", "FASAN/60E")["TotalRounds"], 39)
+        self.assertEqual(CATALOG.get("Unit", "VP-60LCS")["TotalRounds"], 57)
+        self.assertEqual(CATALOG.get("Unit", "VP-60LCD")["TotalRounds"], 54)
+        self.assertEqual(CATALOG.get("Unit", "VE-60SNA")["_bullet_cost"], 800)
+        self.assertEqual(CATALOG.get("Unit", "PB-033M ASHMEAD")["_bullet_cost"], 0)
+        self.assertEqual(CATALOG.get("Unit", "VP-66LR")["OverheatCoolingScale"], 0.85)
+        from backend.missions import summarize_mission
+        self.assertTrue(all(isinstance(m.get("base_reward"), int) and m["base_reward"] >= 0 for m in MISSIONS_LIST))
+        balt_sum = summarize_mission(get_mission("ch1_attack_the_watchpoint"))
+        self.assertEqual(balt_sum["base_reward"], 380000)
+        self.assertGreater(balt_sum["s_rank_threshold"], 0)
+
+        # F-02: COAM prices & shop unlock chapters from EquipmentLineupParam.param (227/227 non-expansion)
+        self.assertEqual(CATALOG.get("Head", "HD-011 MELANDER")["PriceCOAM"], 75000)
+        self.assertEqual(CATALOG.get("Core", "BD-011 MELANDER")["PriceCOAM"], 195000)
+        self.assertEqual(CATALOG.get("Unit", "SG-027 ZIMMERMAN")["PriceCOAM"], 115000)
+        self.assertEqual(CATALOG.get("Unit", "VE-60SNA")["UnlockChapter"], 3)
+        from backend.main import UpgradesRequest, api_upgrades
+        up_ch1 = api_upgrades(UpgradesRequest(
+            owned=DEMO_PRESETS["chapter1"]["owned"],
+            preset="pve_auto",
+            max_chapter=1,
+            sort_by="value",
+        ))
+        self.assertIsNone(up_ch1["error"])
+        for u in up_ch1["single_upgrades"]:
+            self.assertEqual(u["unlock_chapter"], 1)
+            self.assertIsNotNone(u["price_coam"])
+        vals = [u["score_per_100k_coam"] for u in up_ch1["single_upgrades"] if u["score_per_100k_coam"] is not None]
+        self.assertEqual(vals, sorted(vals, reverse=True))
 
 
 if __name__ == "__main__":

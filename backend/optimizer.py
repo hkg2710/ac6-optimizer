@@ -338,6 +338,7 @@ def score_build(
 
             en_res = float(sp.get("enemy_en_resist", 0.0))
             if en_res != 0.0:
+                # shortcut: applies a flat fight-wide EN adjustment; does not model weak-spot or phase-shield states.
                 adj -= 0.25 * en_res * stats.get("enWeaponRatio", 0.0)
 
             if archetype_id:
@@ -382,6 +383,8 @@ def score_build(
                 adj += 0.06
             else:
                 adj -= 0.15
+            if archetype_id == "pulse_breaker":
+                adj += 0.05
             if archetype_id == "pulse_breaker" and stats.get("maxPAInterference", 0.0) >= 200.0:
                 adj += 0.14
             if stats.get("directDps", 0.0) >= 1700.0:
@@ -1703,46 +1706,64 @@ def _build_diff_count(a: dict[str, str | None], b: dict[str, str | None]) -> int
     return diff
 
 
+def _weapon_set_sig(b: dict[str, str | None]) -> tuple[frozenset[str | None], frozenset[str | None]]:
+    return (
+        frozenset((b.get("rightArm"), b.get("rightBack"))),
+        frozenset((b.get("leftArm"), b.get("leftBack"))),
+    )
+
+
 def _select_diverse(
     pool: list[tuple[float, dict[str, str | None], dict[str, Any], str | None]],
     top_k: int = 5,
     prefer_archetype_spread: bool = True,
 ) -> list[tuple[float, dict[str, str | None], dict[str, Any], str | None]]:
-    """Select top_k genuinely distinct builds across archetypes, always sorted by score descending."""
+    """Select top_k genuinely distinct builds across archetypes & weapon sets, sorted by score descending."""
     pool.sort(key=lambda x: x[0], reverse=True)
     chosen: list[tuple[float, dict[str, str | None], dict[str, Any], str | None]] = []
     seen_sigs: set[tuple[Any, ...]] = set()
     used_archs: set[str] = set()
+    used_weapons: set[tuple[frozenset[str | None], frozenset[str | None]]] = set()
 
     if prefer_archetype_spread and pool:
         top_score = pool[0][0]
         floor = top_score * 0.78 if top_score >= 0 else top_score * 1.22
-        # First take the strongest representative from each distinct archetype (within reasonable quality floor)
-        for item in pool:
-            if len(chosen) >= top_k:
-                break
-            aid = item[3] or ""
-            sig = _build_signature(item[1])
-            if sig in seen_sigs or aid in used_archs:
-                continue
-            if item[0] < floor and len(chosen) >= 2:
-                continue
-            if all(_build_diff_count(item[1], c[1]) >= 2 for c in chosen):
-                chosen.append(item)
-                seen_sigs.add(sig)
-                used_archs.add(aid)
+        # First take the strongest representative from each distinct archetype & weapon set
+        for require_new_weapons in (True, False):
+            for item in pool:
+                if len(chosen) >= top_k:
+                    break
+                aid = item[3] or ""
+                sig = _build_signature(item[1])
+                wsig = _weapon_set_sig(item[1])
+                if sig in seen_sigs or aid in used_archs:
+                    continue
+                if require_new_weapons and wsig in used_weapons:
+                    continue
+                if item[0] < floor and len(chosen) >= 2:
+                    continue
+                if all(_build_diff_count(item[1], c[1]) >= 2 for c in chosen):
+                    chosen.append(item)
+                    seen_sigs.add(sig)
+                    used_archs.add(aid)
+                    used_weapons.add(wsig)
 
-    for min_diff in (3, 2, 1):
-        for item in pool:
-            if len(chosen) >= top_k:
-                chosen.sort(key=lambda x: x[0], reverse=True)
-                return chosen
-            sig = _build_signature(item[1])
-            if sig in seen_sigs:
-                continue
-            if all(_build_diff_count(item[1], c[1]) >= min_diff for c in chosen):
-                chosen.append(item)
-                seen_sigs.add(sig)
+    for require_new_weapons in (True, False):
+        for min_diff in (3, 2, 1):
+            for item in pool:
+                if len(chosen) >= top_k:
+                    chosen.sort(key=lambda x: x[0], reverse=True)
+                    return chosen
+                sig = _build_signature(item[1])
+                wsig = _weapon_set_sig(item[1])
+                if sig in seen_sigs:
+                    continue
+                if require_new_weapons and wsig in used_weapons:
+                    continue
+                if all(_build_diff_count(item[1], c[1]) >= min_diff for c in chosen):
+                    chosen.append(item)
+                    seen_sigs.add(sig)
+                    used_weapons.add(wsig)
     chosen.sort(key=lambda x: x[0], reverse=True)
     return chosen
 
@@ -1810,6 +1831,9 @@ def optimize_builds(
     top_k: int = 5,
     mission_id: str | None = None,
     use_mission_preset: bool = True,
+    archetype: str | None = None,
+    max_chapter: int | None = None,
+    sort_by: str = "score",
 ) -> dict[str, Any]:
     """Run archetype-aware PvE optimization and return Top K diverse builds + analysis."""
     eff_preset, weights, mission = _resolve_mission_context(preset_id, custom_weights, mission_id, use_mission_preset)
@@ -1818,6 +1842,17 @@ def optimize_builds(
     locked_clean = {k: v for k, v in (locked or {}).items() if k in ALL_SLOTS and v}
     excluded_set = set(excluded or [])
     allowed_legs = set(leg_types) if leg_types else None
+    archetype_filter = archetype if (archetype and archetype in ARCHETYPES) else None
+    if archetype and not archetype_filter:
+        return {
+            "builds": [],
+            "preset": eff_preset,
+            "weights": weights,
+            "baseline": None,
+            "mission": mission_summary,
+            "mission_warnings": [],
+            "error": f"Unknown archetype '{archetype}'.",
+        }
 
     try:
         cands = _build_candidates(owned, locked_clean, excluded_set, allowed_legs, os_t["weapon_bay"])
@@ -1844,6 +1879,7 @@ def optimize_builds(
             }
 
     req_avail, mission_warnings = _mission_required_info(mission, cands, excluded_set)
+    owned_fcs = set(cands["fcs"]) if owned is not None else None
     baseline = None
     baseline_stats = None
     if current_build and all(current_build.get(s) for s in ("head", "core", "arms", "legs", "fcs", "generator")):
@@ -1858,14 +1894,17 @@ def optimize_builds(
                 "build": current_build,
                 "stats": baseline_stats,
                 "score": base_sc,
-                "analysis": analyze_build(current_build, baseline_stats, os_t),
+                "analysis": analyze_build(current_build, baseline_stats, os_t, owned_fcs=owned_fcs, mission=mission),
             }
         except ValueError:
             baseline = None
 
-    active_archetypes = _select_active_archetypes(
-        cands, eff_preset, locked_clean, mission=mission, use_mission_preset=use_mission_preset
-    )
+    if archetype_filter:
+        active_archetypes = [archetype_filter]
+    else:
+        active_archetypes = _select_active_archetypes(
+            cands, eff_preset, locked_clean, mission=mission, use_mission_preset=use_mission_preset
+        )
     all_results: list[tuple[float, dict[str, str | None], dict[str, Any], str | None]] = []
 
     loadouts_per_arch = 4 if len(active_archetypes) >= 4 else 6
@@ -1889,7 +1928,11 @@ def optimize_builds(
                 res_canon.append((canon_sc, b, st, real_arch))
             all_results.extend(res_canon)
 
-    diverse = _select_diverse(all_results, top_k=top_k, prefer_archetype_spread=(eff_preset != "pve_tank"))
+    diverse = _select_diverse(
+        all_results,
+        top_k=top_k,
+        prefer_archetype_spread=(eff_preset != "pve_tank" and not archetype_filter),
+    )
     if diverse and req_avail and not any(any(r in b.values() for r in req_avail) for _, b, _, _ in diverse):
         mission_warnings.append(
             f"Mission {mission['name']} strongly recommends {', '.join(req_avail)}, but current locks/load limits prevented fitting it into a legal build."
@@ -1918,7 +1961,7 @@ def optimize_builds(
             "build": b,
             "stats": st,
             "reasons": _explain_build(b, st, eff_preset, aid, baseline_stats, mission=mission),
-            "analysis": analyze_build(b, st, os_t),
+            "analysis": analyze_build(b, st, os_t, owned_fcs=owned_fcs, mission=mission),
         })
 
     return {
@@ -1929,6 +1972,7 @@ def optimize_builds(
         "os_tuning": os_t,
         "mission": mission_summary,
         "mission_warnings": mission_warnings,
+        "archetype": archetype_filter,
         "analyzed_archetypes": [ARCHETYPES[a]["label"] for a in active_archetypes],
         "error": None,
     }
@@ -1945,6 +1989,9 @@ def compute_shop_upgrades(
     max_upgrades: int = 12,
     mission_id: str | None = None,
     use_mission_preset: bool = True,
+    archetype: str | None = None,
+    max_chapter: int | None = None,
+    sort_by: str = "score",
 ) -> dict[str, Any]:
     """Compare best owned build against single-part purchases & full-catalog dream build."""
     eff_preset, weights, mission = _resolve_mission_context(preset_id, custom_weights, mission_id, use_mission_preset)
@@ -1965,6 +2012,7 @@ def compute_shop_upgrades(
         top_k=1,
         mission_id=mission_id,
         use_mission_preset=use_mission_preset,
+        archetype=archetype,
     )
     mission_warnings = list(owned_res.get("mission_warnings") or [])
     if not owned_res["builds"]:
@@ -2010,6 +2058,11 @@ def compute_shop_upgrades(
         for name in all_cands[slot]:
             if name == "(NOTHING)" or name in owned_in_slot:
                 continue
+            part_meta = CATALOG.get(SLOT_TO_KIND[slot], name)
+            if max_chapter is not None:
+                uch = part_meta.get("UnlockChapter")
+                if uch is None or uch > max_chapter:
+                    continue
             if slot == "rightBack" and name == base_build.get("rightArm"):
                 continue
             if slot == "leftBack" and name == base_build.get("leftArm"):
@@ -2074,12 +2127,18 @@ def compute_shop_upgrades(
             if delta > 0.15:
                 part_meta = CATALOG.get(SLOT_TO_KIND[slot], name)
                 new_sc_rounded = round(best_sc, 2)
+                price_coam = part_meta.get("PriceCOAM")
+                score_per_100k = round(delta / (price_coam / 100000.0), 2) if (isinstance(price_coam, (int, float)) and price_coam > 0) else None
                 upgrades_list.append({
                     "slot": slot,
                     "part": name,
                     "replaces": base_build.get(slot),
                     "description": part_meta.get("Description", ""),
                     "manufacturer": part_meta.get("Manufacturer", ""),
+                    "price_coam": price_coam,
+                    "unlock_chapter": part_meta.get("UnlockChapter"),
+                    "unlock_source": part_meta.get("UnlockSource"),
+                    "score_per_100k_coam": score_per_100k,
                     "new_score": new_sc_rounded,
                     "score_delta": delta,
                     "delta_ap": best_st["ap"] - base_stats["ap"],
@@ -2098,7 +2157,98 @@ def compute_shop_upgrades(
                         "stats": best_st,
                     }
 
-    upgrades = sorted(upgrades_list, key=lambda x: x["score_delta"], reverse=True)[:max_upgrades]
+    if sort_by == "value":
+        upgrades = sorted(
+            upgrades_list,
+            key=lambda x: (x["score_per_100k_coam"] is not None, x["score_per_100k_coam"] or 0.0, x["score_delta"]),
+            reverse=True,
+        )[:max_upgrades]
+    else:
+        upgrades = sorted(upgrades_list, key=lambda x: x["score_delta"], reverse=True)[:max_upgrades]
+    best_single_delta = max((u["score_delta"] for u in upgrades_list), default=0.0)
+
+    # F-07: Capped 2-part combo upgrade scan (Core+Generator and symmetric akimbo R-Arm+L-Arm)
+    combo_candidates: list[tuple[list[tuple[str, str]], dict[str, str | None]]] = []
+    if "core" not in locked_clean and "generator" not in locked_clean:
+        own_c = _owned_for_slot(owned, "core", os_t["weapon_bay"])
+        own_g = _owned_for_slot(owned, "generator", os_t["weapon_bay"])
+        unowned_c = [
+            n for n in all_cands["core"]
+            if n != "(NOTHING)" and n not in own_c
+            and (max_chapter is None or ((CATALOG.get("Core", n).get("UnlockChapter") or 99) <= max_chapter))
+        ]
+        unowned_g = [
+            n for n in all_cands["generator"]
+            if n != "(NOTHING)" and n not in own_g
+            and (max_chapter is None or ((CATALOG.get("Generator", n).get("UnlockChapter") or 99) <= max_chapter))
+        ]
+        top_c = list(dict.fromkeys(
+            sorted(unowned_c, key=lambda c: CATALOG.get("Core", c)["GeneratorOutputAdj"], reverse=True)[:2]
+            + sorted(unowned_c, key=lambda c: CATALOG.get("Core", c)["AP"], reverse=True)[:1]
+        ))[:3]
+        top_g = list(dict.fromkeys(
+            sorted(unowned_g, key=lambda g: CATALOG.get("Generator", g)["ENOutput"], reverse=True)[:2]
+            + sorted(unowned_g, key=lambda g: CATALOG.get("Generator", g)["EnergyFirearmSpec"], reverse=True)[:2]
+        ))[:3]
+        for c_name in top_c:
+            for g_name in top_g:
+                t = dict(base_build)
+                t["core"] = c_name
+                t["generator"] = g_name
+                combo_candidates.append(([("core", c_name), ("generator", g_name)], t))
+    if "rightArm" not in locked_clean and "leftArm" not in locked_clean:
+        own_ra = _owned_for_slot(owned, "rightArm", os_t["weapon_bay"])
+        own_la = _owned_for_slot(owned, "leftArm", os_t["weapon_bay"])
+        akimbo_descs = set(AKIMBO_PISTOL_DESCS) | set(AKIMBO_PAIR_DESCS)
+        ra_set = set(all_cands["rightArm"])
+        la_set = set(all_cands["leftArm"])
+        dual_pool = [
+            n for n in (ra_set & la_set)
+            if n != "(NOTHING)"
+            and n not in own_ra and n not in own_la
+            and n != base_build.get("rightBack") and n != base_build.get("leftBack")
+            and (CATALOG.get("Unit", n).get("Description") or "") in akimbo_descs
+            and (max_chapter is None or ((CATALOG.get("Unit", n).get("UnlockChapter") or 99) <= max_chapter))
+        ]
+        dual_pool.sort(key=lambda n: CATALOG.get("Unit", n)["_direct_dps"] + CATALOG.get("Unit", n)["_acc_ips"], reverse=True)
+        for w_name in dual_pool[:8]:
+            t = dict(base_build)
+            t["rightArm"] = w_name
+            t["leftArm"] = w_name
+            combo_candidates.append(([("rightArm", w_name), ("leftArm", w_name)], t))
+
+    combo_upgrades: list[dict[str, Any]] = []
+    seen_combo: set[tuple[tuple[str, str], ...]] = set()
+    for pair_items, trial in combo_candidates:
+        ckey = tuple(pair_items)
+        if ckey in seen_combo:
+            continue
+        seen_combo.add(ckey)
+        try:
+            st = compute_ac_stats(trial, os_t)
+        except ValueError:
+            continue
+        if not st["valid"]:
+            continue
+        trial_arch = classify_archetype(st)
+        sc = score_build(st, weights, eff_preset, archetype_id=trial_arch, mission=mission, use_mission_preset=use_mission_preset)
+        sc += _required_weapon_bonus(trial, req_names)
+        delta = round(sc - base_score, 2)
+        if delta > max(best_single_delta + 0.5, 1.0):
+            total_price = sum(int(CATALOG.get(SLOT_TO_KIND[s], p).get("PriceCOAM") or 0) for s, p in pair_items)
+            combo_upgrades.append({
+                "parts": [{"slot": s, "part": p, "replaces": base_build.get(s), "price_coam": CATALOG.get(SLOT_TO_KIND[s], p).get("PriceCOAM")} for s, p in pair_items],
+                "total_price_coam": total_price,
+                "new_score": round(sc, 2),
+                "score_delta": delta,
+                "delta_ap": st["ap"] - base_stats["ap"],
+                "delta_speed": round(st["boostSpeed"] - base_stats["boostSpeed"], 1),
+                "delta_dps": round(st["directDps"] - base_stats["directDps"], 1),
+                "delta_stagger": round(st["accImpactPerSec"] - base_stats["accImpactPerSec"], 1),
+                "delta_en": st["enSupplyEfficiency"] - base_stats["enSupplyEfficiency"],
+            })
+    combo_upgrades.sort(key=lambda x: x["score_delta"], reverse=True)
+    combo_upgrades = combo_upgrades[:6]
 
     owns_all_catalog = all(
         {n for n in all_cands[s] if n != "(NOTHING)"}.issubset(_owned_for_slot(owned, s, os_t["weapon_bay"]))
@@ -2126,6 +2276,7 @@ def compute_shop_upgrades(
             top_k=1,
             mission_id=mission_id,
             use_mission_preset=use_mission_preset,
+            archetype=archetype,
         )
         dream_build = dream_res["builds"][0] if dream_res["builds"] else None
         # Guarantee dream_build never scores strictly lower than a single-part purchase already found
@@ -2151,12 +2302,13 @@ def compute_shop_upgrades(
     return {
         "owned_best": base,
         "single_upgrades": upgrades,
+        "combo_upgrades": combo_upgrades,
         "dream_build": dream_build,
         "mission": mission_summary,
         "mission_warnings": mission_warnings,
         "note": (
-            "Comparisons use the full patch 1.09 parts database (from ac6-advanced-garage). "
-            "COAM prices and Shop unlock conditions are not integrated yet."
+            "Includes patch 1.09 COAM prices and shop unlock chapters from EquipmentLineupParam.param "
+            "(227/227 parts)."
         ),
         "error": None,
     }

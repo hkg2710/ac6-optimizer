@@ -173,10 +173,9 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
     # Owned parts tracked strictly per slot (AC6 separates R/L arm & R/L back purchases!)
     owned: dict[str, set[str]] = {s: set() for s in ALL_SLOTS}
 
-    max_slots = min(
-        EQ_INVENTORY_MAX_SLOTS,
-        (len(equip_data) - EQ_INVENTORY_OFFSET) // 16,
-    )
+    raw_slots_avail = (len(equip_data) - EQ_INVENTORY_OFFSET) // 16
+    max_slots = min(EQ_INVENTORY_MAX_SLOTS, raw_slots_avail)
+    occupied_slots = 0
     for i in range(max_slots):
         off = EQ_INVENTORY_OFFSET + i * 16
         tag, raw_id, qty, order = struct.unpack_from("<IIII", equip_data, off)
@@ -184,6 +183,7 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
             continue
         if qty == 0 and order == 0:
             continue
+        occupied_slots += 1
 
         hi = raw_id & 0xF0000000
         lo = raw_id & 0x0FFFFFFF
@@ -240,6 +240,14 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
     m_flags, m_achieve = parse_mission_sections(pt)
     mission_progress = infer_mission_progress(m_flags, m_achieve, owned_sorted)
 
+    warnings: list[str] = []
+    if not md5_ok:
+        warnings.append("Warning: USER_DATA000 MD5 checksum mismatch.")
+    if occupied_slots >= EQ_INVENTORY_MAX_SLOTS:
+        warnings.append(
+            f"Warning: Save inventory reached the {EQ_INVENTORY_MAX_SLOTS}-slot scan limit; later parts may be omitted."
+        )
+
     return {
         "source": source_label,
         "md5_ok": md5_ok,
@@ -251,7 +259,7 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
         "os_status": os_status,
         "os_message": os_message,
         "mission_progress": mission_progress,
-        "warnings": [] if md5_ok else ["Warning: USER_DATA000 MD5 checksum mismatch."],
+        "warnings": warnings,
     }
 
 
@@ -355,16 +363,11 @@ def infer_mission_progress(
     inferred_ch, has_clues = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
 
-    # Use Tier 1 save_flags only when mapped IDs actually cover the inventory's chapter
-    mapped_chapters = {m["chapter"] for m in MISSIONS_LIST if m.get("save_mission_ids")}
+    # Use Tier 1 save_flags only when save flags are up to date with the inventory's chapter
     max_cleared_ch = max((m["chapter"] for m in cleared_list), default=0)
     max_open_ch = max((m["chapter"] for m in open_list), default=0)
-    open_matches_inv = bool(open_list) and (
-        inferred_ch <= max_open_ch or (inferred_ch in mapped_chapters and inferred_ch <= max_open_ch + 1)
-    )
-    cleared_matches_inv = bool(cleared_list) and not open_list and (
-        inferred_ch <= max_cleared_ch or (inferred_ch in mapped_chapters and inferred_ch <= max_cleared_ch + 1)
-    )
+    open_matches_inv = bool(open_list) and inferred_ch <= max_open_ch
+    cleared_matches_inv = bool(cleared_list) and not open_list and inferred_ch <= max_cleared_ch
     if open_matches_inv or cleared_matches_inv:
         open_sorted = sorted(open_list, key=lambda x: x["order"])
         cleared_sorted = sorted(cleared_list, key=lambda x: x["order"])

@@ -63,9 +63,15 @@
         "kinetic": 0.45,
         "energy": 0.15,
         "explosive": 0.4
-      }
+      },
+      "enemy_en_resist": -0.14
     },
-    "tactical_summary": "Opening mission featuring the HC Helicopter. Prioritize fast vertical mobility and close in with the Pulse Blade plus follow-up gunfire instead of sniping from afar."
+    "tactical_summary": "Opening mission featuring the HC Helicopter. Prioritize fast vertical mobility and close in with the Pulse Blade plus follow-up gunfire instead of sniping from afar.",
+    "base_reward": 170000,
+    "s_rank_threshold": 9975,
+    "max_clear_time": 1220.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_destroy_artillery_installations",
@@ -76,7 +82,7 @@
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [
-      7900
+      7970
     ],
     "clue_parts": [
       "HD-011 MELANDER"
@@ -127,7 +133,12 @@
         "explosive": 0.35
       }
     },
-    "tactical_summary": "Short mission clearing static targets and sparse MTs. A fast light/medium build with multi-lock missiles clears it cleanly."
+    "tactical_summary": "Short mission clearing static targets and sparse MTs. A fast light/medium build with multi-lock missiles clears it cleanly.",
+    "base_reward": 100000,
+    "s_rank_threshold": 2272,
+    "max_clear_time": 1188.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_grid_135_cleanup",
@@ -189,7 +200,12 @@
         "explosive": 0.2
       }
     },
-    "tactical_summary": "Short cleanup mission around Grid 135. Good Boost Speed makes S-Ranking fast and dodging easy."
+    "tactical_summary": "Short cleanup mission around Grid 135. Good Boost Speed makes S-Ranking fast and dodging easy.",
+    "base_reward": 68000,
+    "s_rank_threshold": 2293,
+    "max_clear_time": 672.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_destroy_the_transport_helicopters",
@@ -199,7 +215,9 @@
     "name": "Destroy the Transport Helicopters",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7900
+    ],
     "clue_parts": [
       "MG-014 LUDLOW",
       "LR-036 CURTIS"
@@ -251,7 +269,12 @@
         "explosive": 0.3
       }
     },
-    "tactical_summary": "Climb levels quickly to take out the helicopters, then burst the Tetrapod MT with Stagger + Melee or explosive weapons."
+    "tactical_summary": "Climb levels quickly to take out the helicopters, then burst the Tetrapod MT with Stagger + Melee or explosive weapons.",
+    "base_reward": 80000,
+    "s_rank_threshold": 107,
+    "max_clear_time": 706.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_destroy_the_tester_ac",
@@ -262,7 +285,7 @@
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [
-      7970
+      7980
     ],
     "clue_parts": [
       "DF-BA-06 XUAN-GE"
@@ -315,9 +338,15 @@
         "kinetic": 0.55,
         "energy": 0.15,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": -0.06
     },
-    "tactical_summary": "Early 1v1 AC duel. High Stagger buildup paired with the Pulse Blade or a Bazooka finishes it quickly."
+    "tactical_summary": "Early 1v1 AC duel. High Stagger buildup paired with the Pulse Blade or a Bazooka finishes it quickly.",
+    "base_reward": 95000,
+    "s_rank_threshold": -282,
+    "max_clear_time": 446.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_attack_the_dam_complex",
@@ -328,7 +357,7 @@
     "ng_cycle": "NG",
     "branch_group": null,
     "save_mission_ids": [
-      7980
+      2020
     ],
     "clue_parts": [
       "DF-HD-08 TIAN-QIANG",
@@ -383,7 +412,12 @@
         "explosive": 0.35
       }
     },
-    "tactical_summary": "Large map requiring steady movement between generators alongside the Redguns. Keep good Assault Boost speed and enough ammo for the Tetrapod."
+    "tactical_summary": "Large map requiring steady movement between generators alongside the Redguns. Keep good Assault Boost speed and enough ammo for the Tetrapod.",
+    "base_reward": 190000,
+    "s_rank_threshold": 1986,
+    "max_clear_time": 1084.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_attack_the_dam_complex_alt",
@@ -393,7 +427,9 @@
     "name": "Attack the Dam Complex (ALT)",
     "ng_cycle": "NG+",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2025
+    ],
     "clue_parts": [
       "SG-027 ZIMMERMAN",
       "PB-033M ASHMEAD"
@@ -449,9 +485,15 @@
         "kinetic": 0.45,
         "energy": 0.1,
         "explosive": 0.45
-      }
+      },
+      "enemy_en_resist": -0.08
     },
-    "tactical_summary": "Tough NG+ 2v1 fight. Bring heavy burst damage to drop one AC quickly before G4 Volta corners you with explosives."
+    "tactical_summary": "Tough NG+ 2v1 fight. Bring heavy burst damage to drop one AC quickly before G4 Volta corners you with explosives.",
+    "base_reward": 190000,
+    "s_rank_threshold": -8746,
+    "max_clear_time": 1256.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_destroy_the_weaponized_mining_ship",
@@ -461,7 +503,9 @@
     "name": "Destroy the Weaponized Mining Ship",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2080
+    ],
     "clue_parts": [
       "BST-G2/P04",
       "VP-424"
@@ -516,9 +560,15 @@
         "kinetic": 0.15,
         "energy": 0.55,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.21
     },
-    "tactical_summary": "Signature desert vertical-climb mission. Avoid sluggish heavy Tanks; prioritize Upward Speed, EN Capacity, and accurate mid-range guns for weak points."
+    "tactical_summary": "Signature desert vertical-climb mission. Avoid sluggish heavy Tanks; prioritize Upward Speed, EN Capacity, and accurate mid-range guns for weak points.",
+    "base_reward": 270000,
+    "s_rank_threshold": 5928,
+    "max_clear_time": 1138.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_escort_the_weaponized_mining_ship",
@@ -528,7 +578,9 @@
     "name": "Escort the Weaponized Mining Ship",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2250
+    ],
     "clue_parts": [
       "IB-C03G: NGI 000"
     ],
@@ -580,7 +632,12 @@
         "explosive": 0.25
       }
     },
-    "tactical_summary": "C-Weapon wheels are extremely weak to Explosive/Missile damage and shrug off regular bullets. AoE missiles or hovering on Tetrapod legs makes this much easier."
+    "tactical_summary": "C-Weapon wheels are extremely weak to Explosive/Missile damage and shrug off regular bullets. AoE missiles or hovering on Tetrapod legs makes this much easier.",
+    "base_reward": 500000,
+    "s_rank_threshold": -3073,
+    "max_clear_time": 928.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_operation_wallclimber",
@@ -590,7 +647,9 @@
     "name": "Operation Wallclimber",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2030
+    ],
     "clue_parts": [
       "BML-G1/P01VTC-04",
       "VP-424"
@@ -647,9 +706,15 @@
         "kinetic": 0.4,
         "energy": 0.1,
         "explosive": 0.5
-      }
+      },
+      "enemy_en_resist": -0.35
     },
-    "tactical_summary": "Long fortress ascent ending with Juggernaut. Bring enough ammo to clear the gate, good flight speed to flank the boss, and explosives/missiles for top-down hits."
+    "tactical_summary": "Long fortress ascent ending with Juggernaut. Bring enough ammo to clear the gate, good flight speed to flank the boss, and explosives/missiles for top-down hits.",
+    "base_reward": 330000,
+    "s_rank_threshold": 4561,
+    "max_clear_time": 1398.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_retrieve_combat_logs",
@@ -659,7 +724,9 @@
     "name": "Retrieve Combat Logs",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2100
+    ],
     "clue_parts": [
       "FCS-G2/P05"
     ],
@@ -710,7 +777,12 @@
         "explosive": 0.25
       }
     },
-    "tactical_summary": "Log-hunt mission rewarding fast traversal across map corners and clean bursts against the guarding Tetrapods."
+    "tactical_summary": "Log-hunt mission rewarding fast traversal across map corners and clean bursts against the guarding Tetrapods.",
+    "base_reward": 10000,
+    "s_rank_threshold": -34724,
+    "max_clear_time": 522.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_investigate_baws_arsenal_no_2",
@@ -720,7 +792,9 @@
     "name": "Investigate BAWS Arsenal No. 2",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2060
+    ],
     "clue_parts": [
       "VE-44B"
     ],
@@ -771,7 +845,12 @@
         "explosive": 0.15
       }
     },
-    "tactical_summary": "Tight, dark corridors with teleporting stealth enemies. Close-range guns/shotguns, a Close/Mid FCS, and solid Energy defense shine; avoid vertical missiles that clip ceilings."
+    "tactical_summary": "Tight, dark corridors with teleporting stealth enemies. Close-range guns/shotguns, a Close/Mid FCS, and solid Energy defense shine; avoid vertical missiles that clip ceilings.",
+    "base_reward": 180000,
+    "s_rank_threshold": 2335,
+    "max_clear_time": 1228.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch1_attack_the_watchpoint",
@@ -781,7 +860,9 @@
     "name": "Attack the Watchpoint",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2050
+    ],
     "clue_parts": [
       "HI-16: GU-Q1",
       "HI-32: BU-TT/A"
@@ -839,9 +920,15 @@
         "kinetic": 0.2,
         "energy": 0.35,
         "explosive": 0.45
-      }
+      },
+      "enemy_en_resist": -0.07
     },
-    "tactical_summary": "Chapter 1 wall featuring Sulla and Balteus. Prioritize high PA Interference to strip Pulse Shields fast, paired with strong Direct Hit/Melee punish and crisp QBs through missile storms."
+    "tactical_summary": "Chapter 1 wall featuring Sulla and Balteus. Prioritize high PA Interference to strip Pulse Shields fast, paired with strong Direct Hit/Melee punish and crisp QBs through missile storms.",
+    "base_reward": 380000,
+    "s_rank_threshold": 6748,
+    "max_clear_time": 1400.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch2_infiltrate_grid_086",
@@ -851,7 +938,9 @@
     "name": "Infiltrate Grid 086",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2120
+    ],
     "clue_parts": [
       "SG-027 ZIMMERMAN",
       "SONGBIRDS"
@@ -911,7 +1000,12 @@
       },
       "enemy_en_resist": -0.28
     },
-    "tactical_summary": "Long mission packed with Combat Logs and Smart Cleaner. Bring enough ammo for the foundry and strong flight/hover to target the top smokestack."
+    "tactical_summary": "Long mission packed with Combat Logs and Smart Cleaner. Bring enough ammo for the foundry and strong flight/hover to target the top smokestack.",
+    "base_reward": 160000,
+    "s_rank_threshold": 1561,
+    "max_clear_time": 1876.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch2_eliminate_the_doser_faction",
@@ -921,7 +1015,9 @@
     "name": "Eliminate the Doser Faction",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7960
+    ],
     "clue_parts": [
       "VP-44D"
     ],
@@ -970,7 +1066,12 @@
         "explosive": 0.3
       }
     },
-    "tactical_summary": "Short close-quarters warehouse sweep. Shotguns, SMGs, and melee clean it up quickly."
+    "tactical_summary": "Short close-quarters warehouse sweep. Shotguns, SMGs, and melee clean it up quickly.",
+    "base_reward": 65000,
+    "s_rank_threshold": 909,
+    "max_clear_time": 442.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch2_ocean_crossing",
@@ -980,7 +1081,9 @@
     "name": "Ocean Crossing",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2180
+    ],
     "clue_parts": [
       "SONGBIRDS",
       "PB-033M ASHMEAD"
@@ -1039,7 +1142,12 @@
       },
       "enemy_en_resist": -0.07
     },
-    "tactical_summary": "Chapter 2 finale against Sea Spider. Rush Stagger in Phase 1 with Shotguns/Songbirds/Pile Bunker, and keep solid EN/Upward Speed to dodge and track Phase 2 in the air."
+    "tactical_summary": "Chapter 2 finale against Sea Spider. Rush Stagger in Phase 1 with Shotguns/Songbirds/Pile Bunker, and keep solid EN/Upward Speed to dodge and track Phase 2 in the air.",
+    "base_reward": 330000,
+    "s_rank_threshold": 10975,
+    "max_clear_time": 1390.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_steal_the_survey_data",
@@ -1049,7 +1157,9 @@
     "name": "Steal the Survey Data",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3011
+    ],
     "clue_parts": [
       "EL-TA-10 FIRMEZA",
       "LR-037 HARRIS"
@@ -1102,7 +1212,12 @@
         "explosive": 0.25
       }
     },
-    "tactical_summary": "Wide city map ending with mobile PCA LCs. Bring accurate mid-range firepower and good Boost Speed."
+    "tactical_summary": "Wide city map ending with mobile PCA LCs. Bring accurate mid-range firepower and good Boost Speed.",
+    "base_reward": 100000,
+    "s_rank_threshold": 3305,
+    "max_clear_time": 1406.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_attack_the_refueling_base",
@@ -1112,7 +1227,9 @@
     "name": "Attack the Refueling Base",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3030
+    ],
     "clue_parts": [
       "EL-TL-10 FIRMEZA",
       "ALULA/21E"
@@ -1168,9 +1285,15 @@
         "kinetic": 0.3,
         "energy": 0.45,
         "explosive": 0.25
-      }
+      },
+      "enemy_en_resist": -0.14
     },
-    "tactical_summary": "Long canyon run (bonus pay for fuel tanks) ending in a 2v1 vs. Ekdromoi. Carry enough ammo and burst Stagger to focus one down fast."
+    "tactical_summary": "Long canyon run (bonus pay for fuel tanks) ending in a 2v1 vs. Ekdromoi. Carry enough ammo and burst Stagger to focus one down fast.",
+    "base_reward": 240000,
+    "s_rank_threshold": -1414,
+    "max_clear_time": 1418.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_eliminate_vvii",
@@ -1180,7 +1303,9 @@
     "name": "Eliminate V.VII",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2170
+    ],
     "clue_parts": [
       "VP-67EB"
     ],
@@ -1233,9 +1358,15 @@
         "kinetic": 0.45,
         "energy": 0.4,
         "explosive": 0.15
-      }
+      },
+      "enemy_en_resist": 0.0
     },
-    "tactical_summary": "Short AC duel (or two consecutive AC fights if you also fight Rokumonsen). Fast Stagger + Direct Hit ends it rapidly."
+    "tactical_summary": "Short AC duel (or two consecutive AC fights if you also fight Rokumonsen). Fast Stagger + Direct Hit ends it rapidly.",
+    "base_reward": 200000,
+    "s_rank_threshold": 2535,
+    "max_clear_time": 1610.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_tunnel_sabotage",
@@ -1245,7 +1376,9 @@
     "name": "Tunnel Sabotage",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3420
+    ],
     "clue_parts": [
       "ALULA/21E"
     ],
@@ -1295,7 +1428,12 @@
         "explosive": 0.25
       }
     },
-    "tactical_summary": "Short mission with a tight vertical escape shaft. Prioritize a light AC with high AB Speed and Upward Speed."
+    "tactical_summary": "Short mission with a tight vertical escape shaft. Prioritize a light AC with high AB Speed and Upward Speed.",
+    "base_reward": 130000,
+    "s_rank_threshold": 5174,
+    "max_clear_time": 960.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_survey_the_uninhabited_floating_city",
@@ -1305,7 +1443,9 @@
     "name": "Survey the Uninhabited Floating City",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5100
+    ],
     "clue_parts": [
       "FC-008 TALBOT"
     ],
@@ -1355,7 +1495,12 @@
         "explosive": 0.2
       }
     },
-    "tactical_summary": "Fly between foggy towers clearing jamming drones. Multi-lock/mid-range lasers and a head with strong System Recovery/Scan help a lot."
+    "tactical_summary": "Fly between foggy towers clearing jamming drones. Multi-lock/mid-range lasers and a head with strong System Recovery/Scan help a lot.",
+    "base_reward": 380000,
+    "s_rank_threshold": 8926,
+    "max_clear_time": 1454.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_heavy_missile_launch_support",
@@ -1365,7 +1510,9 @@
     "name": "Heavy Missile Launch Support",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2220
+    ],
     "clue_parts": [
       "BML-G2/P03MLT-06"
     ],
@@ -1417,7 +1564,12 @@
         "explosive": 0.25
       }
     },
-    "tactical_summary": "Multi-angle defense mission. High Boost Speed plus multi-lock missiles clear waves before they damage the launch tower."
+    "tactical_summary": "Multi-angle defense mission. High Boost Speed plus multi-lock missiles clear waves before they damage the launch tower.",
+    "base_reward": 160000,
+    "s_rank_threshold": -36439,
+    "max_clear_time": 760.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_eliminate_the_enforcement_squads",
@@ -1427,7 +1579,9 @@
     "name": "Eliminate the Enforcement Squads",
     "ng_cycle": "NG",
     "branch_group": "ch3_decision_1",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7990
+    ],
     "clue_parts": [
       "VE-66LRB",
       "LR-037 HARRIS"
@@ -1486,9 +1640,15 @@
         "kinetic": 0.25,
         "energy": 0.45,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.21
     },
-    "tactical_summary": "Very long decision mission with PCA LC/HCs and an optional AC (Combat Log). Avoid low-ammo weapons; prioritize durability, Stagger, and shield breaking."
+    "tactical_summary": "Very long decision mission with PCA LC/HCs and an optional AC (Combat Log). Avoid low-ammo weapons; prioritize durability, Stagger, and shield breaking.",
+    "base_reward": 270000,
+    "s_rank_threshold": 863,
+    "max_clear_time": 720.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_destroy_the_special_forces_craft",
@@ -1498,7 +1658,9 @@
     "name": "Destroy the Special Forces Craft",
     "ng_cycle": "NG",
     "branch_group": "ch3_decision_1",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3430
+    ],
     "clue_parts": [
       "PB-033M ASHMEAD",
       "SG-027 ZIMMERMAN"
@@ -1555,7 +1717,12 @@
       },
       "enemy_en_resist": -0.07
     },
-    "tactical_summary": "Head-on fight against Cataphract on flat ice. Close-range weapons (Shotgun, Gatling, Pile Bunker, Bazooka) punched straight into the front core shred it."
+    "tactical_summary": "Head-on fight against Cataphract on flat ice. Close-range weapons (Shotgun, Gatling, Pile Bunker, Bazooka) punched straight into the front core shred it.",
+    "base_reward": 300000,
+    "s_rank_threshold": 3895,
+    "max_clear_time": 370.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_prevent_corporate_salvage_of_new_tech",
@@ -1565,7 +1732,9 @@
     "name": "Prevent Corporate Salvage of New Tech",
     "ng_cycle": "NG+",
     "branch_group": "ch3_decision_1",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7910
+    ],
     "clue_parts": [
       "VE-66LRA",
       "SONGBIRDS"
@@ -1620,9 +1789,15 @@
         "kinetic": 0.4,
         "energy": 0.4,
         "explosive": 0.2
-      }
+      },
+      "enemy_en_resist": 0.21
     },
-    "tactical_summary": "NG+ alternate decision mission in Chapter 3. Bring solid armor-breaking burst and agile dodging."
+    "tactical_summary": "NG+ alternate decision mission in Chapter 3. Bring solid armor-breaking burst and agile dodging.",
+    "base_reward": 260000,
+    "s_rank_threshold": -980,
+    "max_clear_time": 1034.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_stop_the_secret_data_breach",
@@ -1632,7 +1807,9 @@
     "name": "Stop the Secret Data Breach",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2230
+    ],
     "clue_parts": [
       "IA-C01F: OCELLUS"
     ],
@@ -1686,9 +1863,15 @@
         "kinetic": 0.4,
         "energy": 0.45,
         "explosive": 0.15
-      }
+      },
+      "enemy_en_resist": -0.07
     },
-    "tactical_summary": "NG++ dark corridor mission pairing stealth Ghosts with Iguazu. Close-range Stagger and shield-breaking weapons end threats early."
+    "tactical_summary": "NG++ dark corridor mission pairing stealth Ghosts with Iguazu. Close-range Stagger and shield-breaking weapons end threats early.",
+    "base_reward": 380000,
+    "s_rank_threshold": 2961,
+    "max_clear_time": 1128.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_prisoner_rescue",
@@ -1698,7 +1881,9 @@
     "name": "Prisoner Rescue",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2140
+    ],
     "clue_parts": [
       "BML-G2/P03MLT-06"
     ],
@@ -1752,9 +1937,15 @@
         "kinetic": 0.4,
         "energy": 0.15,
         "explosive": 0.45
-      }
+      },
+      "enemy_en_resist": 0.0
     },
-    "tactical_summary": "Escort mission requiring you to push ahead, clear missile turrets/MTs fast, then burst down G2 Nile."
+    "tactical_summary": "Escort mission requiring you to push ahead, clear missile turrets/MTs fast, then burst down G2 Nile.",
+    "base_reward": 250000,
+    "s_rank_threshold": -35546,
+    "max_clear_time": 968.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_attack_the_old_spaceport",
@@ -1764,7 +1955,9 @@
     "name": "Attack the Old Spaceport",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3043
+    ],
     "clue_parts": [
       "VP-424",
       "ALULA/21E"
@@ -1820,9 +2013,15 @@
         "kinetic": 0.25,
         "energy": 0.5,
         "explosive": 0.25
-      }
+      },
+      "enemy_en_resist": 0.21
     },
-    "tactical_summary": "Aerial assault against PCA warships over an open port. Prioritize flight speed, Upward Speed, and EN Capacity to chain between ships."
+    "tactical_summary": "Aerial assault against PCA warships over an open port. Prioritize flight speed, Upward Speed, and EN Capacity to chain between ships.",
+    "base_reward": 320000,
+    "s_rank_threshold": 1031,
+    "max_clear_time": 1500.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_eliminate_honest_brute",
@@ -1832,7 +2031,9 @@
     "name": "Eliminate \"Honest\" Brute",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3320
+    ],
     "clue_parts": [
       "WB-0000 BAD COOK"
     ],
@@ -1888,9 +2089,15 @@
         "kinetic": 0.35,
         "energy": 0.25,
         "explosive": 0.4
-      }
+      },
+      "enemy_en_resist": -0.11
     },
-    "tactical_summary": "Bottom-of-the-shaft AC duel against flamethrower/shield pressure. Keep solid Attitude Stability and favor mid-range or shield-breaking weapons."
+    "tactical_summary": "Bottom-of-the-shaft AC duel against flamethrower/shield pressure. Keep solid Attitude Stability and favor mid-range or shield-breaking weapons.",
+    "base_reward": 50000,
+    "s_rank_threshold": 4771,
+    "max_clear_time": 1414.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_defend_the_old_spaceport",
@@ -1900,7 +2107,9 @@
     "name": "Defend the Old Spaceport",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7950
+    ],
     "clue_parts": [
       "HC-2000/BC SHADE EYE"
     ],
@@ -1954,9 +2163,15 @@
         "kinetic": 0.55,
         "energy": 0.15,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": -0.03
     },
-    "tactical_summary": "Classic 1v1 AC duel vs. Nightfall Raven. High Stability avoids getting Pile-Bunkered, paired with a reliable Stagger-Punish combo."
+    "tactical_summary": "Classic 1v1 AC duel vs. Nightfall Raven. High Stability avoids getting Pile-Bunkered, paired with a reliable Stagger-Punish combo.",
+    "base_reward": 200000,
+    "s_rank_threshold": 2878,
+    "max_clear_time": 532.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_defend_the_dam_complex",
@@ -1966,7 +2181,9 @@
     "name": "Defend the Dam Complex",
     "ng_cycle": "NG+",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2240
+    ],
     "clue_parts": [
       "VE-60LCB",
       "DF-GN-08 SAN-TAI"
@@ -2021,9 +2238,15 @@
         "kinetic": 0.35,
         "energy": 0.35,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": -0.01
     },
-    "tactical_summary": "One of the hardest NG+ AC fights. Focus-fire one AC down immediately with heavy Direct Hit combos or overwhelming Tank firepower."
+    "tactical_summary": "One of the hardest NG+ AC fights. Focus-fire one AC down immediately with heavy Direct Hit combos or overwhelming Tank firepower.",
+    "base_reward": 450000,
+    "s_rank_threshold": 1755,
+    "max_clear_time": 920.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_historic_data_recovery",
@@ -2033,7 +2256,9 @@
     "name": "Historic Data Recovery",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3500
+    ],
     "clue_parts": [
       "FCS-G2/P05"
     ],
@@ -2083,7 +2308,12 @@
         "explosive": 0.15
       }
     },
-    "tactical_summary": "Indoor tunnel mission against laser-firing Ghosts. Bring an agile close/mid-range build with solid Energy defense."
+    "tactical_summary": "Indoor tunnel mission against laser-firing Ghosts. Bring an agile close/mid-range build with solid Energy defense.",
+    "base_reward": 0,
+    "s_rank_threshold": 5087,
+    "max_clear_time": 1090.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_coral_export_denial",
@@ -2093,7 +2323,9 @@
     "name": "Coral Export Denial",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      2211
+    ],
     "clue_parts": [
       "BML-G2/P05MLT-10",
       "BUERZEL/21D"
@@ -2145,7 +2377,12 @@
         "explosive": 0.3
       }
     },
-    "tactical_summary": "NG++ aerial intercept mission. High AB/Boost Speed, generous EN, and multi-lock missiles or snappy mid/long-range rifles are essential."
+    "tactical_summary": "NG++ aerial intercept mission. High AB/Boost Speed, generous EN, and multi-lock missiles or snappy mid/long-range rifles are essential.",
+    "base_reward": 110000,
+    "s_rank_threshold": -349939,
+    "max_clear_time": 864.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch3_destroy_the_ice_worm",
@@ -2155,7 +2392,9 @@
     "name": "Destroy the Ice Worm",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      3230
+    ],
     "clue_parts": [
       "VE-60SNA"
     ],
@@ -2211,9 +2450,15 @@
         "kinetic": 0.2,
         "energy": 0.5,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": -0.07
     },
-    "tactical_summary": "Chapter 3 gimmick finale: mount VE-60SNA (Stun Needle Launcher) on a shoulder to break the Ice Worm's shield, paired with high burst damage when it collapses."
+    "tactical_summary": "Chapter 3 gimmick finale: mount VE-60SNA (Stun Needle Launcher) on a shoulder to break the Ice Worm's shield, paired with high burst damage when it collapses.",
+    "base_reward": 420000,
+    "s_rank_threshold": 9930,
+    "max_clear_time": 850.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_underground_exploration_depth_1",
@@ -2223,7 +2468,9 @@
     "name": "Underground Exploration - Depth 1",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4000
+    ],
     "clue_parts": [
       "VP-424"
     ],
@@ -2276,9 +2523,15 @@
         "kinetic": 0.15,
         "energy": 0.55,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.21
     },
-    "tactical_summary": "Focus on Energy defense, EN Capacity, and smooth QBs to dodge beams down the shaft before finishing the Nepenthes core."
+    "tactical_summary": "Focus on Energy defense, EN Capacity, and smooth QBs to dodge beams down the shaft before finishing the Nepenthes core.",
+    "base_reward": 250000,
+    "s_rank_threshold": 3112,
+    "max_clear_time": 854.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_underground_exploration_depth_2",
@@ -2288,7 +2541,9 @@
     "name": "Underground Exploration - Depth 2",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4010
+    ],
     "clue_parts": [
       "SG-027 ZIMMERMAN",
       "VP-66LS"
@@ -2347,7 +2602,12 @@
       },
       "enemy_en_resist": -0.07
     },
-    "tactical_summary": "Long mission featuring both Iguazu and Enforcer indoors. Prioritize AP/Energy defense and close/mid-range Stagger; avoid vertical missiles clipping ceilings."
+    "tactical_summary": "Long mission featuring both Iguazu and Enforcer indoors. Prioritize AP/Energy defense and close/mid-range Stagger; avoid vertical missiles clipping ceilings.",
+    "base_reward": 300000,
+    "s_rank_threshold": 8420,
+    "max_clear_time": 1358.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_underground_exploration_depth_2_alt",
@@ -2357,7 +2617,9 @@
     "name": "Underground Exploration - Depth 2 (ALT)",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4015
+    ],
     "clue_parts": [
       "IA-C01W2: MOONLIGHT"
     ],
@@ -2414,7 +2676,12 @@
       },
       "enemy_en_resist": -0.07
     },
-    "tactical_summary": "NG++ variant swapping Iguazu for the trickier Coldcall. Use a responsive close-range FCS and high Direct Hit combos."
+    "tactical_summary": "NG++ variant swapping Iguazu for the trickier Coldcall. Use a responsive close-range FCS and high Direct Hit combos.",
+    "base_reward": 300000,
+    "s_rank_threshold": 9737,
+    "max_clear_time": 1662.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_underground_exploration_depth_3",
@@ -2424,7 +2691,9 @@
     "name": "Underground Exploration - Depth 3",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4020
+    ],
     "clue_parts": [
       "IA-C01C: EPHEMERA",
       "IA-C01W2: MOONLIGHT"
@@ -2478,9 +2747,15 @@
         "kinetic": 0.3,
         "energy": 0.55,
         "explosive": 0.15
-      }
+      },
+      "enemy_en_resist": 0.07
     },
-    "tactical_summary": "Traverse bridges quickly while dodging reactor snipers, then burst down Ephemera in the core chamber."
+    "tactical_summary": "Traverse bridges quickly while dodging reactor snipers, then burst down Ephemera in the core chamber.",
+    "base_reward": 270000,
+    "s_rank_threshold": 3396,
+    "max_clear_time": 1260.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_intercept_the_redguns",
@@ -2490,7 +2765,9 @@
     "name": "Intercept the Redguns",
     "ng_cycle": "NG",
     "branch_group": "ch4_decision_1",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7930
+    ],
     "clue_parts": [
       "DF-GA-08 HU-BEN",
       "WB-0000 BAD COOK",
@@ -2548,9 +2825,15 @@
         "kinetic": 0.45,
         "energy": 0.15,
         "explosive": 0.4
-      }
+      },
+      "enemy_en_resist": -0.07
     },
-    "tactical_summary": "The harshest ammo-check mission in AC6: dozens of MTs, Tetrapods, then G1 Michigan. Favor high-ammo AoE weapons (Plasma, Flamethrower, missiles) and avoid low-ammo guns."
+    "tactical_summary": "The harshest ammo-check mission in AC6: dozens of MTs, Tetrapods, then G1 Michigan. Favor high-ammo AoE weapons (Plasma, Flamethrower, missiles) and avoid low-ammo guns.",
+    "base_reward": 400000,
+    "s_rank_threshold": 3304,
+    "max_clear_time": 1658.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_ambush_the_vespers",
@@ -2560,7 +2843,9 @@
     "name": "Ambush the Vespers",
     "ng_cycle": "NG",
     "branch_group": "ch4_decision_1",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4110
+    ],
     "clue_parts": [
       "PB-033M ASHMEAD",
       "SG-027 ZIMMERMAN"
@@ -2614,9 +2899,15 @@
         "kinetic": 0.3,
         "energy": 0.55,
         "explosive": 0.15
-      }
+      },
+      "enemy_en_resist": 0.06
     },
-    "tactical_summary": "High-speed 2v1 AC ambush. Bring burst Stagger + Melee or dual shotguns to delete V.VIII Pater immediately."
+    "tactical_summary": "High-speed 2v1 AC ambush. Bring burst Stagger + Melee or dual shotguns to delete V.VIII Pater immediately.",
+    "base_reward": 180000,
+    "s_rank_threshold": 1928,
+    "max_clear_time": 478.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_eliminate_viii",
@@ -2626,7 +2917,9 @@
     "name": "Eliminate V.III",
     "ng_cycle": "NG++",
     "branch_group": "ch4_decision_1",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      7940
+    ],
     "clue_parts": [
       "LG-033M VERRILL"
     ],
@@ -2678,9 +2971,15 @@
         "kinetic": 0.25,
         "energy": 0.5,
         "explosive": 0.25
-      }
+      },
+      "enemy_en_resist": 0.0
     },
-    "tactical_summary": "Duel against an aerial-hovering Tetrapod AC. Bring solid air mobility and strong Stagger buildup."
+    "tactical_summary": "Duel against an aerial-hovering Tetrapod AC. Bring solid air mobility and strong Stagger buildup.",
+    "base_reward": 320000,
+    "s_rank_threshold": 4761,
+    "max_clear_time": 498.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_unknown_territory_survey",
@@ -2690,7 +2989,9 @@
     "name": "Unknown Territory Survey",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4021
+    ],
     "clue_parts": [
       "EL-TL-10 FIRMEZA",
       "Vvc-774LS"
@@ -2744,9 +3045,15 @@
         "kinetic": 0.5,
         "energy": 0.4,
         "explosive": 0.1
-      }
+      },
+      "enemy_en_resist": 0.05
     },
-    "tactical_summary": "Rusty is ultra-fast and evasive, so avoid sluggish projectiles. Dual shotguns, fast rifles, or melee counter-punishes work best."
+    "tactical_summary": "Rusty is ultra-fast and evasive, so avoid sluggish projectiles. Dual shotguns, fast rifles, or melee counter-punishes work best.",
+    "base_reward": 260000,
+    "s_rank_threshold": 4873,
+    "max_clear_time": 870.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_unknown_territory_survey_alt",
@@ -2756,7 +3063,9 @@
     "name": "Unknown Territory Survey (ALT)",
     "ng_cycle": "NG+",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4026
+    ],
     "clue_parts": [
       "IA-C01F: OCELLUS"
     ],
@@ -2809,9 +3118,15 @@
         "kinetic": 0.45,
         "energy": 0.45,
         "explosive": 0.1
-      }
+      },
+      "enemy_en_resist": 0.01
     },
-    "tactical_summary": "Very fast NG+ 2v1 AC duel. Bring explosive Direct Hit burst to finish Rusty as early as possible."
+    "tactical_summary": "Very fast NG+ 2v1 AC duel. Bring explosive Direct Hit burst to finish Rusty as early as possible.",
+    "base_reward": 260000,
+    "s_rank_threshold": 4649,
+    "max_clear_time": 540.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_reach_the_coral_convergence",
@@ -2821,7 +3136,9 @@
     "name": "Reach the Coral Convergence",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4030
+    ],
     "clue_parts": [
       "IA-C01W1: NEBULA",
       "VE-60SNA",
@@ -2882,7 +3199,12 @@
       },
       "enemy_en_resist": 0.21
     },
-    "tactical_summary": "Infamous Chapter 4 boss CEL 240 (Ibis). Maximize reaction speed + Direct Hit punish for its short idle windows, or overwhelm it with a heavy quad-gun Tank."
+    "tactical_summary": "Infamous Chapter 4 boss CEL 240 (Ibis). Maximize reaction speed + Direct Hit punish for its short idle windows, or overwhelm it with a heavy quad-gun Tank.",
+    "base_reward": 520000,
+    "s_rank_threshold": 9229,
+    "max_clear_time": 1528.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch4_reach_the_coral_convergence_alt",
@@ -2892,7 +3214,9 @@
     "name": "Reach the Coral Convergence (ALT)",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4035
+    ],
     "clue_parts": [
       "IB-C03W1: WLT 011"
     ],
@@ -2947,9 +3271,15 @@
         "kinetic": 0.3,
         "energy": 0.5,
         "explosive": 0.2
-      }
+      },
+      "enemy_en_resist": -0.0
     },
-    "tactical_summary": "NG++ variant replacing CEL 240 with a Snail/Iguazu ambush. Keep high AP and burst damage to eliminate targets one by one."
+    "tactical_summary": "NG++ variant replacing CEL 240 with a Snail/Iguazu ambush. Keep high AP and burst damage to eliminate targets one by one.",
+    "base_reward": 520000,
+    "s_rank_threshold": 1350,
+    "max_clear_time": 1038.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_escape",
@@ -2959,7 +3289,9 @@
     "name": "Escape",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4200
+    ],
     "clue_parts": [
       "AH-J-124/RC JAILBREAK"
     ],
@@ -3007,7 +3339,12 @@
         "explosive": 0.2
       }
     },
-    "tactical_summary": "Note: the game locks you into the weak JAILBREAK AC to escape, so skip unnecessary early fights and only engage at the end."
+    "tactical_summary": "Note: the game locks you into the weak JAILBREAK AC to escape, so skip unnecessary early fights and only engage at the end.",
+    "base_reward": 0,
+    "s_rank_threshold": 7801,
+    "max_clear_time": 1326.0,
+    "bullet_cost_rate": 0.0,
+    "repair_cost_coef": 0.0
   },
   {
     "id": "ch5_take_the_uninhabited_floating_city",
@@ -3017,7 +3354,9 @@
     "name": "Take the Uninhabited Floating City",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5010
+    ],
     "clue_parts": [
       "EL-PA-00 ALBA",
       "DF-GN-08 SAN-TAI"
@@ -3070,7 +3409,12 @@
         "explosive": 0.25
       }
     },
-    "tactical_summary": "Wide tower-defense map: high AB/Boost Speed to rotate between zones, Pulse Armor vs. blasts, and rapid weapons/missiles to clear suicide drone swarms."
+    "tactical_summary": "Wide tower-defense map: high AB/Boost Speed to rotate between zones, Pulse Armor vs. blasts, and rapid weapons/missiles to clear suicide drone swarms.",
+    "base_reward": 385000,
+    "s_rank_threshold": -39705,
+    "max_clear_time": 674.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_intercept_the_corporate_forces",
@@ -3080,7 +3424,9 @@
     "name": "Intercept the Corporate Forces",
     "ng_cycle": "NG",
     "branch_group": "ch5_ending_split",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5020
+    ],
     "clue_parts": [
       "IB-C03C: HAL 826"
     ],
@@ -3135,9 +3481,15 @@
         "kinetic": 0.35,
         "energy": 0.35,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.02
     },
-    "tactical_summary": "Fires of Raven branch: clear warships/MTs while conserving AP and ammo, then duel V.I Freud. Balance sustain with Direct Hit burst."
+    "tactical_summary": "Fires of Raven branch: clear warships/MTs while conserving AP and ammo, then duel V.I Freud. Balance sustain with Direct Hit burst.",
+    "base_reward": 440000,
+    "s_rank_threshold": 2406,
+    "max_clear_time": 1426.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_eliminate_cinder_carla",
@@ -3147,7 +3499,9 @@
     "name": "Eliminate \"Cinder\" Carla",
     "ng_cycle": "NG",
     "branch_group": "ch5_ending_split",
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5050
+    ],
     "clue_parts": [
       "WS-5000 APERITIF",
       "WS-5001 SOUP"
@@ -3202,9 +3556,15 @@
         "kinetic": 0.25,
         "energy": 0.15,
         "explosive": 0.6
-      }
+      },
+      "enemy_en_resist": -0.03
     },
-    "tactical_summary": "Liberator of Rubicon branch: nonstop missile rain from Carla and Chatty. Favor Explosive defense, Boost/QB speed, and quick single-target bursts."
+    "tactical_summary": "Liberator of Rubicon branch: nonstop missile rain from Carla and Chatty. Favor Explosive defense, Boost/QB speed, and quick single-target bursts.",
+    "base_reward": 81000,
+    "s_rank_threshold": 6406,
+    "max_clear_time": 1364.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_breach_the_karman_line",
@@ -3214,7 +3574,9 @@
     "name": "Breach the Karman Line",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5040
+    ],
     "clue_parts": [
       "EL-PA-00 ALBA"
     ],
@@ -3270,9 +3632,15 @@
         "kinetic": 0.4,
         "energy": 0.45,
         "explosive": 0.15
-      }
+      },
+      "enemy_en_resist": 0.0
     },
-    "tactical_summary": "Infinite-EN atmospheric dogfight! Skip EN regen concerns and pour everything into firepower, QB speed, and high-speed tracking."
+    "tactical_summary": "Infinite-EN atmospheric dogfight! Skip EN regen concerns and pour everything into firepower, QB speed, and high-speed tracking.",
+    "base_reward": 470000,
+    "s_rank_threshold": 14005,
+    "max_clear_time": 1010.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_shut_down_the_closure_satellite",
@@ -3282,7 +3650,9 @@
     "name": "Shut Down the Closure Satellite",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      6000
+    ],
     "clue_parts": [
       "IB-C03W1: WLT 011",
       "IB-C03F: WLT 001"
@@ -3338,9 +3708,15 @@
         "kinetic": 0.15,
         "energy": 0.55,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.0
     },
-    "tactical_summary": "Final boss Ayre is blazing fast with a thick Phase 1 Pulse Shield. Pair high PA Interference (Pulse Gun/Blade/Kranich) with heavy Direct Hit or a durable Tank."
+    "tactical_summary": "Final boss Ayre is blazing fast with a thick Phase 1 Pulse Shield. Pair high PA Interference (Pulse Gun/Blade/Kranich) with heavy Direct Hit or a durable Tank.",
+    "base_reward": 550000,
+    "s_rank_threshold": 5750,
+    "max_clear_time": 614.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_destroy_the_drive_block",
@@ -3350,7 +3726,9 @@
     "name": "Destroy the Drive Block",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5030
+    ],
     "clue_parts": [
       "VE-60LCA",
       "VE-20B"
@@ -3408,9 +3786,15 @@
         "kinetic": 0.1,
         "energy": 0.65,
         "explosive": 0.25
-      }
+      },
+      "enemy_en_resist": 0.28
     },
-    "tactical_summary": "Back-to-back V.II Snail and Arquebus Balteus (heavy Energy damage and Pulse Shield). Prioritize Energy defense, shield breakers, and Upward Speed to clear beam sweeps."
+    "tactical_summary": "Back-to-back V.II Snail and Arquebus Balteus (heavy Energy damage and Pulse Shield). Prioritize Energy defense, shield breakers, and Upward Speed to clear beam sweeps.",
+    "base_reward": 630000,
+    "s_rank_threshold": 10056,
+    "max_clear_time": 1440.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_bring_down_the_xylem",
@@ -3420,7 +3804,9 @@
     "name": "Bring Down the Xylem",
     "ng_cycle": "NG",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      6010
+    ],
     "clue_parts": [
       "IB-C03C: HAL 826"
     ],
@@ -3475,9 +3861,15 @@
         "kinetic": 0.15,
         "energy": 0.55,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.04
     },
-    "tactical_summary": "Final boss Walter packs heavy Coral damage but is straightforward to stagger. Strong Direct Hit/Melee or heavy Tank firepower closes it quickly."
+    "tactical_summary": "Final boss Walter packs heavy Coral damage but is straightforward to stagger. Strong Direct Hit/Melee or heavy Tank firepower closes it quickly.",
+    "base_reward": 340000,
+    "s_rank_threshold": 4320,
+    "max_clear_time": 446.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_mia",
@@ -3487,7 +3879,9 @@
     "name": "MIA",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      4100
+    ],
     "clue_parts": [
       "IA-C01W7: ML-REDSHIFT"
     ],
@@ -3541,9 +3935,15 @@
         "kinetic": 0.35,
         "energy": 0.45,
         "explosive": 0.2
-      }
+      },
+      "enemy_en_resist": 0.06
     },
-    "tactical_summary": "Long, tense NG++ gauntlet through burning halls: dense MTs plus 3 AC fights. Pack ample ammo, durable AP, and fast Stagger combos to save Repair Kits."
+    "tactical_summary": "Long, tense NG++ gauntlet through burning halls: dense MTs plus 3 AC fights. Pack ample ammo, durable AP, and fast Stagger combos to save Repair Kits.",
+    "base_reward": 400000,
+    "s_rank_threshold": 3580,
+    "max_clear_time": 1500.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_regain_control_of_the_xylem",
@@ -3553,7 +3953,9 @@
     "name": "Regain Control of the Xylem",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      5110
+    ],
     "clue_parts": [
       "IB-C03W2: WLT 101"
     ],
@@ -3607,9 +4009,15 @@
         "kinetic": 0.3,
         "energy": 0.25,
         "explosive": 0.45
-      }
+      },
+      "enemy_en_resist": -0.03
     },
-    "tactical_summary": "Sprint through the jamming towers then finish Chatty/Carla across mixed terrain. Speed and Explosive defense make it smooth."
+    "tactical_summary": "Sprint through the jamming towers then finish Chatty/Carla across mixed terrain. Speed and Explosive defense make it smooth.",
+    "base_reward": 380000,
+    "s_rank_threshold": 10276,
+    "max_clear_time": 1084.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   },
   {
     "id": "ch5_coral_release",
@@ -3619,7 +4027,9 @@
     "name": "Coral Release",
     "ng_cycle": "NG++",
     "branch_group": null,
-    "save_mission_ids": [],
+    "save_mission_ids": [
+      6020
+    ],
     "clue_parts": [
       "IB-C03W3: NGI 006",
       "IB-C03W4: NGI 028"
@@ -3675,8 +4085,14 @@
         "kinetic": 0.2,
         "energy": 0.5,
         "explosive": 0.3
-      }
+      },
+      "enemy_en_resist": 0.07
     },
-    "tactical_summary": "Hardest boss in the game (3 nonstop phases). Bring high AP & Stability, deep ammo reserves across all phases, solid Energy defense, and heavy Direct Hit punishes for Phases 2–3."
+    "tactical_summary": "Hardest boss in the game (3 nonstop phases). Bring high AP & Stability, deep ammo reserves across all phases, solid Energy defense, and heavy Direct Hit punishes for Phases 2–3.",
+    "base_reward": 660000,
+    "s_rank_threshold": -8879,
+    "max_clear_time": 668.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
   }
 ]

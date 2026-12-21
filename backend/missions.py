@@ -26,6 +26,7 @@ def get_mission(mission_id: str | None) -> dict[str, Any] | None:
 
 def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
     """Return serialized mission metadata for API responses and UI."""
+    sp = mission.get("score_profile") or {}
     return {
         "id": mission["id"],
         "order": mission["order"],
@@ -44,6 +45,10 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
         "weights": dict(mission["weights"]),
         "preferred_archetypes": list(mission["preferred_archetypes"]),
         "tactical_summary": mission["tactical_summary"],
+        "enemy_en_resist": sp.get("enemy_en_resist"),
+        "base_reward": mission.get("base_reward"),
+        "s_rank_threshold": mission.get("s_rank_threshold"),
+        "max_clear_time": mission.get("max_clear_time"),
     }
 
 

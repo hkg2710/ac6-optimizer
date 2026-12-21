@@ -180,13 +180,17 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         if cool > 0:
             heat_per_shot = heat - max(0.0, 1.0 / rf - cool_delay) * cool
             if heat_per_shot > 0:
+                oh_delay = float(u.get("OverheatCoolingDelay") or cool_delay)
+                oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
                 mag_size = max(bullet_group, (math.ceil(1000.0 / heat_per_shot) - 1) * bullet_group)
-                reload_time = cool_delay + heat_per_shot * (mag_size / bullet_group) / cool
+                reload_time = oh_delay + heat_per_shot * (mag_size / bullet_group) / (cool * oh_scale)
             elif heat <= 0.0:
-                # Deployable Orbits (ORBT, HUXLEY) omit ATKHeatBuildup in catalog JSON; model active burst + overheat cooldown.
+                # Orbits (ORBT, HUXLEY): EquipParamWeapon gives exact overheat delay (1.6s) & cooling scale (85%), but omits ATKHeatBuildup; use ~4.5s active burst.
                 active_time = 4.5
+                oh_delay = float(u.get("OverheatCoolingDelay") or cool_delay)
+                oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
                 mag_size = max(bullet_group, round(active_time * rf) * bullet_group)
-                reload_time = cool_delay + 1000.0 / cool
+                reload_time = oh_delay + 1000.0 / (cool * oh_scale)
 
     dps = 0.0
     ips = 0.0
@@ -256,6 +260,47 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_ips"] = ips
     res["_acc_ips"] = acc_ips
     res["_direct_dps"] = dps * (dh_adj / 100.0)
+    # Charge-mode DPS / stagger estimate for weapons with ChgAttackPower (B-05)
+    chg_dps = 0.0
+    chg_ips = 0.0
+    chg_acc_ips = 0.0
+    chg_direct_dps = 0.0
+    has_good_charge = False
+    if not is_shield and u.get("ChgAttackPower") is not None:
+        chg_atk = _resolve_val(u.get("ChgAttackPower"))
+        chg_imp = _resolve_val(u.get("ChgImpact"))
+        chg_acc = _resolve_val(u.get("ChgAccumImpact"))
+        chg_dh = float(u.get("ChgDirectHitAdjustment") or dh_adj)
+        chg_t = float(u.get("ChargeTime") or 0.0)
+        chg_heat = float(u.get("ChgHeatBuildup") or 0.0)
+        cool_v = float(u.get("Cooling") or 0.0)
+        cool_d = float(u.get("CoolingDelay") or 0.0)
+        if chg_t > 0.0:
+            if chg_heat > 0.0 and cool_v > 0.0:
+                cool_cycle = cool_d + (1000.0 / cool_v if chg_heat >= 1000.0 else chg_heat / cool_v)
+            elif not math.isnan(reload_time) and reload_time > 0.0:
+                cool_cycle = reload_time
+            else:
+                cool_cycle = 1.0
+            chg_cycle = chg_t + cool_cycle
+        elif is_melee:
+            chg_cycle = max(2.8, cool_d + (1000.0 / max(cool_v, 100.0)))
+        else:
+            chg_cycle = max(2.0, 0.8 + (reload_time if not math.isnan(reload_time) and reload_time > 0.0 else 1.5))
+        if chg_cycle > 0.0:
+            chg_dps = (chg_atk / chg_cycle) * pve_hit_factor
+            chg_ips = (chg_imp / chg_cycle) * pve_hit_factor
+            chg_acc_ips = (chg_acc / chg_cycle) * pve_hit_factor
+            chg_direct_dps = chg_dps * (chg_dh / 100.0)
+            has_good_charge = (
+                chg_direct_dps > res["_direct_dps"] * 1.15
+                or chg_acc_ips > res["_acc_ips"] * 1.15
+            )
+    res["_chg_dps"] = chg_dps
+    res["_chg_ips"] = chg_ips
+    res["_chg_acc_ips"] = chg_acc_ips
+    res["_chg_direct_dps"] = chg_direct_dps
+    res["_has_good_charge"] = has_good_charge
     res["_is_shield"] = is_shield
     res["_is_melee"] = bool(u.get("IsMeleeSpec")) or is_melee
     res["_is_melee_spec"] = bool(u.get("IsMeleeSpec"))
@@ -306,6 +351,18 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             or (desc == "Laser Cannon" and total_rounds <= 24.0)
         )
     )
+    # Behavior-based pairing tags derived from stats (avoids hardcoding 107 weapons, F-06)
+    ptags: set[str] = set()
+    if not is_shield:
+        if (not res["_is_melee"] and (res["_is_homing"] or (dps >= 240.0 and not res["_is_low_ammo"]))) or res["_is_lunging_melee"]:
+            ptags.add("solo_reliable")
+        if desc in AKIMBO_PISTOL_DESCS or desc in AKIMBO_PAIR_DESCS:
+            ptags.add("akimbo_preferred")
+        if acc_ips >= 200.0 or (res["_is_homing"] and acc >= 300.0):
+            ptags.add("stagger_setup")
+        if dh_adj >= 200.0 or has_good_charge or (res["_is_lunging_melee"] and atk * (dh_adj / 100.0) >= 2500.0):
+            ptags.add("burst_punish")
+    res["_pairing_tags"] = frozenset(ptags)
     if is_shield:
         res["_range_band"] = "shield"
     elif res["_is_ranged_melee"]:
@@ -330,6 +387,8 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     else:
         res["_recoil_load"] = 0.0
     res["_pa_interference"] = float(u.get("PAInterference") or 0.0)
+    res["_bullet_speed"] = float(u.get("BulletSpeed") or 0.0)
+    res["_bullet_cost"] = int(u.get("BulletCost") or 0)
     return res
 
 
@@ -435,20 +494,51 @@ def normalize_os_tuning(raw: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def _fcs_range_warning(fcs: dict[str, Any] | None, offensive: list[dict[str, Any]]) -> str | None:
+def _format_fcs_recs(recs: list[tuple[str, str]], owned_fcs: set[str] | None) -> str:
+    """Format recommended FCS names, tagging unowned ones when owned_fcs is known."""
+    if owned_fcs is None:
+        return " / ".join(short for _, short in recs)
+    parts = [f"{short} (not owned yet)" if full not in owned_fcs else short for full, short in recs]
+    owned_note = f"; owned: {', '.join(sorted(owned_fcs))}" if owned_fcs else ""
+    return " / ".join(parts) + owned_note
+
+
+def _fcs_range_warning(
+    fcs: dict[str, Any] | None,
+    offensive: list[dict[str, Any]],
+    owned_fcs: set[str] | None = None,
+) -> str | None:
     """Return a warning if the FCS lacks assist for the build's non-homing, non-melee firearms."""
     if not fcs or not offensive:
         return None
     non_homing = [u for u in offensive if not u.get("_is_homing") and not u.get("_is_melee")]
     if not non_homing:
         return None
-    avg_rng = sum(u.get("_range", 180.0) for u in non_homing) / len(non_homing)
+    w_sum = 0.0
+    rng_sum = 0.0
+    for u in non_homing:
+        w = max(1.0, float(u.get("_dps", 0.0)) + float(u.get("_acc_ips", 0.0)))
+        rng_sum += u.get("_range", 180.0) * w
+        w_sum += w
+    avg_rng = rng_sum / w_sum
     if avg_rng < 140 and fcs["CloseRangeAssist"] < 55:
-        return f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider OCELLUS / ABBOT / TALBOT."
+        recs = _format_fcs_recs(
+            [("IA-C01F: OCELLUS", "OCELLUS"), ("FC-006 ABBOT", "ABBOT"), ("FC-008 TALBOT", "TALBOT")],
+            owned_fcs,
+        )
+        return f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider {recs}."
     if 140 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
-        return f"Mid-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Medium Assist {fcs['MediumRangeAssist']} — consider P05 / WLT 001 / TALBOT."
+        recs = _format_fcs_recs(
+            [("FCS-G2/P05", "P05"), ("IB-C03F: WLT 001", "WLT 001"), ("FC-008 TALBOT", "TALBOT")],
+            owned_fcs,
+        )
+        return f"Mid-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Medium Assist {fcs['MediumRangeAssist']} — consider {recs}."
     if avg_rng >= 260 and fcs["LongRangeAssist"] < 50:
-        return f"Long-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Long Assist {fcs['LongRangeAssist']} — consider VE-21A / VE-21B / WLT 001."
+        recs = _format_fcs_recs(
+            [("VE-21A", "VE-21A"), ("VE-21B", "VE-21B"), ("IB-C03F: WLT 001", "WLT 001")],
+            owned_fcs,
+        )
+        return f"Long-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Long Assist {fcs['LongRangeAssist']} — consider {recs}."
     return None
 
 
@@ -648,6 +738,14 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
     vertical_kinetic_count = sum(1 for u in offensive_units if u.get("_is_vertical_kinetic"))
     aoe_count = sum(1 for u in offensive_units if u.get("_has_aoe"))
     low_ammo_count = sum(1 for u in offensive_units if u.get("_is_low_ammo"))
+    good_charge_count = sum(1 for u in offensive_units if u.get("_has_good_charge"))
+    total_ammo_cost = sum(
+        int(u.get("_bullet_cost", 0)) * int(u.get("TotalRounds") or 0)
+        for u in offensive_units
+        if not u.get("_is_melee") and (u.get("TotalRounds") or 0) > 0
+    )
+    has_stagger_setup = any("stagger_setup" in u.get("_pairing_tags", ()) for u in offensive_units)
+    has_burst_punish = any("burst_punish" in u.get("_pairing_tags", ()) for u in offensive_units)
     hard_stance_count = sum(1 for u in offensive_units if u.get("_has_hard_stance"))
     charge_stance_count = sum(1 for u in offensive_units if u.get("_has_charge_stance"))
     leg_type = legs.get("LegType", "")
@@ -778,6 +876,9 @@ def compute_ac_stats(build: dict[str, str | None], os_tuning: dict[str, Any] | N
         "verticalKineticCount": vertical_kinetic_count,
         "aoeWeaponCount": aoe_count,
         "lowAmmoCount": low_ammo_count,
+        "goodChargeCount": good_charge_count,
+        "totalAmmoCost": total_ammo_cost,
+        "hasStaggerPunishCombo": has_stagger_setup and has_burst_punish,
         "hardStanceCount": hard_stance_count,
         "chargeStanceCount": charge_stance_count,
         "effectiveFiringStance": effective_firing_stance,
@@ -829,6 +930,8 @@ def analyze_build(
     build: dict[str, str | None],
     stats: dict[str, Any],
     os_tuning: dict[str, Any] | None = None,
+    owned_fcs: set[str] | None = None,
+    mission: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Diagnose an AC6 build's PvE archetype, strengths, and part-synergy issues."""
     units = [CATALOG.get("Unit", build.get(s)) for s in UNIT_SLOTS]
@@ -874,13 +977,20 @@ def analyze_build(
 
     # FCS vs weapon range band
     if fcs and offensive:
-        fcs_warn = stats["fcsRangeWarning"] if "fcsRangeWarning" in stats else _fcs_range_warning(fcs, offensive)
+        if owned_fcs is not None:
+            fcs_warn = _fcs_range_warning(fcs, offensive, owned_fcs=owned_fcs)
+        else:
+            fcs_warn = stats["fcsRangeWarning"] if "fcsRangeWarning" in stats else _fcs_range_warning(fcs, offensive)
         if fcs_warn:
             issues.append({"severity": "warn", "text": fcs_warn})
         if stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
+            ml_recs = _format_fcs_recs(
+                [("FCS-G2/P10SLT", "P10SLT"), ("FCS-G2/P12SML", "P12SML")],
+                owned_fcs,
+            )
             issues.append({
                 "severity": "tip",
-                "text": f"Heavy Missile/Drone loadout, but FCS {fcs['Name']} locks slowly (Missile Lock {fcs['MissileLockCorrection']}) — consider P10SLT / P12SML.",
+                "text": f"Heavy Missile/Drone loadout, but FCS {fcs['Name']} locks slowly (Missile Lock {fcs['MissileLockCorrection']}) — consider {ml_recs}.",
             })
 
     # Energy weapon <-> Generator synergy
@@ -960,11 +1070,15 @@ def analyze_build(
 
     if stats.get("accImpactPerSec", 0.0) >= 420 and stats.get("directDps", 0.0) >= 1800:
         strengths.append(f"Balanced Stagger → Punish pairing (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
+    elif stats.get("hasStaggerPunishCombo") and stats.get("equippedUnitCount", 0) >= 2:
+        strengths.append("Combines stagger-setup and burst-punish weapons")
     elif stats.get("enWeaponRatio", 0.0) < 0.45 and stats.get("accImpactPerSec", 0.0) < 220 and stats.get("equippedUnitCount", 0) >= 2:
         issues.append({
             "severity": "tip",
             "text": f"Slow Stagger buildup ({stats['accImpactPerSec']:.0f}/s) — bosses will take longer to open for Direct Hit.",
         })
+    if stats.get("goodChargeCount", 0) >= 1:
+        strengths.append(f"Strong charge-mode burst ({stats['goodChargeCount']} weapon{'s' if stats['goodChargeCount'] > 1 else ''})")
 
     if stats.get("lowAmmoCount", 0) >= 2:
         issues.append({
@@ -979,6 +1093,29 @@ def analyze_build(
         })
     elif stats.get("akimboPair"):
         strengths.append("Akimbo arm pairing boosts stagger/burst cadence")
+
+    if mission:
+        traits = set(mission.get("recommended_traits") or [])
+        has_short_gun = any(u.get("Description") in ("Shotgun", "Handgun", "Burst Handgun") for u in offensive)
+        if has_short_gun and "mid_range" in traits and "close_range" not in traits:
+            issues.append({
+                "severity": "tip",
+                "text": "Short-range guns (Shotgun/Handgun) may ricochet or lose damage at range on this mission — stay close or consider mid-range weapons.",
+            })
+        has_slow_proj = any(
+            (not u.get("_is_homing")) and (not u.get("_is_melee")) and (0.0 < u.get("_bullet_speed", 0.0) <= 1200.0)
+            for u in offensive
+        )
+        if has_slow_proj and "aerial_mobility" in traits:
+            issues.append({
+                "severity": "tip",
+                "text": "Slow unguided projectiles (BulletSpeed ≤1200) can whiff agile/aerial targets — punish during stagger or close distance.",
+            })
+        if stats.get("totalAmmoCost", 0) >= 120000 and mission.get("s_rank_threshold"):
+            issues.append({
+                "severity": "tip",
+                "text": f"High full-reserve ammo cost ({stats['totalAmmoCost']:,} COAM) — avoid missing shots if chasing S-Rank.",
+            })
 
     return {
         "archetype": archetype,

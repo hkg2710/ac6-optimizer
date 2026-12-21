@@ -92,6 +92,8 @@ const state = {
   missionSelectionMode: "auto",
   missionProgress: null,
   preset: "pve_auto",
+  archetype: "",
+  customWeightsModified: false,
   weights: {},
   legTypes: new Set(),
   locked: {},
@@ -108,6 +110,7 @@ const state = {
   },
   lastResults: null,
   selectedRank: 0,
+  compareTarget: "baseline",
   upgradesDirty: true,
   optSeq: 0,
   upgradeSeq: 0,
@@ -153,9 +156,20 @@ function saveOsToStorage() {
 function loadOsFromStorage() {
   try {
     const raw = localStorage.getItem("ac6_opt_os");
-    if (raw) {
-      Object.assign(state.osTuning, JSON.parse(raw));
-      if (!Array.isArray(state.osTuning.expansions)) state.osTuning.expansions = [];
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+    for (const [k, cfg] of Object.entries(OS_LABELS)) {
+      const v = parsed[k];
+      if (typeof v === "number" && Number.isFinite(v)) {
+        state.osTuning[k] = Math.max(0, Math.min(cfg.max, Math.round(v)));
+      }
+    }
+    if (typeof parsed.weapon_bay === "boolean") {
+      state.osTuning.weapon_bay = parsed.weapon_bay;
+    }
+    if (Array.isArray(parsed.expansions)) {
+      state.osTuning.expansions = parsed.expansions.filter((n) => typeof n === "string");
     }
   } catch {}
 }
@@ -218,7 +232,17 @@ function renderMissionStatus() {
         badge.className = "mission-badge inferred";
       }
     } else {
-      badge.textContent = state.useMissionPreset ? "Manual Selection" : "Manual + Custom Preset";
+      if (!state.useMissionPreset) {
+        badge.textContent = "Manual + Custom Preset";
+      } else if (state.customWeightsModified) {
+        badge.textContent = "Mission profile + custom weights";
+      } else {
+        badge.textContent = "Manual Selection";
+      }
+      badge.className = "mission-badge manual";
+    }
+    if (state.useMissionPreset && state.customWeightsModified && state.missionSelectionMode === "auto") {
+      badge.textContent = "Mission profile + custom weights";
       badge.className = "mission-badge manual";
     }
     noteEl.textContent = (mp && mp.note) || "Select a mission for tailored build recommendations.";
@@ -256,6 +280,7 @@ function selectMission(missionId, { mode = "manual", triggerOptimize = true } = 
   state.missionId = m ? m.id : null;
   state.missionSelectionMode = mode;
   state.useMissionPreset = true;
+  state.customWeightsModified = false;
   if (m) {
     state.preset = m.preset_base;
     state.weights = { ...m.weights };
@@ -285,6 +310,7 @@ function renderPresets() {
     btn.onclick = () => {
       state.preset = p.id;
       state.weights = { ...p.weights };
+      state.customWeightsModified = false;
       if (state.missionId) {
         state.useMissionPreset = false;
         state.missionSelectionMode = "manual";
@@ -318,6 +344,10 @@ function renderSliders() {
     input.oninput = () => {
       state.weights[k] = Number(input.value);
       num.textContent = input.value;
+      if (state.missionId && state.useMissionPreset && !state.customWeightsModified) {
+        state.customWeightsModified = true;
+        renderMissionStatus();
+      }
       state.upgradesDirty = true;
     };
     wrap.appendChild(row);
@@ -642,6 +672,7 @@ async function runOptimize() {
       top_k: 5,
       mission_id: state.missionId,
       use_mission_preset: state.useMissionPreset,
+      archetype: state.archetype || null,
     };
     const res = await fetchJson("/api/optimize", {
       method: "POST",
@@ -701,8 +732,15 @@ function renderMissionBrief(mission, warnings = []) {
     ? warnings.map((w) => `<div class="alert alert-warn" style="margin-top:8px;margin-bottom:0">${escapeHtml(w)}</div>`).join("")
     : "";
   const archHtml = (mission.preferred_archetypes || [])
-    .map((a) => `<span class="arch-pill">${escapeHtml(ARCHETYPE_LABELS[a] || a)}</span>`)
+    .map((a) => {
+      const isAct = state.archetype === a ? " active" : "";
+      const title = isAct ? "Click to clear archetype filter" : "Click to filter optimizer to this archetype";
+      return `<button type="button" class="arch-pill arch-pill-btn${isAct}" data-arch="${escapeHtml(a)}" title="${title}">${escapeHtml(ARCHETYPE_LABELS[a] || a)}</button>`;
+    })
     .join("");
+  const enResNote = (typeof mission.enemy_en_resist === "number" && mission.enemy_en_resist !== 0)
+    ? `<div class="hint-text" style="margin-top:6px">Note: EN resistance adjustment (${Math.round(mission.enemy_en_resist * 100)}%) is applied as a flat fight-wide estimate and does not model weak-spot or phase-shield states.</div>`
+    : "";
 
   card.innerHTML = `
     <div class="mission-brief-head">
@@ -711,6 +749,7 @@ function renderMissionBrief(mission, warnings = []) {
       </div>
       <div class="mission-meta-badges">
         <span class="mission-chip">${escapeHtml(lenText)}</span>
+        ${typeof mission.base_reward === "number" && mission.base_reward > 0 ? `<span class="mission-chip">${fmt(mission.base_reward)} COAM</span>` : ""}
         ${boss ? `<span class="mission-chip boss">Boss: ${escapeHtml(boss.name)}</span>` : ""}
       </div>
     </div>
@@ -720,9 +759,20 @@ function renderMissionBrief(mission, warnings = []) {
       ${boss ? `<div class="mission-brief-item"><strong>Boss Notes:</strong> ${escapeHtml(boss.notes || "")}</div>` : ""}
     </div>
     <div class="mission-brief-summary"><strong>Tactics:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
-    ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes:</span>${archHtml}</div>` : ""}
+    ${enResNote}
+    ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes (all equally boosted — click to filter):</span>${archHtml}</div>` : ""}
     ${warnHtml}
   `;
+  card.querySelectorAll(".arch-pill-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const aid = btn.dataset.arch || "";
+      state.archetype = state.archetype === aid ? "" : aid;
+      const sel = $("archetypeSelect");
+      if (sel) sel.value = state.archetype;
+      state.upgradesDirty = true;
+      runOptimize();
+    };
+  });
   card.classList.remove("hidden");
 }
 
@@ -747,6 +797,10 @@ function renderResults() {
   if (res.baseline && res.baseline.analysis) {
     const bst = res.baseline.stats || {};
     const archList = (res.analyzed_archetypes || []).map((a) => `<span class="arch-pill">${escapeHtml(a)}</span>`).join("");
+    const ownedFcs = (state.saveData && state.saveData.owned && Array.isArray(state.saveData.owned.fcs)) ? state.saveData.owned.fcs : [];
+    const fcsSummary = ownedFcs.length
+      ? `<div class="hint-text" style="margin-top:6px">Owned FCS (${ownedFcs.length}): ${escapeHtml(ownedFcs.join(", "))}</div>`
+      : "";
     basePanel.innerHTML = `
       <div class="panel-title">
         <span>Current Build Diagnosis</span>
@@ -754,6 +808,7 @@ function renderResults() {
       </div>
       ${renderAnalysisBlock(res.baseline.analysis, "Detected Archetype")}
       ${archList ? `<div class="arch-pills"><span>Scanned archetypes:</span>${archList}</div>` : ""}
+      ${fcsSummary}
     `;
     basePanel.classList.remove("hidden");
   } else {
@@ -800,6 +855,18 @@ function renderResults() {
   renderCompareDetail();
 }
 
+function formatBuildMarkdown(chosen) {
+  const st = chosen.stats || {};
+  const lines = [
+    `## AC6 Build #${chosen.rank} — ${chosen.archetype_label || st.legType || "AC"} (Score ${fmt(chosen.score, 1)})`,
+    `- **AP:** ${fmt(st.ap)} | **Speed:** ${fmt(st.boostSpeed, 1)} | **Direct DPS:** ${fmt(st.directDps, 1)} | **Acc. Impact/s:** ${fmt(st.accImpactPerSec, 1)} | **EN Eff:** ${fmt(st.enSupplyEfficiency)}`,
+    `- **Weight:** ${fmt(st.totalWeight)} (${st.weightClass || ""}) | **Legs:** ${st.legType || ""}`,
+    "",
+    ...ALL_SLOTS.map((s) => `- **${SLOT_LABELS[s]}:** ${chosen.build[s] || "(NOTHING)"}`),
+  ];
+  return lines.join("\n");
+}
+
 function renderCompareDetail() {
   const res = state.lastResults;
   const sec = $("compareSection");
@@ -811,12 +878,57 @@ function renderCompareDetail() {
 
   const chosen = res.builds[state.selectedRank] || res.builds[0];
   const base = res.baseline;
-  const baseBuild = base ? base.build : {};
-  const baseStats = base ? base.stats : null;
+  const targetSel = $("compareTargetSelect");
+  if (targetSel) {
+    const opts = [];
+    if (base && base.stats) opts.push({ value: "baseline", label: "Current Build" });
+    res.builds.forEach((b, idx) => {
+      if (idx !== state.selectedRank) opts.push({ value: `rank:${idx}`, label: `Build #${b.rank}` });
+    });
+    if (!opts.some((o) => o.value === state.compareTarget)) {
+      state.compareTarget = opts.length ? opts[0].value : "baseline";
+    }
+    targetSel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+    targetSel.value = state.compareTarget;
+    targetSel.onchange = () => {
+      state.compareTarget = targetSel.value;
+      renderCompareDetail();
+    };
+  }
+  const copyBtn = $("btnCopyBuild");
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      const text = formatBuildMarkdown(chosen);
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`Copied Build #${chosen.rank} summary!`);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(`Copied Build #${chosen.rank} summary!`);
+      }
+    };
+  }
+
+  let refObj = base;
+  let refLabel = "Current";
+  if (state.compareTarget.startsWith("rank:")) {
+    const rIdx = Number(state.compareTarget.slice(5));
+    if (res.builds[rIdx]) {
+      refObj = res.builds[rIdx];
+      refLabel = `Build #${refObj.rank}`;
+    }
+  }
+  const baseBuild = refObj ? refObj.build : {};
+  const baseStats = refObj ? refObj.stats : null;
   const st = chosen.stats;
 
   $("compareTitle").textContent = `Build #${chosen.rank} Details (Score ${fmt(chosen.score, 1)})` +
-    (base && base.score !== null ? ` vs Current Build (Score ${fmt(base.score, 1)})` : "");
+    (refObj && refObj.score !== null ? ` vs ${refLabel} (Score ${fmt(refObj.score, 1)})` : "");
 
   // 12-slot parts grid
   $("partsDetailGrid").innerHTML = ALL_SLOTS.map((slot) => {
@@ -827,10 +939,10 @@ function renderCompareDetail() {
       <div class="part-slot-box${changed ? " changed" : ""}">
         <div class="part-slot-label">
           <span>${SLOT_LABELS[slot]}</span>
-          ${changed ? `<span style="color:var(--accent)">NEW</span>` : ""}
+          ${changed ? `<span style="color:var(--accent)">DIFF</span>` : ""}
         </div>
         <div class="part-slot-name">${escapeHtml(name)}</div>
-        ${changed ? `<div class="part-slot-prev">Current: ${escapeHtml(prev)}</div>` : ""}
+        ${changed ? `<div class="part-slot-prev">${escapeHtml(refLabel)}: ${escapeHtml(prev)}</div>` : ""}
       </div>
     `;
   }).join("");
@@ -893,7 +1005,7 @@ function renderCompareDetail() {
       <thead>
         <tr>
           <th>Stat</th>
-          <th style="text-align:right">Current</th>
+          <th style="text-align:right">${escapeHtml(refLabel)}</th>
           <th style="text-align:right">Build #${chosen.rank}</th>
           <th style="text-align:right">Delta</th>
         </tr>
@@ -909,6 +1021,11 @@ async function loadUpgrades() {
   const wrap = $("upgradesContent");
   wrap.innerHTML = `<p class="empty-msg">Analyzing worthwhile upgrade parts...</p>`;
   $("dreamBuildPanel").classList.add("hidden");
+  const comboWrap = $("comboUpgradesWrap");
+  if (comboWrap) {
+    comboWrap.classList.add("hidden");
+    comboWrap.innerHTML = "";
+  }
 
   try {
     const res = await fetchJson("/api/upgrades", {
@@ -924,6 +1041,9 @@ async function loadUpgrades() {
         os_tuning: state.osTuning,
         mission_id: state.missionId,
         use_mission_preset: state.useMissionPreset,
+        archetype: state.archetype || null,
+        max_chapter: ($("upgradeChapterFilter") && $("upgradeChapterFilter").value) ? Number($("upgradeChapterFilter").value) : null,
+        sort_by: ($("upgradeSortSelect") && $("upgradeSortSelect").value) || "score",
       }),
     });
     if (seq !== state.upgradeSeq) return;
@@ -943,12 +1063,19 @@ async function loadUpgrades() {
     if (!res.single_upgrades || res.single_upgrades.length === 0) {
       wrap.innerHTML = warnHtml + `<p class="empty-msg">Your owned parts are already well-optimized for this preset (no single-slot swap significantly improves score).</p>`;
     } else {
+      const fmtUnlock = (u) => {
+        if (u.unlock_source === "starter") return "Starter";
+        if (u.unlock_chapter) return `Ch.${u.unlock_chapter} Shop`;
+        if (u.unlock_source === "reward_or_loghunt") return "Reward / Loghunt";
+        return "Hidden / Special";
+      };
       const rows = res.single_upgrades.map((u) => `
         <tr>
           <td>${SLOT_LABELS[u.slot] || u.slot}</td>
-          <td><strong>${escapeHtml(u.part)}</strong><div class="hint-text" style="margin:0">${escapeHtml(u.description || u.manufacturer)}</div></td>
+          <td><strong>${escapeHtml(u.part)}</strong><div class="hint-text" style="margin:0">${escapeHtml(u.description || u.manufacturer)} • ${escapeHtml(fmtUnlock(u))}</div></td>
           <td>${escapeHtml(u.replaces || "—")}</td>
-          <td class="num good">+${fmt(u.score_delta, 2)}</td>
+          <td class="num">${typeof u.price_coam === "number" ? fmt(u.price_coam) : "—"}</td>
+          <td class="num good">+${fmt(u.score_delta, 2)}${u.score_per_100k_coam !== null && u.score_per_100k_coam !== undefined ? `<div class="hint-text" style="margin:0">${fmt(u.score_per_100k_coam, 1)}/100k</div>` : ""}</td>
           <td class="num ${u.delta_ap >= 0 ? "good" : "bad"}">${u.delta_ap >= 0 ? "+" : ""}${fmt(u.delta_ap)}</td>
           <td class="num ${u.delta_speed >= 0 ? "good" : "bad"}">${u.delta_speed >= 0 ? "+" : ""}${fmt(u.delta_speed, 1)}</td>
           <td class="num ${u.delta_dps >= 0 ? "good" : "bad"}">${u.delta_dps >= 0 ? "+" : ""}${fmt(u.delta_dps, 1)}</td>
@@ -963,6 +1090,7 @@ async function loadUpgrades() {
               <th>Slot</th>
               <th>Recommended Part</th>
               <th>Replaces</th>
+              <th style="text-align:right">COAM</th>
               <th style="text-align:right">Score</th>
               <th style="text-align:right">AP</th>
               <th style="text-align:right">Speed</th>
@@ -974,6 +1102,46 @@ async function loadUpgrades() {
           <tbody>${rows}</tbody>
         </table>
       `;
+    }
+
+    if (comboWrap && Array.isArray(res.combo_upgrades) && res.combo_upgrades.length > 0) {
+      const crows = res.combo_upgrades.map((c) => {
+        const pairTxt = (c.parts || []).map((p) => `${SLOT_LABELS[p.slot] || p.slot}: <strong>${escapeHtml(p.part)}</strong>`).join("<br/>");
+        const repTxt = (c.parts || []).map((p) => escapeHtml(p.replaces || "—")).join("<br/>");
+        return `
+          <tr>
+            <td>${pairTxt}</td>
+            <td>${repTxt}</td>
+            <td class="num">${typeof c.total_price_coam === "number" ? fmt(c.total_price_coam) : "—"}</td>
+            <td class="num good">+${fmt(c.score_delta, 2)}</td>
+            <td class="num ${c.delta_ap >= 0 ? "good" : "bad"}">${c.delta_ap >= 0 ? "+" : ""}${fmt(c.delta_ap)}</td>
+            <td class="num ${c.delta_speed >= 0 ? "good" : "bad"}">${c.delta_speed >= 0 ? "+" : ""}${fmt(c.delta_speed, 1)}</td>
+            <td class="num ${c.delta_dps >= 0 ? "good" : "bad"}">${c.delta_dps >= 0 ? "+" : ""}${fmt(c.delta_dps, 1)}</td>
+            <td class="num ${c.delta_stagger >= 0 ? "good" : "bad"}">${c.delta_stagger >= 0 ? "+" : ""}${fmt(c.delta_stagger, 1)}</td>
+            <td class="num ${c.delta_en >= 0 ? "good" : "bad"}">${c.delta_en >= 0 ? "+" : ""}${fmt(c.delta_en)}</td>
+          </tr>
+        `;
+      }).join("");
+      comboWrap.innerHTML = `
+        <div class="panel-title" style="margin-bottom:6px">2-Part Combo Upgrades (Stronger Than Any Single Swap)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Recommended Pair</th>
+              <th>Replaces</th>
+              <th style="text-align:right">COAM</th>
+              <th style="text-align:right">Score</th>
+              <th style="text-align:right">AP</th>
+              <th style="text-align:right">Speed</th>
+              <th style="text-align:right">D.DPS</th>
+              <th style="text-align:right">Stagger</th>
+              <th style="text-align:right">EN Eff</th>
+            </tr>
+          </thead>
+          <tbody>${crows}</tbody>
+        </table>
+      `;
+      comboWrap.classList.remove("hidden");
     }
 
     if (res.dream_build) {
@@ -1096,6 +1264,23 @@ async function init() {
     if (ds.value) loadDemo(ds.value);
   };
 
+  // Populate archetype filter dropdown
+  const archSel = $("archetypeSelect");
+  if (archSel && Array.isArray(state.meta.archetypes)) {
+    for (const a of state.meta.archetypes) {
+      const opt = document.createElement("option");
+      opt.value = a.id;
+      opt.textContent = a.label;
+      archSel.appendChild(opt);
+    }
+    archSel.value = state.archetype || "";
+    archSel.onchange = () => {
+      state.archetype = archSel.value || "";
+      state.upgradesDirty = true;
+      runOptimize();
+    };
+  }
+
   // Init weights & leg types
   const p0 = state.meta.presets.find((p) => p.id === state.preset) || state.meta.presets[0];
   state.weights = { ...p0.weights };
@@ -1119,6 +1304,8 @@ async function init() {
   };
   $("btnOptimize").onclick = () => runOptimize();
   $("btnRefreshUpgrades").onclick = () => loadUpgrades();
+  if ($("upgradeChapterFilter")) $("upgradeChapterFilter").onchange = () => loadUpgrades();
+  if ($("upgradeSortSelect")) $("upgradeSortSelect").onchange = () => loadUpgrades();
   $("btnAutoLoad").onclick = async () => {
     const ok = await loadLocalSave();
     showToast(ok ? "Reloaded AC60000.sl2!" : "Default AC60000.sl2 not found on this PC.");

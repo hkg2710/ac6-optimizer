@@ -1,0 +1,11 @@
+# Normalize line endings so diffs match on Windows and Linux
+*.py   text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css  text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+*.txt  text eol=lf
+*.bat  text eol=crlf
+*.sl2  binary

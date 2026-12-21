@@ -58,6 +58,14 @@
       </section>
 
       <section class="panel">
+        <div class="panel-title">Target Archetype</div>
+        <select id="archetypeSelect" class="mission-select">
+          <option value="">Auto (All Archetypes)</option>
+        </select>
+        <p class="hint-text">Filter optimization &amp; upgrades to a single playstyle.</p>
+      </section>
+
+      <section class="panel">
         <div class="panel-title">Custom Weights</div>
         <div id="weightSliders" class="sliders"></div>
       </section>
@@ -128,8 +136,11 @@
               <p class="hint-text">Direct stat comparison using AC6 Advanced Garage formulas (patch 1.09)</p>
             </div>
             <div class="compare-legend">
-              <span class="leg-dot cur"></span> Current Build
-              <span class="leg-dot opt"></span> Selected Build
+              <label for="compareTargetSelect" class="hint-text" style="margin:0">Compare vs:</label>
+              <select id="compareTargetSelect" class="select-sm">
+                <option value="baseline">Current Build</option>
+              </select>
+              <button id="btnCopyBuild" class="btn btn-sm" title="Copy selected build summary as Markdown">Copy Build</button>
             </div>
           </div>
           <div id="partsDetailGrid" class="parts-detail-grid"></div>
@@ -149,11 +160,26 @@
                 Tests swapping each slot with unowned parts against your current best build.
               </p>
             </div>
-            <button id="btnRefreshUpgrades" class="btn btn-sm">Recalculate Upgrades</button>
+            <div class="compare-legend">
+              <select id="upgradeChapterFilter" class="select-sm" title="Filter upgrades by shop unlock chapter">
+                <option value="">All Sources / Chapters</option>
+                <option value="1">Shop ≤ Ch.1</option>
+                <option value="2">Shop ≤ Ch.2</option>
+                <option value="3">Shop ≤ Ch.3</option>
+                <option value="4">Shop ≤ Ch.4</option>
+                <option value="5">Shop ≤ Ch.5</option>
+              </select>
+              <select id="upgradeSortSelect" class="select-sm" title="Sort upgrades">
+                <option value="score">Sort: Score Gain</option>
+                <option value="value">Sort: Score / 100k COAM</option>
+              </select>
+              <button id="btnRefreshUpgrades" class="btn btn-sm">Recalculate Upgrades</button>
+            </div>
           </div>
           <div id="upgradesContent" class="upgrades-wrap">
             <p class="empty-msg">Open this tab after loading a save or selecting a Demo preset to analyze upgrades.</p>
           </div>
+          <div id="comboUpgradesWrap" class="upgrades-wrap hidden" style="margin-top:16px"></div>
         </div>
 
         <div id="dreamBuildPanel" class="panel hidden">
