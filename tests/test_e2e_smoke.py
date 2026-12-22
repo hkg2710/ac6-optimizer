@@ -63,6 +63,9 @@ def run_smoke() -> None:
 
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_selector("#demoSelect option[value='chapter1']", state="attached")
+                # Catch swallowed init() errors (rendered into #saveStatus without emitting console.error)
+                init_status = page.locator("#saveStatus").inner_text()
+                assert "Initialization error" not in init_status, f"UI init failed: {init_status}"
 
                 # Select Demo Chapter 1 and verify owned parts + Top 5 build cards render
                 page.select_option("#demoSelect", "chapter1")

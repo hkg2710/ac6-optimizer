@@ -2336,6 +2336,46 @@ class TestLogicAuditRegressions(unittest.TestCase):
         for mid in ("ch3_eliminate_the_enforcement_squads", "ch3_prevent_corporate_salvage_of_new_tech", "ch4_underground_exploration_depth_1", "ch5_destroy_the_drive_block"):
             self.assertNotIn("energy_spec", get_mission(mid)["preferred_archetypes"])
 
+    def test_round2_audit_fixes(self) -> None:
+        from backend.optimizer import _select_frame_inner_for_weapons, _weapon_profile
+        from backend.scoring import resolve_weights
+
+        # 1. optimizer._weapon_profile tracks SHAO-WEI and avoids prioritizing RecoilControl arms
+        wp_sw = _weapon_profile(("EL-PW-00 VIENTO", "EL-PW-00 VIENTO", "DF-GA-09 SHAO-WEI", "DF-GA-09 SHAO-WEI"))
+        self.assertTrue(wp_sw["has_shao_wei"])
+        cands = CATALOG.all_part_names_by_slot(weapon_bay=False)
+        sel = _select_frame_inner_for_weapons(cands, wp_sw, "mid_kinetic", resolve_weights("pve_auto"))
+        self.assertNotEqual(sel["arms"][0], "AC-3000 WRECKER")
+
+        # 2. WLT 001 +254 EN tip fires between 4000 and 6000 EN Supply Efficiency
+        base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "RF-024 TURNER", "leftArm": "RF-024 TURNER",
+            "rightBack": "BML-G1/P20MLT-04", "leftBack": "BML-G1/P20MLT-04",
+            "fcs": "IB-C03F: WLT 001", "generator": "DF-GN-08 SAN-TAI",
+            "core": "BD-011 MELANDER", "legs": "LG-011 MELANDER",
+            "head": "HD-011 MELANDER", "arms": "AR-011 MELANDER",
+        }
+        wlt_st = compute_ac_stats(base)
+        self.assertTrue(4000 <= wlt_st["enSupplyEfficiency"] < 6000, f"got {wlt_st['enSupplyEfficiency']}")
+        self.assertIn("P05", " ".join(i["text"] for i in analyze_build(base, wlt_st)["issues"]))
+        wlt_hi = {**base, "generator": "VP-20C"}
+        wlt_hi_st = compute_ac_stats(wlt_hi)
+        self.assertGreaterEqual(wlt_hi_st["enSupplyEfficiency"], 6000)
+        self.assertNotIn("P05", " ".join(i["text"] for i in analyze_build(wlt_hi, wlt_hi_st)["issues"]))
+
+        # 3. NGI 028 Tetrapod/Tank charged-shot drop warning has severity "warn" (survives tip truncation)
+        ngi_quad = {
+            "head": "HC-2000 FINDER EYE", "core": "CC-2000 ORBITER", "arms": "AC-2000 TOOL ARM",
+            "legs": "VP-424", "booster": "BST-G1/P10", "fcs": "FCS-G1/P01", "generator": "AG-J-098 JOSO",
+            "rightArm": "VP-66LR", "leftArm": "RF-024 TURNER", "rightBack": "BML-G1/P20MLT-04", "leftBack": "IB-C03W4: NGI 028",
+            "expansion": "PULSE ARMOR",
+        }
+        ngi_issues = analyze_build(ngi_quad, compute_ac_stats(ngi_quad))["issues"]
+        ngi_hits = [it for it in ngi_issues if "drops during charged shots" in it["text"]]
+        self.assertEqual(len(ngi_hits), 1)
+        self.assertEqual(ngi_hits[0]["severity"], "warn")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

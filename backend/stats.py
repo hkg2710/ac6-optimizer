@@ -1256,7 +1256,7 @@ def analyze_build(
             )
         if fcs_warn:
             issues.append({"severity": "warn", "text": fcs_warn})
-        if fcs["Name"] == "IB-C03F: WLT 001" and stats.get("primaryRangeBand") != "long" and stats.get("enSupplyEfficiency", 0) < 4000:
+        if fcs["Name"] == "IB-C03F: WLT 001" and stats.get("primaryRangeBand") != "long" and stats.get("enSupplyEfficiency", 0) < 6000:
             issues.append({
                 "severity": "tip",
                 "text": "FCS WLT 001 costs +254 EN Load over P05 — unless you need long-range assist, FCS-G2/P05 frees EN for faster recharge.",
@@ -1478,7 +1478,7 @@ def analyze_build(
             dply_heat = int(sh.get("DplyHeatBuildup") or 450)
             if leg_type in ("Tetrapod", "Tank") and stats.get("chargeStanceCount", 0) >= 1:
                 issues.append({
-                    "severity": "tip",
+                    "severity": "warn",
                     "text": f"Coral Shield (NGI 028) drops during charged shots on Tetrapod/Tank legs, and QB adds {dply_heat} re-deploy heat.",
                 })
             else:

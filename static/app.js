@@ -996,7 +996,7 @@ function renderCompareDetail() {
     renderLoadBar("Legs Load", st.totalLoad, st.loadLimit) +
     renderLoadBar("EN Load / Output", st.enLoad, st.enOutput) +
     (st.enChargeEnLoadPeak > 0
-      ? renderLoadBar("EN Load (Charging)", st.enLoad + st.enChargeEnLoadPeak, st.enOutput)
+      ? renderLoadBar("EN Load (1 Charge Peak)", st.enLoad + st.enChargeEnLoadPeak, st.enOutput)
       : "");
 
   const cmpAn = $("compareAnalysis");

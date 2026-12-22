@@ -566,6 +566,7 @@ def _weapon_profile(weapons: tuple[str, str, str, str]) -> dict[str, Any]:
     lunging_melee = sum(1 for u in off if u.get("_is_lunging_melee"))
     homing_cnt = sum(1 for u in off if u.get("_is_homing"))
     recoil_load = sum(u.get("_recoil_load", 0.0) for u in off)
+    has_shao_wei = any(u["Name"] == "DF-GA-09 SHAO-WEI" for u in off)
     w_close = sum(u["_dps"] + u["_acc_ips"] for u in off if u.get("_range_band") in ("close", "melee"))
     w_mid = sum(u["_dps"] + u["_acc_ips"] for u in off if u.get("_range_band") == "mid")
     w_long = sum(u["_dps"] + u["_acc_ips"] for u in off if u.get("_range_band") == "long")
@@ -579,6 +580,7 @@ def _weapon_profile(weapons: tuple[str, str, str, str]) -> dict[str, Any]:
         "lunging_melee": lunging_melee,
         "homing_cnt": homing_cnt,
         "recoil_load": recoil_load,
+        "has_shao_wei": has_shao_wei,
         "w_close": w_close,
         "w_mid": w_mid,
         "w_long": w_long,
@@ -642,7 +644,7 @@ def _select_frame_inner_for_weapons(
             return a["MeleeSpecialization"] * 1.35 + a["FirearmSpecialization"] * fire_w + a["AP"] / 180.0
         if wp["lunging_melee"] >= 1:
             return a["FirearmSpecialization"] * 1.15 + a["MeleeSpecialization"] * 0.75 + a["RecoilControl"] * 0.3 + a["AP"] / 250.0
-        recoil_bonus = a["RecoilControl"] * (0.7 if wp["recoil_load"] > 120 else 0.2)
+        recoil_bonus = 0.0 if wp.get("has_shao_wei") else a["RecoilControl"] * (0.7 if wp["recoil_load"] > 120 else 0.2)
         return a["FirearmSpecialization"] * 1.35 + recoil_bonus + weights["ap"] * a["AP"] / 3000.0
 
     arms_picked = sorted(feasible_arms, key=arm_key, reverse=True)[:5]
