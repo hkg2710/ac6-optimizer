@@ -15,7 +15,7 @@ A local web app for **Armored Core VI: Fires of Rubicon** (PC Steam). It reads y
   - Locked down for local use: binds to `127.0.0.1:8765`, no permissive CORS, and only allows reading auto-discovered paths inside the default AC6 Steam directory.
 - **Demo / Sandbox Mode**: Try the tool without a save file using 3 inventory presets: `Early Game (Chapter 1)`, `Mid Game (Chapter 3-4)`, and `Full 231 Parts`.
 - **Mission-Aware Build Advisor**: Covers 56 campaign missions (NG, NG+, and NG++) with exact `MissionParam` save IDs, base COAM rewards, S-Rank thresholds, 40/40 boss `enemy_en_resist` profiles (with weak-spot/phase caveat), and clickable recommended-archetype filter pills.
-- **Current Build Diagnosis**: Identifies your current archetype, synergy strengths, owned FCS parts, and common build pitfalls (75k–80k deadweight zone, Firing Stance locks on Biped/RJ legs, low Firearm Spec arms on mid/long-range guns, weighted direct-fire FCS range mismatches with owned/unowned tags, Coral generator Supply Adj mismatch, melee on Tank legs, etc.).
+- **Current Build Diagnosis**: Identifies your current archetype, synergy strengths, owned FCS parts, and common build pitfalls (75k–80k deadweight zone with exact kg delta, Firing Stance locks with Tetrapod hover caveat, `MissileLockCorrection` & `ChargeTime`/`FullChg*` scaling, `enChargeSupplyEff` trap, Coral defense-ignore & `Burn`/`Shock` status effects, 7-shield mechanics, booster `QBReloadIdealWeight` traps, Core/Head `SupplyAdj`/`Scan`/`SystemRecovery` traps, etc.).
 - **Direct-Fire Pairing & Top 5 Diversity**: Weights direct-fire guns above auto-locking missiles for FCS synergy, rewards akimbo handguns/shotguns/MGs, flags mismatched primary arm ranges, and diversifies Top 5 builds across both archetypes and weapon sets.
 - **5 PvE Presets**:
   - **Auto PvE Analysis** (`pve_auto`, default): scans your inventory and locks across strong PvE archetypes (`melee_rush`, `mid_kinetic`, `energy_spec`, `tetra_artillery`, `missile_kite`, `tank_juggernaut`, `pulse_breaker`).
@@ -28,8 +28,8 @@ A local web app for **Armored Core VI: Fires of Rubicon** (PC Steam). It reads y
   - Lock any of the 12 slots, filter allowed leg types (`Bipedal`, `Reverse-Joint`, `Tetrapod`, `Tank`), and exclude specific parts.
   - Enforces legal builds: no `Overburdened`, `Arms Overburdened`, or `EN Shortfall`.
   - Handles `Tank` legs (no separate booster) and **Weapon Bay** rules (prevents duplicating the same weapon on arm and shoulder of the same side).
-- **OS Tuning**: Manual sliders for damage bonuses (`Kinetic`, `Explosive`, `Energy`, `Melee`, `Direct Hit`), `ACS Mitigation`, `Weapon Bay`, and unlocked `Core Expansion` toggles (saved in `localStorage`).
-- **Worthwhile Upgrades Tab**: Tests single-slot swaps and capped 2-part combo upgrades (`Core + Generator` and symmetric akimbo `R-Arm + L-Arm`) with patch 1.09 **COAM prices**, **shop unlock chapter filters** (`≤ Ch.1..Ch.5`), and **value sorting (`Score / 100k COAM`)**, plus a **Dream Build (Full 231 parts)** with missing parts listed.
+- **OS Tuning**: Automatically decodes the 80-byte `OsReinforce` section (`<20I`, ID-ascending `OsReinforce.param` order) into damage sliders (`Kinetic`, `Explosive`, `Energy`, `Melee`, `Direct Hit`), `ACS Mitigation`, `Weapon Bay`, and unlocked `Core Expansions` (with safe manual fallback if format differs; local manual overrides stay in `localStorage`).
+- **Worthwhile Upgrades Tab**: Surfaces **Quick 1-Part Fixes (Already Owned)** alongside single-slot shop swaps and capped 2-part combo upgrades (`Core + Generator` and symmetric akimbo `R-Arm + L-Arm`) with patch 1.09 **COAM prices**, **shop unlock chapter filters** (`≤ Ch.1..Ch.5`), and **value sorting (`Score / 100k COAM`)**, plus a **Dream Build (Full 231 parts)** with missing parts listed.
 - **Compare & Export**: Compare any selected build against your **Current Build** or another build in **Top 5**, and copy a Markdown summary with **Copy Build**.
 
 ---
@@ -78,10 +78,13 @@ ac6-optimizer/
 │   ├── index.html       # Web UI layout
 │   └── style.css        # Dark-slate theme
 ├── tests/
-│   └── test_core.py     # Unit & integration tests (formulas, optimizer, missions, SL2 parser, API)
+│   ├── test_app.js      # Node unit tests for UI helpers & state logic
+│   ├── test_core.py     # Unit & integration tests (formulas, optimizer, missions, SL2/OS parser, API)
+│   └── test_e2e_smoke.py # Headless Chromium Playwright E2E smoke test
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── requirements.txt
+├── requirements-dev.txt
 └── start.bat
 ```
 
@@ -100,16 +103,27 @@ ac6-optimizer/
 ## Running Tests
 
 ```bash
+node --test tests/test_app.js
 python -m unittest tests/test_core.py -v
 ```
 
-The test suite covers patch 1.09 formulas, Tank/booster rules, `EN Shortfall`/`Overburdened`, `EnergyFirearmSpec` exclusions, `OS Tuning` edge cases, synthetic encrypted `.sl2` / truncated `BND4` parsing, mission progression inference, mission catalog schema validation, `Weapon Bay` rules, lock/exclude handling, upgrade analysis, and API validation.
+Optional Playwright E2E smoke test (runs automatically as the `e2e` job in GitHub Actions):
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+python tests/test_e2e_smoke.py
+```
+
+The test suite covers patch 1.09 formulas, `MissileLockCorrection` & `ChargeTime`/`FullChg*` scaling, Tank/booster/shield/head/core diagnostics, `EN Shortfall`/`Overburdened`, `EnergyFirearmSpec` exclusions, `OsReinforce` auto-decoding & edge cases, synthetic encrypted `.sl2` / truncated `BND4` parsing, mission progression inference, mission catalog schema validation, `Weapon Bay` rules, lock/exclude handling, owned 1-part swaps, shop upgrade analysis, and API validation.
 
 ---
 
 ## Known Limitations
 
-- **OS Tuning & Core Expansions**: The exact byte ordering of the 20 OS skills inside the `OsReinforce` section (80 bytes) still needs verification with a non-zero `.sl2` save. Because of this, `Core Expansion` unlocks and OS damage sliders are not auto-parsed from `.sl2`; the UI prompts you to set them manually when OS data is present.
+- **OS Tuning `energy` vs `explosive` slot verification**: `OsReinforce` indices `[5]=mitigation`, `[12]=ASSAULT ARMOR`, `[16]=boost_kick`, and `[18]=weapon_bay` are verified on a real `AC60000.sl2` save. Indices `[1]=20 (energy)` and `[2]=30 (explosive)` follow `OsReinforce.param` ID/`textId` order and have not yet been verified via a live save diff.
+- **Post-1.05 `PAInterference` proxy**: `parts_data.json` does not contain true post-1.05 shield-break HP multipliers, so `pulse_breaker` / `pve_shield` still use `PAInterference` as an approximate proxy.
+- **Heuristic Calibration (`D-05`)**: `pve_hit_factor` and melee cycle durations remain uncalibrated heuristics pending in-game AC Test benchmarks.
 - **Heuristic Optimization**: The optimizer uses beam search + coordinate ascent for fast interactive results (~290–560 ms on full 231-part catalogs, ~770 ms for upgrade scans) rather than exhaustive global search.
 - **Mission Flag Coverage**: Some progression flags in `.sl2` are still mapped heuristically, falling back to owned-part inference when uncertain.
 

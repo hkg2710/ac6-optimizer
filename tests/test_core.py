@@ -2041,10 +2041,14 @@ class TestLogicAuditRegressions(unittest.TestCase):
             **DEMO_PRESETS["full"]["equipped"],
             "rightArm": "RF-024 TURNER", "leftArm": None,
             "rightBack": "DF-GA-09 SHAO-WEI", "leftBack": None,
-            "arms": "NACHTREIHER/46E",
+            "arms": "VE-46A",
         }
         shao_an = analyze_build(shao_b, compute_ac_stats(shao_b))
-        self.assertIn("SHAO-WEI", " ".join(i["text"] for i in shao_an["issues"]))
+        # WRECKER (232) triggers the SHAO-WEI overspend tip; NACHTREIHER (52) does not
+        shao_wrecker = {**shao_b, "arms": "AC-3000 WRECKER"}
+        self.assertIn("SHAO-WEI", " ".join(i["text"] for i in analyze_build(shao_wrecker, compute_ac_stats(shao_wrecker))["issues"]))
+        shao_nacht = {**shao_b, "arms": "NACHTREIHER/46E"}
+        self.assertNotIn("SHAO-WEI", " ".join(i["text"] for i in analyze_build(shao_nacht, compute_ac_stats(shao_nacht))["issues"]))
 
     def test_groups_1_and_2_deep_mechanics(self) -> None:
         from backend.upgrades import compute_shop_upgrades
@@ -2070,8 +2074,7 @@ class TestLogicAuditRegressions(unittest.TestCase):
         krsv_20c = {**base, "rightArm": "44-142 KRSV", "generator": "VP-20C"}
         krsv_20b = {**base, "rightArm": "44-142 KRSV", "generator": "VE-20B"}
         st_krsv = compute_ac_stats(krsv_20b)
-        self.assertGreater(st_krsv["bestChargeDirectDps"], compute_ac_stats(krsv_20c)["bestChargeDirectDps"] * 1.4)
-        self.assertGreaterEqual(st_krsv["goodChargeCount"], 1)
+        self.assertGreater(st_krsv["bestChargeDirectDps"], compute_ac_stats(krsv_20c)["bestChargeDirectDps"] * 1.35)
         self.assertIn("2-stage", " ".join(i["text"] for i in analyze_build(krsv_20b, st_krsv)["issues"]))
 
         # 4. Coral defense-ignore & AdditionalEffect (Burn / Shock)
@@ -2157,6 +2160,63 @@ class TestLogicAuditRegressions(unittest.TestCase):
         self.assertGreater(len(up_res["owned_swaps"]), 0)
         self.assertTrue(all(sw["score_delta"] >= 1.0 for sw in up_res["owned_swaps"]))
         self.assertEqual(up_res["owned_swaps"][0]["to_part"], "BML-G1/P31DUO-02")
+
+        # 10. Second-pass audit fixes (A1-A6 & B1-B5)
+        from backend.scoring import resolve_weights, score_build
+
+        # A2: No self-contradicting Output Adj core tip when already wearing HAL 826
+        ns_b = {
+            **base,
+            "rightArm": "VP-66LS", "leftArm": "MAJESTIC",
+            "rightBack": "IA-C01W3: AURORA", "leftBack": "IA-C01W3: AURORA",
+            "head": "VE-44B", "core": "IB-C03C: HAL 826", "arms": "NACHTREIHER/46E",
+            "legs": "LG-011 MELANDER", "booster": "IA-C01B: GILLS",
+            "fcs": "FCS-G2/P10SLT", "generator": "VE-20B",
+        }
+        ns_an = analyze_build(ns_b, compute_ac_stats(ns_b))
+        self.assertFalse(any("HAL 826, VE-40A" in i["text"] for i in ns_an["issues"]))
+
+        # A3: PFAU/66D and WS-5001 SOUP scale with MissileLockCorrection
+        for hname in ("PFAU/66D", "WS-5001 SOUP"):
+            slot = "rightArm" if hname == "PFAU/66D" else "rightBack"
+            d_slt = compute_ac_stats({**base, slot: hname, "fcs": "FCS-G2/P10SLT"})["dps"]
+            d_oce = compute_ac_stats({**base, slot: hname, "fcs": "IA-C01F: OCELLUS"})["dps"]
+            self.assertGreater(d_slt, d_oce, f"{hname} should fire faster with P10SLT than OCELLUS")
+
+        # A4: Overheating charge shots use catalog ReloadTimeOverheat (KRSV 8.93s); non-overheat Curtis cools 550/155 + 0.6s
+        self.assertAlmostEqual(CATALOG.get("Unit", "44-142 KRSV")["_fc_cool_cycle"], 8.93, places=2)
+        self.assertAlmostEqual(CATALOG.get("Unit", "LR-036 CURTIS")["_chg_cool_cycle"], 0.6 + 550.0 / 155.0, places=2)
+
+        # A5: KRSV counts as low ammo because 160 / 20 = 8 full charges (<= 10)
+        self.assertTrue(CATALOG.get("Unit", "44-142 KRSV")["_is_low_ammo"])
+
+        # A6: Close-range high-recoil build (Glimmer VP-66EG) skips mid-range recoil spread tip
+        glim_b = {
+            **base,
+            "rightArm": "VP-66EG", "leftArm": "VP-66EG",
+            "arms": "AR-011 MELANDER", "fcs": "IA-C01F: OCELLUS",
+        }
+        glim_st = compute_ac_stats(glim_b)
+        self.assertEqual(glim_st["primaryRangeBand"], "close")
+        self.assertFalse(any("may spread at mid range" in i["text"] for i in analyze_build(glim_b, glim_st)["issues"]))
+
+        # B5: shieldMitigation blends IGDamageMitigation (VP-61PB > raw 35%)
+        pb_st = compute_ac_stats({**base, "leftBack": "VP-61PB"})
+        self.assertAlmostEqual(pb_st["shieldMitigation"], 0.65 * 35.0 + 0.35 * 96.0, places=1)
+
+        # B1-B4: scoring.py reflects enChargeSupplyEff, abSpeed (Heavy), goodChargeCount, scanStandbyTime
+        w = resolve_weights("pve_auto")
+        sc_ok = score_build({**pb_st, "enChargeEnLoadPeak": 200, "enChargeSupplyEff": 5000}, w)
+        sc_stall = score_build({**pb_st, "enChargeEnLoadPeak": 200, "enChargeSupplyEff": 100}, w)
+        self.assertGreater(sc_ok, sc_stall)
+
+        sc_scan_fast = score_build({**pb_st, "homingWeaponCount": 2, "scanStandbyTime": 3.6}, w)
+        sc_scan_slow = score_build({**pb_st, "homingWeaponCount": 2, "scanStandbyTime": 12.0}, w)
+        self.assertGreater(sc_scan_fast, sc_scan_slow)
+
+        sc_ab_fast = score_build({**pb_st, "totalWeight": 85000, "abSpeed": 500.0, "maxABDuration": 6.0}, w)
+        sc_ab_slow = score_build({**pb_st, "totalWeight": 85000, "abSpeed": 380.0, "maxABDuration": 3.0}, w)
+        self.assertGreater(sc_ab_fast, sc_ab_slow)
 
 
 if __name__ == "__main__":

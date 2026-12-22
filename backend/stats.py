@@ -262,12 +262,20 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_acc_ips"] = acc_ips
     res["_direct_dps"] = dps * (dh_adj / 100.0)
     # Cache homing lock/reload parameters so compute_ac_stats can apply FCS MissileLockCorrection
-    is_lock_only_homing = (not is_shield) and math.isnan(rf) and (not math.isnan(reload_time)) and reload_time > 0 and (not math.isnan(lock_time)) and lock_time > 0
-    res["_base_reload_time"] = reload_time if is_lock_only_homing else 0.0
-    res["_base_lock_time"] = lock_time if is_lock_only_homing else 0.0
-    res["_base_lock_delay"] = (0.0 if math.isnan(lock_delay) else lock_delay) if is_lock_only_homing else 0.0
+    # (covers both lock-only missiles like Trueno/Aurora and rapid-fire homing launchers like PFAU/SOUP)
+    is_homing_with_lock = (not is_shield) and (not math.isnan(reload_time)) and reload_time > 0 and (not math.isnan(lock_time)) and lock_time > 0
+    raw_rf_orig = float(u["RapidFire"]) if u.get("RapidFire") else 0.0
+    if is_homing_with_lock and raw_rf_orig > 0 and u["Name"] in SINGLE_BULLET_RAPID_FIRE_UNITS:
+        raw_rf_orig /= bullet_group
+    homing_group_mag = (mag_size / bullet_group) if (is_homing_with_lock and raw_rf_orig > 0 and not math.isnan(mag_size) and mag_size > 0) else 1.0
+    res["_base_reload_time"] = reload_time if is_homing_with_lock else 0.0
+    res["_base_lock_time"] = lock_time if is_homing_with_lock else 0.0
+    res["_base_lock_delay"] = (0.0 if math.isnan(lock_delay) else lock_delay) if is_homing_with_lock else 0.0
+    res["_base_rf_raw"] = raw_rf_orig if is_homing_with_lock else 0.0
+    res["_base_group_mag"] = homing_group_mag if is_homing_with_lock else 1.0
     res["_pve_hit_factor"] = 1.0 if is_shield else pve_hit_factor
     # Charge-mode DPS / stagger estimate for weapons with ChgAttackPower (B-05) + 2-stage FullChg* (KRSV, WLT 011)
+    cat_rto = float(u.get("ReloadTimeOverheat") or 0.0)
     chg_dps = 0.0
     chg_ips = 0.0
     chg_acc_ips = 0.0
@@ -289,7 +297,9 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         cool_v = float(u.get("Cooling") or 0.0)
         cool_d = float(u.get("CoolingDelay") or 0.0)
         if chg_t > 0.0:
-            if chg_heat > 0.0 and cool_v > 0.0:
+            if chg_heat >= 1000.0 and cat_rto > 0.0:
+                cool_cycle = cat_rto
+            elif chg_heat > 0.0 and cool_v > 0.0:
                 cool_cycle = cool_d + (1000.0 / cool_v if chg_heat >= 1000.0 else chg_heat / cool_v)
             elif not math.isnan(reload_time) and reload_time > 0.0:
                 cool_cycle = reload_time
@@ -327,7 +337,9 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         fc_heat = float(u.get("FullChgHeatBuildup") or 0.0)
         cool_v = float(u.get("Cooling") or 0.0)
         cool_d = float(u.get("CoolingDelay") or 0.0)
-        fc_cool = cool_d + (1000.0 / cool_v if fc_heat >= 1000.0 else fc_heat / cool_v) if (fc_heat > 0.0 and cool_v > 0.0) else 2.0
+        fc_cool = cat_rto if (fc_heat >= 1000.0 and cat_rto > 0.0) else (
+            cool_d + (1000.0 / cool_v if fc_heat >= 1000.0 else fc_heat / cool_v) if (fc_heat > 0.0 and cool_v > 0.0) else 2.0
+        )
         fc_cycle = max(1.0, fc_t + fc_cool)
         full_chg_direct_dps = (fc_atk / fc_cycle) * (fc_dh / 100.0) * pve_hit_factor
         full_chg_acc_ips = (fc_acc / fc_cycle) * pve_hit_factor
@@ -393,6 +405,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     )
     total_rounds = float(u.get("TotalRounds") or 0.0)
     chg_ammo = max(1.0, float(u.get("ChgAmmoConsumption") or 1.0))
+    full_chg_ammo = max(1.0, float(u.get("FullChgAmmoConsump") or 1.0))
     res["_is_low_ammo"] = (
         not is_shield
         and not res["_is_melee"]
@@ -400,6 +413,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         and (
             total_rounds <= 18.0
             or (chg_ammo > 1.0 and (total_rounds / chg_ammo) <= 10.0)
+            or (full_chg_ammo > 1.0 and (total_rounds / full_chg_ammo) <= 10.0)
             or (desc == "Laser Cannon" and total_rounds <= 24.0)
         )
     )
@@ -429,7 +443,10 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         res["_range_band"] = "long"
     else:
         res["_range_band"] = "mid"
-    res["_damage_mit"] = float(u.get("DamageMitigation") or 0.0) if is_shield else 0.0
+    res["_damage_mit"] = (
+        0.65 * float(u.get("DamageMitigation") or 0.0) + 0.35 * float(u.get("IGDamageMitigation") or 0.0)
+        if is_shield else 0.0
+    )
     res["_recoil"] = float(u.get("Recoil") or 0.0)
     res["_rf_norm"] = 0.0 if math.isnan(rf) else rf
     # Continuous recoil pressure (rapid-fire / dual-trigger weapons where Arm RecoilControl matters); one-shot guns reset between shots
@@ -858,18 +875,29 @@ def compute_ac_stats(
         u_direct_dps = u["_direct_dps"]
         u_ips = u["_ips"]
         u_acc = u["_acc_ips"]
-        # Apply FCS MissileLockCorrection to homing lock time & EN Spec reload scaling to AURORA
+        # Apply FCS MissileLockCorrection to homing lock time (incl. PFAU/SOUP) & EN Spec reload scaling to AURORA
         base_rel = u.get("_base_reload_time", 0.0)
         base_lock = u.get("_base_lock_time", 0.0)
         if base_rel > 0.0 and base_lock > 0.0:
             eff_rel = base_rel * (en_spec_time_mult if u["Name"] == "IA-C01W3: AURORA" else 1.0)
             eff_lock = base_lock * ml_lock_mult
-            eff_cycle = eff_rel + eff_lock + u.get("_base_lock_delay", 0.0)
+            lock_del = u.get("_base_lock_delay", 0.0)
+            raw_rf_h = u.get("_base_rf_raw", 0.0)
             hf = u.get("_pve_hit_factor", 1.0)
-            u_dps = (u["_atk"] / eff_cycle) * hf
+            if raw_rf_h > 0.0:
+                eff_rf = 1.0 / max(1.0 / raw_rf_h, lock_del + eff_lock)
+                grp_mag = u.get("_base_group_mag", 1.0)
+                eff_dump = (grp_mag - 1.0) / eff_rf if grp_mag > 1.0 else 0.0
+                eff_cycle = eff_rel + eff_dump + eff_lock
+                u_dps = (grp_mag * u["_atk"] / eff_cycle) * hf
+                u_ips = (grp_mag * u["_imp"] / eff_cycle) * hf
+                u_acc = (grp_mag * u["_acc"] / eff_cycle) * hf
+            else:
+                eff_cycle = eff_rel + eff_lock + lock_del
+                u_dps = (u["_atk"] / eff_cycle) * hf
+                u_ips = (u["_imp"] / eff_cycle) * hf
+                u_acc = (u["_acc"] / eff_cycle) * hf
             u_direct_dps = u_dps * (u["_dh_adj"] / 100.0)
-            u_ips = (u["_imp"] / eff_cycle) * hf
-            u_acc = (u["_acc"] / eff_cycle) * hf
         raw_dps_sum += u_dps
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
@@ -1247,7 +1275,11 @@ def analyze_build(
                 "severity": "tip",
                 "text": "Coral Generators recover slowly unless redlined — pair with a high Supply Adj core (MAIN DISH, LAMMERGEIER/40F, HAL 826) for smoother EN flow.",
             })
-    elif stats.get("enFirearmSpec", 100) >= 125 and stats.get("enSupplyEfficiency", 0) < 2500:
+    elif (
+        stats.get("enFirearmSpec", 100) >= 125
+        and stats.get("enSupplyEfficiency", 0) < 2500
+        and build.get("core") not in ("IA-C01C: EPHEMERA", "IB-C03C: HAL 826", "VE-40A")
+    ):
         issues.append({
             "severity": "tip",
             "text": f"Generator {build.get('generator')} has low EN Output, slowing recharge ({stats['enSupplyEfficiency']:,}) — consider a high Output Adj core (EPHEMERA, HAL 826, VE-40A).",
@@ -1354,13 +1386,13 @@ def analyze_build(
             "text": "Note: TAI-YANG-SHOU (Explosive Thrower) does NOT scale with Arms Melee Spec.",
         })
 
-    if any(u["Name"] == "DF-GA-09 SHAO-WEI" for u in offensive) and stats.get("armsRecoilControl", 100) < 120:
+    if any(u["Name"] == "DF-GA-09 SHAO-WEI" for u in offensive) and stats.get("armsRecoilControl", 100) >= 135:
         issues.append({
             "severity": "tip",
-            "text": "DF-GA-09 SHAO-WEI saturates Recoil Control even on heavy arms — you can safely prioritize defense or tracking on arms.",
+            "text": "DF-GA-09 SHAO-WEI saturates Recoil Control even on heavy arms — stop spending arm weight on recoil and prioritize defense or tracking (e.g., EPHEMERA).",
         })
 
-    if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
+    if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45 and stats.get("primaryRangeBand") in ("mid", "long"):
         issues.append({
             "severity": "tip",
             "text": f"Sustained recoil exceeds Recoil Control ({stats['armsRecoilControl']}) on arms {build.get('arms')} — shots may spread at mid range.",

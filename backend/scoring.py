@@ -170,6 +170,11 @@ def score_build(
         + 0.14 * qb_rel_score
         + 0.08 * vert_score
     )
+    # Heavyweight and Tank builds rely on Assault Boost for primary mobility (dsaBOSS #4)
+    if is_tank or stats.get("totalWeight", 0) >= 80000:
+        ab_score = min(1.15, stats.get("abSpeed", 400.0) / 510.0)
+        ab_dur = min(1.15, stats.get("maxABDuration", 4.0) / 6.5)
+        s_spd = 0.88 * s_spd + 0.08 * ab_score + 0.04 * ab_dur
 
     # Coral generators operate by redlining rather than passive Supply Efficiency
     if stats.get("generatorType") == "Coral":
@@ -266,6 +271,25 @@ def score_build(
         adj += 0.035 if stats.get("akimboPistol") else 0.02
     if stats.get("armRangeMismatch"):
         adj -= 0.035
+
+    # Small conservative adjustments for charge EN trap, charge burst, scan CD, and status recovery
+    if stats.get("enChargeEnLoadPeak", 0) > 0:
+        chg_eff = stats.get("enChargeSupplyEff", 9999)
+        if chg_eff <= 100:
+            adj -= 0.04
+        elif chg_eff < 1500:
+            adj -= 0.02
+    if stats.get("goodChargeCount", 0) >= 1 and stats.get("bestChargeDirectDps", 0.0) >= 900.0:
+        adj += min(0.03, 0.015 * stats["goodChargeCount"])
+    if stats.get("homingWeaponCount", 0) >= 1:
+        scan_cd = float(stats.get("scanStandbyTime") or 0.0)
+        if 0.0 < scan_cd <= 5.0:
+            adj += 0.015
+        elif scan_cd >= 10.0:
+            adj -= 0.015
+    sys_rec = float(stats.get("systemRecovery") or 100.0)
+    if 0.0 < sys_rec < 80.0:
+        adj -= 0.015
 
     # 6. Mission-specific profile vs user-selected preset (avoid double-stacking)
     if mission:

@@ -1001,8 +1001,16 @@ function renderCompareDetail() {
   const cmpAn = $("compareAnalysis");
   if (chosen.analysis) {
     const hoverLine = st.hoverSpeed ? ` • Tetrapod Hover: ${fmt(st.hoverSpeed, 1)} / Hover QB: ${fmt(st.hoverQBSpeed, 1)}` : "";
-    const chgLine = st.enChargeEnLoadPeak > 0 ? ` • Charge EN Eff: ${fmt(st.enChargeSupplyEff)}` : "";
-    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Build #${chosen.rank} Analysis${hoverLine}${chgLine}`);
+    const chgLine = st.enChargeEnLoadPeak > 0
+      ? ` • Charge EN Eff: ${fmt(st.enChargeSupplyEff)}`
+      : "";
+    const extraBits = [];
+    if (st.bestChargeDirectDps > 0) extraBits.push(`Best Chg D.DPS: ${fmt(st.bestChargeDirectDps, 0)}`);
+    if (st.scanStandbyTime > 0) extraBits.push(`Scan CD: ${fmt(st.scanStandbyTime, 1)}s`);
+    if (st.systemRecovery > 0) extraBits.push(`Sys Rec: ${fmt(st.systemRecovery, 0)}`);
+    if (st.primaryRangeBand === "mid" || st.primaryRangeBand === "long") extraBits.push("Tip: Soft Lock locks ~2.3–3× faster at >130m");
+    const metaLine = extraBits.length ? ` • ${extraBits.join(" • ")}` : "";
+    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Build #${chosen.rank} Analysis${hoverLine}${chgLine}${metaLine}`);
     cmpAn.classList.remove("hidden");
   } else {
     cmpAn.classList.add("hidden");
