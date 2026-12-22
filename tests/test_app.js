@@ -184,3 +184,51 @@ test("applySlotLock and excludePart resolve Tank/booster and lock/exclude confli
   assert.equal(app.excludePart("LG-022T BORNEMISSZA"), true);
   assert.equal(app.state.locked.legs, undefined);
 });
+
+test("init falls back to demo chapter1 when has_local_save is false", async () => {
+  const { elements } = setupGlobals();
+  const calls = [];
+  global.setInterval = () => 0;
+  global.setTimeout = () => 0;
+  global.clearTimeout = () => {};
+  global.fetch = async (url) => {
+    calls.push(url);
+    if (url === "/api/meta") {
+      return {
+        ok: true,
+        json: async () => ({
+          has_local_save: false,
+          presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+          archetypes: [],
+          leg_types: ["Bipedal"],
+          catalog: { Legs: [{ name: "LG-011 MELANDER", legType: "Bipedal" }], Expansion: [] },
+          chapters: [1],
+          missions: [],
+          demo_presets: [{ id: "chapter1", label: "Demo" }],
+        }),
+      };
+    }
+    if (url === "/api/demo/chapter1") {
+      return {
+        ok: true,
+        json: async () => ({
+          source: "Demo",
+          is_demo: true,
+          md5_ok: true,
+          unique_parts_count: 1,
+          owned: { legs: ["LG-011 MELANDER"], expansion: [] },
+          equipped: null,
+          os_status: "demo",
+          os_message: "",
+          warnings: [],
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ builds: [], error: "stub" }) };
+  };
+  const app = require("../static/app.js");
+  await app.init();
+  assert.equal(elements.get("demoSelect").value, "chapter1");
+  assert.equal(calls.includes("/api/saves/load"), false);
+  assert.equal(calls.includes("/api/demo/chapter1"), true);
+});

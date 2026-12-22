@@ -1884,7 +1884,8 @@ class TestLogicAuditRegressions(unittest.TestCase):
         self.assertTrue(is_arm_range_mismatch(CATALOG.get("Unit", "WR-0777 SWEET SIXTEEN"), CATALOG.get("Unit", "VE-66LRA")))
         self.assertFalse(is_arm_range_mismatch(CATALOG.get("Unit", "SG-027 ZIMMERMAN"), CATALOG.get("Unit", "PB-033M ASHMEAD")))
         ok_st = compute_ac_stats(DEMO_PRESETS["chapter1"]["equipped"])
-        for dead_key in ("enRechargeDelay", "coreBoosterEffAdj", "avgWeaponRange"):
+        self.assertIn("enRechargeDelay", ok_st)
+        for dead_key in ("coreBoosterEffAdj", "avgWeaponRange"):
             self.assertNotIn(dead_key, ok_st)
 
         # #17 Reject BND4 data_off overlapping the header (< 0x60)
@@ -2018,8 +2019,8 @@ class TestLogicAuditRegressions(unittest.TestCase):
         wlt_st = compute_ac_stats(wlt_b)
         wlt_an = analyze_build(wlt_b, wlt_st)
         all_txt = " ".join(i["text"] for i in wlt_an["issues"])
-        if wlt_st["enSupplyEfficiency"] < 4000:
-            self.assertIn("P05", all_txt)
+        self.assertLess(wlt_st["enSupplyEfficiency"], 4000)
+        self.assertIn("P05", all_txt)
 
         coral_b = {**DEMO_PRESETS["full"]["equipped"], "core": "BD-011 MELANDER", "generator": "IB-C03G: NGI 000"}
         coral_txt = " ".join(i["text"] for i in analyze_build(coral_b, compute_ac_stats(coral_b))["issues"])
@@ -2043,7 +2044,6 @@ class TestLogicAuditRegressions(unittest.TestCase):
             "rightBack": "DF-GA-09 SHAO-WEI", "leftBack": None,
             "arms": "VE-46A",
         }
-        shao_an = analyze_build(shao_b, compute_ac_stats(shao_b))
         # WRECKER (232) triggers the SHAO-WEI overspend tip; NACHTREIHER (52) does not
         shao_wrecker = {**shao_b, "arms": "AC-3000 WRECKER"}
         self.assertIn("SHAO-WEI", " ".join(i["text"] for i in analyze_build(shao_wrecker, compute_ac_stats(shao_wrecker))["issues"]))
@@ -2145,14 +2145,14 @@ class TestLogicAuditRegressions(unittest.TestCase):
             **DEMO_PRESETS["full"]["equipped"],
             "rightArm": "RF-024 TURNER", "leftArm": "RF-024 TURNER",
             "rightBack": "VE-60SNA", "leftBack": "VE-60SNA",
-            "head": "HD-033M VERRILL", "core": "VP-40S",
+            "head": "HD-033M VERRILL", "core": "NACHTREIHER/40E",
             "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
             "generator": "VP-20D",
         }
         dw_st = compute_ac_stats(dw_b)
-        if dw_st["isDeadweight"]:
-            dw_txt = " ".join(i["text"] for i in analyze_build(dw_b, dw_st)["issues"])
-            self.assertIn("drop ", dw_txt)
+        self.assertTrue(dw_st["isDeadweight"], f"Expected deadweight 75k-80k, got {dw_st['totalWeight']}")
+        dw_txt = " ".join(i["text"] for i in analyze_build(dw_b, dw_st)["issues"])
+        self.assertIn("drop ", dw_txt)
 
         subopt = {**DEMO_PRESETS["chapter1"]["equipped"], "generator": "AG-J-098 JOSO"}
         up_res = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], current_build=subopt)
@@ -2217,6 +2217,124 @@ class TestLogicAuditRegressions(unittest.TestCase):
         sc_ab_fast = score_build({**pb_st, "totalWeight": 85000, "abSpeed": 500.0, "maxABDuration": 6.0}, w)
         sc_ab_slow = score_build({**pb_st, "totalWeight": 85000, "abSpeed": 380.0, "maxABDuration": 3.0}, w)
         self.assertGreater(sc_ab_fast, sc_ab_slow)
+
+    def test_round1_audit_fixes(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _explain_build, resolve_weights, score_build
+        from backend.upgrades import compute_shop_upgrades
+
+        base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": None, "leftArm": None, "rightBack": None, "leftBack": None,
+        }
+
+        # 1. Burst/auto per-bullet recoil, continuous DUCKETT/HARRIS recoil, Flamethrower excluded
+        self.assertAlmostEqual(CATALOG.get("Unit", "MA-E-210 ETSUJIN")["_recoil_load"], 24.0, places=1)
+        self.assertAlmostEqual(CATALOG.get("Unit", "MA-E-211 SAMPU")["_recoil_load"], 76.5, places=1)
+        self.assertAlmostEqual(CATALOG.get("Unit", "MA-J-201 RANSETSU-AR")["_recoil_load"], 22.4, places=1)
+        self.assertGreater(CATALOG.get("Unit", "HG-004 DUCKETT")["_recoil_load"], CATALOG.get("Unit", "HG-003 COQUILLETT")["_recoil_load"])
+        self.assertAlmostEqual(CATALOG.get("Unit", "LR-037 HARRIS")["_recoil_load"], 45.5, places=1)
+        self.assertEqual(CATALOG.get("Unit", "WB-0000 BAD COOK")["_recoil_load"], 0.0)
+
+        # 2. SHAO-WEI skips recoil penalty/tip contradiction
+        shao_eph = {
+            **base,
+            "rightArm": "EL-PW-00 VIENTO", "leftArm": "EL-PW-00 VIENTO",
+            "rightBack": "DF-GA-09 SHAO-WEI", "leftBack": "DF-GA-09 SHAO-WEI",
+            "arms": "IA-C01A: EPHEMERA",
+        }
+        shao_st = compute_ac_stats(shao_eph)
+        self.assertTrue(shao_st["hasShaoWei"])
+        self.assertFalse(any("may spread at mid range" in i["text"] for i in analyze_build(shao_eph, shao_st)["issues"]))
+        w = resolve_weights("pve_auto")
+        sc_no_sw = score_build({**shao_st, "hasShaoWei": False, "recoilLoad": 250.0, "armsRecoilControl": 100}, w)
+        sc_with_sw = score_build({**shao_st, "hasShaoWei": True, "recoilLoad": 250.0, "armsRecoilControl": 100}, w)
+        self.assertGreater(sc_with_sw, sc_no_sw)
+
+        # 3. Flamethrower & Explosive Thrower excluded from trackingFirearmCount
+        chef = {**base, "rightArm": "WB-0000 BAD COOK", "leftArm": "WB-0000 BAD COOK", "arms": "AA-J-123 BASHO"}
+        chef_st = compute_ac_stats(chef)
+        self.assertEqual(chef_st["trackingFirearmCount"], 0)
+        self.assertFalse(any("Firearm Spec" in i["text"] for i in analyze_build(chef, chef_st)["issues"]))
+
+        # 4. KRSV & WLT 011 stage-1 charge cooling uses ChgHeatBuildup instead of full overheat
+        krsv = CATALOG.get("Unit", "44-142 KRSV")
+        wlt = CATALOG.get("Unit", "IB-C03W1: WLT 011")
+        self.assertAlmostEqual(krsv["_chg_cool_cycle"], 0.7 + 420.0 / 177.0, places=2)
+        self.assertAlmostEqual(wlt["_chg_cool_cycle"], 1.0 + 660.0 / 190.0, places=2)
+
+        # 5. enRechargeDelay exposed and low enSupplyEfficiency warned even on HAL 826
+        self.assertIn("enRechargeDelay", chef_st)
+        starved = {
+            **base,
+            "rightArm": "VP-66LS", "leftArm": "MAJESTIC",
+            "rightBack": "IA-C01W3: AURORA", "leftBack": "IA-C01W3: AURORA",
+            "head": "VE-44B", "core": "IB-C03C: HAL 826", "arms": "NACHTREIHER/46E",
+            "legs": "LG-011 MELANDER", "booster": "IA-C01B: GILLS",
+            "fcs": "FCS-G2/P10SLT", "generator": "VE-20B",
+        }
+        starved_st = compute_ac_stats(starved)
+        starved_txt = " ".join(i["text"] for i in analyze_build(starved, starved_st)["issues"])
+        self.assertLess(starved_st["enSupplyEfficiency"], 2200)
+        self.assertIn("Tight EN margin", starved_txt)
+        self.assertNotIn("HAL 826, VE-40A", starved_txt)
+
+        # 6. Diagnostic wording & threshold fixes
+        kas = {**base, "legs": "KASUAR/42Z", "rightBack": "VE-60SNA", "leftBack": "VE-60SNA", "generator": "DF-GN-08 SAN-TAI"}
+        kas_txt = " ".join(i["text"] for i in analyze_build(kas, compute_ac_stats(kas))["issues"]).lower()
+        self.assertIn("reverse-joint", kas_txt)
+        self.assertNotIn("lowest leg load limit", kas_txt)
+
+        joso_txt = " ".join(i["text"] for i in analyze_build({**base, "generator": "AG-J-098 JOSO"}, compute_ac_stats({**base, "generator": "AG-J-098 JOSO"}))["issues"]).lower()
+        self.assertNotIn("strictly outclassed", joso_txt)
+
+        b12345_92 = {**base, "legs": "DF-LG-08 TIAN-QIANG", "core": "VE-40A", "arms": "VE-46A", "head": "VE-44A", "booster": "BC-0600 12345", "rightBack": "VE-60SNA"}
+        st_92 = compute_ac_stats(b12345_92)
+        self.assertTrue(90000 <= st_92["totalWeight"] < 93500, f"got {st_92['totalWeight']}")
+        self.assertIn("12345", " ".join(i["text"] for i in analyze_build(b12345_92, st_92)["issues"]))
+
+        for msl in ("WR-0999 DELIVERY BOY", "Vvc-70VPM"):
+            mb = {**base, "head": "HC-3000 WRECKER", "rightBack": msl}
+            self.assertIn("scan", " ".join(i["text"] for i in analyze_build(mb, compute_ac_stats(mb))["issues"]).lower())
+
+        ngi_txt = " ".join(i["text"] for i in analyze_build({**base, "leftBack": "IB-C03W4: NGI 028"}, compute_ac_stats({**base, "leftBack": "IB-C03W4: NGI 028"}))["issues"])
+        self.assertIn("450", ngi_txt)
+
+        std_gun_sh = {**base, "leftBack": "VP-61PS", "leftArm": "RF-024 TURNER"}
+        self.assertIn("180°", " ".join(i["text"] for i in analyze_build(std_gun_sh, compute_ac_stats(std_gun_sh))["issues"]))
+
+        p29_txt = " ".join(i["text"] for i in analyze_build({**base, "rightBack": "BML-G1/P29CNT"}, compute_ac_stats({**base, "rightBack": "BML-G1/P29CNT"}))["issues"])
+        self.assertIn("before sub-missiles deploy", p29_txt)
+
+        # 7. Tetrapod _explain_build includes "while hovering"
+        tetra_b = {**base, "legs": "VP-424"}
+        self.assertIn("while hovering", " ".join(_explain_build(tetra_b, compute_ac_stats(tetra_b), "pve_auto")))
+
+        # 8. owned_swaps handles Tank booster="(NOTHING)" & blocks Weapon Bay duplicates
+        tank_cur = {
+            **DEMO_PRESETS["midgame"]["equipped"],
+            "legs": "LG-022T BORNEMISSZA",
+            "booster": "(NOTHING)",
+        }
+        tank_up = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], current_build=tank_cur)
+        self.assertTrue(len(tank_up["owned_swaps"]) > 0 or tank_up["error"] is None)
+        self.assertFalse(any(sw["slot"] == "legs" and sw["to_part"] == "LG-022T BORNEMISSZA" for sw in tank_up["owned_swaps"]))
+
+        bay_cur = {
+            **DEMO_PRESETS["chapter1"]["equipped"],
+            "rightArm": "DF-BA-06 XUAN-GE", "leftArm": "RF-024 TURNER",
+            "rightBack": "BML-G1/P20MLT-04", "leftBack": "BML-G1/P20MLT-04",
+        }
+        bay_up = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], current_build=bay_cur, os_tuning={"weapon_bay": True})
+        for sw in bay_up["owned_swaps"]:
+            if sw["slot"] == "rightBack":
+                self.assertNotEqual(sw["to_part"], bay_cur["rightArm"])
+            if sw["slot"] == "leftBack":
+                self.assertNotEqual(sw["to_part"], bay_cur["leftArm"])
+
+        # 9. High enemy_en_resist missions exclude energy_spec from preferred_archetypes
+        for mid in ("ch3_eliminate_the_enforcement_squads", "ch3_prevent_corporate_salvage_of_new_tech", "ch4_underground_exploration_depth_1", "ch5_destroy_the_drive_block"):
+            self.assertNotIn("energy_spec", get_mission(mid)["preferred_archetypes"])
 
 
 if __name__ == "__main__":

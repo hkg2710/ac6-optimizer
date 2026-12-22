@@ -830,8 +830,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "low",
@@ -1051,8 +1050,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "low",
@@ -1625,7 +1623,6 @@
     },
     "preferred_archetypes": [
       "mid_kinetic",
-      "energy_spec",
       "pulse_breaker",
       "melee_rush",
       "tank_juggernaut"
@@ -1776,8 +1773,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "medium",
@@ -2510,7 +2506,6 @@
     },
     "preferred_archetypes": [
       "mid_kinetic",
-      "energy_spec",
       "tetra_artillery"
     ],
     "score_profile": {
@@ -2660,8 +2655,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "high",
@@ -2886,8 +2880,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "low",
@@ -2958,8 +2951,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "low",
@@ -3032,8 +3024,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "low",
@@ -3543,8 +3534,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "medium",
@@ -3773,7 +3763,6 @@
     "preferred_archetypes": [
       "pulse_breaker",
       "melee_rush",
-      "energy_spec",
       "mid_kinetic"
     ],
     "score_profile": {
@@ -3996,8 +3985,7 @@
     },
     "preferred_archetypes": [
       "melee_rush",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "medium",

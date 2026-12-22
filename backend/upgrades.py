@@ -383,6 +383,11 @@ def compute_shop_upgrades(
             cur_score = score_build(cur_st, weights, eff_preset, archetype_id=cur_arch, mission=mission, use_mission_preset=use_mission_preset)
             cur_score += _required_weapon_bonus(current_build, req_names)
             if cur_st.get("valid"):
+                cur_leg_is_tank = CATALOG.get("Legs", current_build.get("legs")).get("LegType") == "Tank"
+                avail_boosters = [
+                    b for b in sorted(_owned_for_slot(owned, "booster", os_t["weapon_bay"]))
+                    if b != "(NOTHING)" and b not in excluded_set
+                ]
                 for s in ALL_SLOTS:
                     if s == "expansion" or locked_clean.get(s):
                         continue
@@ -390,16 +395,36 @@ def compute_shop_upgrades(
                     for cand in sorted(_owned_for_slot(owned, s, os_t["weapon_bay"])):
                         if cand == cur_part or cand in excluded_set:
                             continue
+                        if s == "rightBack" and cand != "(NOTHING)" and cand == current_build.get("rightArm"):
+                            continue
+                        if s == "leftBack" and cand != "(NOTHING)" and cand == current_build.get("leftArm"):
+                            continue
+                        if s == "rightArm" and cand != "(NOTHING)" and cand == current_build.get("rightBack"):
+                            continue
+                        if s == "leftArm" and cand != "(NOTHING)" and cand == current_build.get("leftBack"):
+                            continue
                         if s == "legs" and allowed_legs and CATALOG.get("Legs", cand).get("LegType") not in allowed_legs:
+                            continue
+                        if s == "booster" and cur_leg_is_tank:
                             continue
                         trial = dict(current_build)
                         trial[s] = None if cand == "(NOTHING)" else cand
-                        if s == "legs" and CATALOG.get("Legs", cand).get("LegType") == "Tank":
-                            trial["booster"] = None
-                        elif s == "legs" and not trial.get("booster") and owned.get("booster"):
-                            trial["booster"] = owned["booster"][0]
-                        elif s == "booster" and CATALOG.get("Legs", current_build.get("legs")).get("LegType") == "Tank":
-                            continue
+                        if s == "legs":
+                            cand_is_tank = CATALOG.get("Legs", cand).get("LegType") == "Tank"
+                            locked_b = locked_clean.get("booster")
+                            if cand_is_tank:
+                                if locked_b and locked_b != "(NOTHING)":
+                                    continue
+                                trial["booster"] = None
+                            elif locked_b == "(NOTHING)":
+                                continue
+                            elif not trial.get("booster") or trial.get("booster") == "(NOTHING)":
+                                if locked_b:
+                                    trial["booster"] = locked_b
+                                elif avail_boosters:
+                                    trial["booster"] = avail_boosters[0]
+                                else:
+                                    continue
                         t_st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True)
                         if not t_st.get("valid"):
                             continue

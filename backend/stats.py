@@ -161,7 +161,8 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     is_melee = desc in melee_descs or "ConsecutiveHits" in u
 
     bullet_group = float(raw_atk[1]) if isinstance(raw_atk, list) else 1.0
-    rf = float(u["RapidFire"]) if u.get("RapidFire") else math.nan
+    raw_rf_for_recoil = float(u["RapidFire"]) if u.get("RapidFire") else 0.0
+    rf = raw_rf_for_recoil if raw_rf_for_recoil > 0.0 else math.nan
     lock_time = float(u["HomingLockTime"]) if u.get("HomingLockTime") else math.nan
     lock_delay = float(u["HomingLockDelay"]) if u.get("HomingLockDelay") else math.nan
     reload_time = float(u["ReloadTime"]) if u.get("ReloadTime") else math.nan
@@ -309,6 +310,11 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             chg_t_cached, chg_cool_cached = chg_t, cool_cycle
         elif is_melee:
             chg_cycle = max(2.8, cool_d + (1000.0 / max(cool_v, 100.0)))
+        elif chg_heat > 0.0 and cool_v > 0.0:
+            # 2-stage charge weapons (KRSV, WLT 011) omit ChargeTime; reuse stage-1 heat cool cycle and scale 0.8s fallback charge
+            cool_cycle = cool_d + (1000.0 / cool_v if chg_heat >= 1000.0 else chg_heat / cool_v)
+            chg_t_cached, chg_cool_cached = 0.8, cool_cycle
+            chg_cycle = max(2.0, chg_t_cached + cool_cycle)
         else:
             chg_cycle = max(2.0, 0.8 + (reload_time if not math.isnan(reload_time) and reload_time > 0.0 else 1.5))
         chg_atk_cached, chg_imp_cached, chg_acc_cached, chg_dh_cached = chg_atk, chg_imp, chg_acc, chg_dh
@@ -449,11 +455,12 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     )
     res["_recoil"] = float(u.get("Recoil") or 0.0)
     res["_rf_norm"] = 0.0 if math.isnan(rf) else rf
-    # Continuous recoil pressure (rapid-fire / dual-trigger weapons where Arm RecoilControl matters); one-shot guns reset between shots
+    # Continuous recoil pressure using per-bullet raw RapidFire (avoids undercounting burst/auto & cliffing HARRIS/DUCKETT).
     is_one_shot = (u.get("ReloadType") == "Single Shot") and (res["_rf_norm"] <= 0.0)
-    if not is_shield and not res["_is_melee"] and not res["_has_hard_stance"] and not is_one_shot and res["_recoil"] > 0:
-        eff_rate = min(8.0, res["_rf_norm"] if res["_rf_norm"] > 0 else 1.5)
-        res["_recoil_load"] = res["_recoil"] * eff_rate if (res["_wtype"] in ("Full-Auto", "Burst") or res["_rf_norm"] >= 2.2) else res["_recoil"] * 0.4
+    no_recoil_desc = desc in ("Flamethrower", "Explosive Thrower")
+    if not is_shield and not res["_is_melee"] and not res["_has_hard_stance"] and not is_one_shot and not no_recoil_desc and res["_recoil"] > 0:
+        eff_rate = min(8.0, raw_rf_for_recoil if raw_rf_for_recoil > 0.0 else 1.5)
+        res["_recoil_load"] = res["_recoil"] * eff_rate
     else:
         res["_recoil_load"] = 0.0
     res["_chg_en_delta"] = max(0.0, float(u.get("ChgENLoad") or 0.0) - float(u.get("ENLoad") or 0.0))
@@ -837,6 +844,8 @@ def compute_ac_stats(
     coral_weapon_count = 0
     has_burn = False
     has_shock = False
+    has_shao_wei = False
+    tracking_firearm_count = 0
     best_charge_direct_dps = 0.0
     syn_weighted = 0.0
     syn_w_sum = 0.0
@@ -904,6 +913,10 @@ def compute_ac_stats(
             en_spec_dps += u_dps
         if u.get("_is_coral"):
             coral_weapon_count += 1
+        if u["Name"] == "DF-GA-09 SHAO-WEI":
+            has_shao_wei = True
+        if not u.get("_is_melee") and not u.get("_is_homing") and u.get("Description") not in ("Flamethrower", "Explosive Thrower"):
+            tracking_firearm_count += 1
         eff_tag = u.get("_add_effect", "")
         if eff_tag == "ACS Failure":
             has_burn = True
@@ -1076,6 +1089,7 @@ def compute_ac_stats(
         "enSupplyEfficiency": round(en_supply_eff),
         "enChargeEnLoadPeak": round(max_chg_en_delta),
         "enChargeSupplyEff": round(en_charge_supply_eff),
+        "enRechargeDelay": round(en_recharge_delay, 2),
         "enRedlineDelay": round(en_redline_delay, 2),
         "fullRechargeTime": round(full_recharge, 2),
         "generatorType": gen.get("GeneratorType", ""),
@@ -1121,6 +1135,8 @@ def compute_ac_stats(
         "coralWeaponCount": coral_weapon_count,
         "hasBurn": has_burn,
         "hasShock": has_shock,
+        "hasShaoWei": has_shao_wei,
+        "trackingFirearmCount": tracking_firearm_count,
         "scanStandbyTime": round(float(head.get("ScanStandbyTime") or 0.0), 1),
         "systemRecovery": round(float(head.get("SystemRecovery") or 0.0)),
         "totalAmmoCost": total_ammo_cost,
@@ -1284,6 +1300,11 @@ def analyze_build(
             "severity": "tip",
             "text": f"Generator {build.get('generator')} has low EN Output, slowing recharge ({stats['enSupplyEfficiency']:,}) — consider a high Output Adj core (EPHEMERA, HAL 826, VE-40A).",
         })
+    elif not stats.get("enShortfall") and stats.get("enSupplyEfficiency", 0) < 2200:
+        issues.append({
+            "severity": "tip",
+            "text": f"Tight EN margin (Supply Efficiency {stats['enSupplyEfficiency']:,}, Full Recharge {stats['fullRechargeTime']:.2f}s) — freeing EN Load noticeably speeds recharge.",
+        })
     if stats.get("coreSupplyAdj", 100) < 80:
         delay_pen = 100 - int(stats["coreSupplyAdj"])
         issues.append({
@@ -1298,7 +1319,7 @@ def analyze_build(
     if build.get("generator") == "AG-J-098 JOSO":
         issues.append({
             "severity": "tip",
-            "text": "Generator JOSO is strictly outclassed by VE-20A (+580 EN Output for only +170 weight).",
+            "text": "Generator JOSO is outclassed by VE-20A on EN Output (+580), Capacity, Recharge, and EN Spec for only +170 weight (VE-20A has slower redline recovery).",
         })
     if stats.get("enChargeEnLoadPeak", 0) > 0 and stats.get("enChargeSupplyEff", 0) < 1500 and stats.get("enSupplyEfficiency", 0) >= 2000:
         issues.append({
@@ -1334,15 +1355,18 @@ def analyze_build(
                 "severity": "tip",
                 "text": "MULE's low Upward EN cost does not reduce Tetrapod hover EN drain (hover cost is fixed per leg).",
             })
-        elif b_name == "BC-0600 12345" and stats.get("totalWeight", 0) < 90000:
+        elif b_name == "BC-0600 12345" and stats.get("totalWeight", 0) < 93500:
             issues.append({
                 "severity": "tip",
-                "text": "Booster 12345 is tuned for ultra-heavy frames (Ideal Weight 97,000); P04/NGI 001 usually performs better below 90k.",
+                "text": "Booster 12345 is tuned for ultra-heavy frames (Ideal Weight 97,000); P04/NGI 001 usually performs better below ~93.5k.",
             })
 
     # Head Scan / System Recovery diagnostics
     scan_cd = float(stats.get("scanStandbyTime") or 0.0)
-    if scan_cd >= 10.0 and any(u["Name"] in ("EL-PW-01 TRUENO", "IB-C03W3: NGI 006", "Vvc-700LD") for u in offensive):
+    if scan_cd >= 10.0 and any(
+        float(u.get("HomingLockTime") or 0.0) >= 2.8 or u["Name"] in ("Vvc-700LD", "Vvc-70VPM")
+        for u in offensive
+    ):
         issues.append({
             "severity": "tip",
             "text": f"Head scan cooldown is slow ({scan_cd:.1f}s) with lock-on weapons — VE-44B or KASUAR/44Z (3.6s) enables faster re-locks behind cover.",
@@ -1356,7 +1380,7 @@ def analyze_build(
     if build.get("legs") == "KASUAR/42Z" and stats.get("totalLoad", 0) > stats.get("loadLimit", 1) * 0.92:
         issues.append({
             "severity": "tip",
-            "text": "KASUAR/42Z has the lowest leg Load Limit in the game — watch weapon weight closely.",
+            "text": "KASUAR/42Z has the lowest Reverse-Joint Load Limit (49,280, 2nd lowest overall) — watch weapon weight closely.",
         })
 
     # Arms <-> Melee / Recoil synergy
@@ -1392,19 +1416,20 @@ def analyze_build(
             "text": "DF-GA-09 SHAO-WEI saturates Recoil Control even on heavy arms — stop spending arm weight on recoil and prioritize defense or tracking (e.g., EPHEMERA).",
         })
 
-    if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45 and stats.get("primaryRangeBand") in ("mid", "long"):
+    if not stats.get("hasShaoWei") and stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45 and stats.get("primaryRangeBand") in ("mid", "long"):
         issues.append({
             "severity": "tip",
             "text": f"Sustained recoil exceeds Recoil Control ({stats['armsRecoilControl']}) on arms {build.get('arms')} — shots may spread at mid range.",
         })
 
-    non_melee_firearms = sum(1 for u in offensive if not u.get("_is_melee") and not u.get("_is_homing"))
+    non_melee_firearms = stats.get("trackingFirearmCount", 0)
     if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < LOW_FIREARM_SPEC_THRESHOLD and (
         stats.get("lungingMeleeCount", 0) == 0 or stats.get("primaryRangeBand") in ("mid", "long")
     ):
+        band_txt = "mid/long-range guns" if stats.get("primaryRangeBand") in ("mid", "long") else "direct-fire guns"
         issues.append({
             "severity": "warn",
-            "text": f"Arms {build.get('arms')} only have Firearm Spec {stats['armsFirearmSpec']} — weak Target Tracking for mid/long-range guns; consider arms with Firearm Spec ≥100.",
+            "text": f"Arms {build.get('arms')} only have Firearm Spec {stats['armsFirearmSpec']} — weak Target Tracking for {band_txt}; consider arms with Firearm Spec ≥100.",
         })
 
     # PvE hazards & stagger/punish balance
@@ -1450,17 +1475,22 @@ def analyze_build(
                 "text": "VE-61PSA needs 4s idle for max mitigation — Quick Boosting resets that 4s timer.",
             })
         elif sh["Name"] == "IB-C03W4: NGI 028":
+            dply_heat = int(sh.get("DplyHeatBuildup") or 450)
             if leg_type in ("Tetrapod", "Tank") and stats.get("chargeStanceCount", 0) >= 1:
                 issues.append({
                     "severity": "tip",
-                    "text": "Coral Shield (NGI 028) drops during charged shots on Tetrapod/Tank legs (stays up on Biped/RJ).",
+                    "text": f"Coral Shield (NGI 028) drops during charged shots on Tetrapod/Tank legs, and QB adds {dply_heat} re-deploy heat.",
                 })
             else:
                 strengths.append("Coral Shield (NGI 028) covers 360° and stays up during stance shots")
-        elif stats.get("meleeCount", 0) >= 1 or stats.get("hardStanceCount", 0) >= 1:
+                issues.append({
+                    "severity": "tip",
+                    "text": f"Coral Shield (NGI 028): Quick Boosting briefly drops and re-deploys the shield (+{dply_heat} heat).",
+                })
+        elif units[1]["Name"] != "(NOTHING)" or stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1:
             issues.append({
                 "severity": "tip",
-                "text": "Standard 180° shields drop when firing left-arm melee or right-arm stance/charged shots.",
+                "text": "Standard 180° shields drop when firing left-arm weapons (incl. melee) or right-arm stance/charged shots.",
             })
 
     # Specific missile/launcher caveats (Chrightt #8)
@@ -1483,7 +1513,7 @@ def analyze_build(
     if "BML-G1/P29CNT" in off_names:
         issues.append({
             "severity": "tip",
-            "text": "Container Missile (P29CNT) is manual-aim only with a 12s reload and 0 direct impact damage.",
+            "text": "Container Missile (P29CNT) is manual-aim only with a 12s reload (0 direct shell impact damage before sub-missiles deploy).",
         })
     if "EULE/60D" in off_names:
         issues.append({

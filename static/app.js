@@ -70,6 +70,7 @@ const STAT_ROWS = [
   ["enCapacity", "EN Capacity", true, 0],
   ["enOutput", "EN Output", true, 0],
   ["enSupplyEfficiency", "EN Supply Efficiency", true, 0],
+  ["enRechargeDelay", "EN Recharge Delay (s)", false, 2],
   ["enRedlineDelay", "EN Redline Delay (s)", false, 2],
   ["postRecoveryENSupply", "Post-Recovery EN Supply", true, 0],
   ["fullRechargeTime", "Full Recharge Time (s)", false, 2],
@@ -1401,7 +1402,7 @@ async function init() {
 
   // Auto-load local Steam save when present, fallback to Demo Chapter 1 (avoids noisy 404 on fresh machines)
   const loaded = state.meta.has_local_save ? await loadLocalSave() : null;
-  if (!loaded.ok) {
+  if (!loaded || !loaded.ok) {
     $("demoSelect").value = "chapter1";
     await loadDemo("chapter1");
     showToast("No Steam save found — switched to Demo mode.");
@@ -1426,5 +1427,6 @@ if (typeof module !== "undefined" && module.exports) {
     applySlotLock,
     excludePart,
     getSlotOptions,
+    init,
   };
 }

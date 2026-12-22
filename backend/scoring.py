@@ -247,10 +247,12 @@ def score_build(
         elif not is_tank and stats.get("meleeBoost", 0.0) < 280.0:
             adj -= 0.02
 
-    non_melee_firearms = max(
-        0,
-        stats["equippedUnitCount"] - stats.get("meleeCount", 0) - stats.get("homingWeaponCount", 0) - stats.get("shieldCount", 0),
-    )
+    non_melee_firearms = stats.get("trackingFirearmCount")
+    if non_melee_firearms is None:
+        non_melee_firearms = max(
+            0,
+            stats["equippedUnitCount"] - stats.get("meleeCount", 0) - stats.get("homingWeaponCount", 0) - stats.get("shieldCount", 0),
+        )
     if non_melee_firearms >= 1 and stats.get("armsFirearmSpec", 100) < LOW_FIREARM_SPEC_THRESHOLD:
         # Low Firearm Spec arms (BASHO 53, WRECKER 26) hurt tracking whenever ranged guns/lasers do the work
         if stats.get("primaryRangeBand") in ("mid", "long") or is_en_focused:
@@ -263,7 +265,7 @@ def score_build(
     if non_melee_firearms >= 1 and stats["rangeSynergy"] < 0.90:
         adj -= min(0.09, 0.06 * ((0.90 - stats["rangeSynergy"]) / 0.10))
 
-    if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
+    if not stats.get("hasShaoWei") and stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
         over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"]) - 1.0)
         adj -= 0.035 * over_ratio
 
@@ -497,7 +499,7 @@ def _explain_build(
         reasons.append(f"High Direct Hit burst ({stats['directDps']:.0f} DPS while staggered)")
 
     if stats["legType"] == "Tetrapod" and stats.get("hoverSpeed"):
-        reasons.append(f"Tetrapod Hover speed {stats['hoverSpeed']:.0f}, negates heavy Firing Stance")
+        reasons.append(f"Tetrapod Hover speed {stats['hoverSpeed']:.0f}, negates heavy Firing Stance while hovering")
     elif stats["legType"] == "Tank":
         reasons.append(f"Tank legs AP {stats['ap']:,} / Stability {stats['attitudeStability']}, fires heavy weapons without stance lock")
     elif stats["boostSpeed"] >= 340:
