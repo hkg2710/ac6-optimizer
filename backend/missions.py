@@ -49,6 +49,9 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
         "base_reward": mission.get("base_reward"),
         "s_rank_threshold": mission.get("s_rank_threshold"),
         "max_clear_time": mission.get("max_clear_time"),
+        "infinite_en": bool(mission.get("infinite_en")),
+        "preset_ac": mission.get("preset_ac"),
+        "stealth_enemies": bool(mission.get("stealth_enemies")),
     }
 
 

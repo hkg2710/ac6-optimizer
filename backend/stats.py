@@ -38,7 +38,18 @@ SINGLE_BULLET_RAPID_FIRE_UNITS = {
 ORBIT_SALVOS_PER_OVERHEAT = 6
 
 AKIMBO_PISTOL_DESCS = ("Handgun", "Burst Handgun")
-AKIMBO_PAIR_DESCS = ("Shotgun", "Machine Gun", "Burst Machine Gun")
+AKIMBO_PAIR_DESCS = ("Shotgun", "Machine Gun", "Burst Machine Gun", "HEAVY MACHINE GUN")
+NON_TRACKING_DESCS = frozenset({
+    "Flamethrower",
+    "Explosive Thrower",
+    "Laser Turret",
+    "Jamming Bomb Launcher",
+    "Napalm Bomb Launcher",
+    "Pulse Shield Launcher",
+    "Stun Bomb Launcher",
+})
+ORBIT_DESCS = frozenset({"Laser Orbit", "Bullet Orbit"})
+RECOIL_WARN_FACTOR = 0.85
 LOW_FIREARM_SPEC_THRESHOLD = 80
 
 BOOST_BP = [(4.0, 1.0), (6.25, 0.925), (7.5, 0.85), (8.0, 0.775), (12.0, 0.65)]
@@ -248,7 +259,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         elif desc == "Active Homing Missile Launcher":
             pve_hit_factor = 0.72
         elif desc == "Cluster Missile Launcher":
-            pve_hit_factor = 0.75
+            pve_hit_factor = 0.50
         if pve_hit_factor != 1.0:
             dps *= pve_hit_factor
             ips *= pve_hit_factor
@@ -283,20 +294,29 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     chg_direct_dps = 0.0
     chg_t_cached = 0.0
     chg_cool_cached = 0.0
+    chg_lock_cached = 0.0
+    chg_lock_delay_cached = 0.0
     chg_atk_cached = 0.0
     chg_imp_cached = 0.0
     chg_acc_cached = 0.0
     chg_dh_cached = dh_adj
     has_good_charge = False
     if not is_shield and u.get("ChgAttackPower") is not None:
-        chg_atk = _resolve_val(u.get("ChgAttackPower"))
+        raw_chg_atk = u.get("ChgAttackPower")
+        chg_group = float(raw_chg_atk[1]) if isinstance(raw_chg_atk, list) else 1.0
+        chg_atk = _resolve_val(raw_chg_atk)
         chg_imp = _resolve_val(u.get("ChgImpact"))
         chg_acc = _resolve_val(u.get("ChgAccumImpact"))
         chg_dh = float(u.get("ChgDirectHitAdjustment") or dh_adj)
         chg_t = float(u.get("ChargeTime") or 0.0)
         chg_heat = float(u.get("ChgHeatBuildup") or 0.0)
+        # shortcut: VP-66LH lists 6-shot ChgAttackPower with single-shot heat (90); verify per-bolt vs per-burst in-game.
+        if u.get("ReloadType") == "Overheat" and chg_group > 1.0 and 0.0 < chg_heat < 1000.0:
+            chg_heat *= chg_group
         cool_v = float(u.get("Cooling") or 0.0)
         cool_d = float(u.get("CoolingDelay") or 0.0)
+        h_lock = (0.0 if math.isnan(lock_time) else lock_time) if u.get("WeaponType") == "Homing" else 0.0
+        h_delay = (0.0 if math.isnan(lock_delay) else lock_delay) if u.get("WeaponType") == "Homing" else 0.0
         if chg_t > 0.0:
             if chg_heat >= 1000.0 and cat_rto > 0.0:
                 cool_cycle = cat_rto
@@ -306,8 +326,9 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
                 cool_cycle = reload_time
             else:
                 cool_cycle = 1.0
-            chg_cycle = chg_t + cool_cycle
+            chg_cycle = chg_t + cool_cycle + h_lock + h_delay
             chg_t_cached, chg_cool_cached = chg_t, cool_cycle
+            chg_lock_cached, chg_lock_delay_cached = h_lock, h_delay
         elif is_melee:
             chg_cycle = max(2.8, cool_d + (1000.0 / max(cool_v, 100.0)))
         elif chg_heat > 0.0 and cool_v > 0.0:
@@ -358,6 +379,8 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_chg_direct_dps"] = chg_direct_dps
     res["_chg_time"] = chg_t_cached
     res["_chg_cool_cycle"] = chg_cool_cached
+    res["_chg_lock_time"] = chg_lock_cached
+    res["_chg_lock_delay"] = chg_lock_delay_cached
     res["_chg_atk"] = chg_atk_cached
     res["_chg_imp"] = chg_imp_cached
     res["_chg_acc"] = chg_acc_cached
@@ -443,7 +466,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         res["_range_band"] = "melee"
     elif res["_is_homing"]:
         res["_range_band"] = "missile"
-    elif desc in ("Explosive Thrower", "Flamethrower") or (0.0 < res["_range"] < 130.0):
+    elif desc in ("Explosive Thrower", "Flamethrower", "Diffuse Laser Cannon") or (0.0 < res["_range"] < 130.0):
         res["_range_band"] = "close"
     elif res["_range"] >= 260.0:
         res["_range_band"] = "long"
@@ -453,17 +476,26 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         0.65 * float(u.get("DamageMitigation") or 0.0) + 0.35 * float(u.get("IGDamageMitigation") or 0.0)
         if is_shield else 0.0
     )
+    if is_shield:
+        held_eff = 0.65 * float(u.get("DamageMitigation") or 0.0) + 0.35 * float(u.get("ImpactDampening") or 0.0)
+        ig_eff = 0.65 * float(u.get("IGDamageMitigation") or 0.0) + 0.35 * float(u.get("IGImpactDampening") or 0.0)
+        dur_bonus = min(10.0, float(u.get("IGDuration") or 0.0) * 5.0)
+        cool_bonus = (float(u.get("Cooling") or 100.0) - 100.0) * 0.08
+        res["_shield_score"] = max(0.0, 0.50 * held_eff + 0.50 * ig_eff + dur_bonus + cool_bonus)
+    else:
+        res["_shield_score"] = 0.0
     res["_recoil"] = float(u.get("Recoil") or 0.0)
     res["_rf_norm"] = 0.0 if math.isnan(rf) else rf
     # Continuous recoil pressure using per-bullet raw RapidFire (avoids undercounting burst/auto & cliffing HARRIS/DUCKETT).
     is_one_shot = (u.get("ReloadType") == "Single Shot") and (res["_rf_norm"] <= 0.0)
     no_recoil_desc = desc in ("Flamethrower", "Explosive Thrower")
     if not is_shield and not res["_is_melee"] and not res["_has_hard_stance"] and not is_one_shot and not no_recoil_desc and res["_recoil"] > 0:
-        eff_rate = min(8.0, raw_rf_for_recoil if raw_rf_for_recoil > 0.0 else 1.5)
+        eff_rate = min(12.0, raw_rf_for_recoil if raw_rf_for_recoil > 0.0 else 1.5)
         res["_recoil_load"] = res["_recoil"] * eff_rate
     else:
         res["_recoil_load"] = 0.0
     res["_chg_en_delta"] = max(0.0, float(u.get("ChgENLoad") or 0.0) - float(u.get("ENLoad") or 0.0))
+    res["_chg_ideal_range"] = float(u.get("ChgIdealRange") or 0.0)
     res["_is_coral"] = res["_atk_type"] == "Coral"
     res["_add_effect"] = u.get("AdditionalEffect") or ""
     res["_pa_interference"] = float(u.get("PAInterference") or 0.0)
@@ -592,10 +624,10 @@ def _fcs_range_warning(
     """Return a warning if the FCS lacks assist for the build's non-homing, non-melee firearms."""
     if not fcs or not offensive:
         return None
-    # Flamethrowers (Bad Cook) do not rely on red-reticle tracking
+    # Non-tracking utility/thrower/turret/jammer weapons do not rely on red-reticle FCS assist
     non_homing = [
         u for u in offensive
-        if not u.get("_is_homing") and not u.get("_is_melee") and u.get("Description") != "Flamethrower"
+        if not u.get("_is_homing") and not u.get("_is_melee") and u.get("Description") not in NON_TRACKING_DESCS
     ]
     if not non_homing:
         return None
@@ -617,10 +649,12 @@ def _fcs_range_warning(
     ):
         return None
     if avg_rng < 130 and fcs["CloseRangeAssist"] < 55:
-        recs = _format_fcs_recs(
-            [("IA-C01F: OCELLUS", "OCELLUS"), ("FC-006 ABBOT", "ABBOT"), ("FC-008 TALBOT", "TALBOT")],
-            owned_fcs,
+        close_recs = (
+            [("FC-006 ABBOT", "ABBOT"), ("FC-008 TALBOT", "TALBOT"), ("IA-C01F: OCELLUS", "OCELLUS")]
+            if any(u.get("_is_homing") for u in offensive)
+            else [("IA-C01F: OCELLUS", "OCELLUS"), ("FC-006 ABBOT", "ABBOT"), ("FC-008 TALBOT", "TALBOT")]
         )
+        recs = _format_fcs_recs(close_recs, owned_fcs)
         return f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider {recs}."
     if 130 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
         recs = _format_fcs_recs(
@@ -651,6 +685,8 @@ def _compute_range_synergy(
         return 0.82 + 0.002 * fcs["MediumRangeAssist"], 0.85
     if u.get("_is_melee"):
         return 0.8 + 0.002 * fcs["CloseRangeAssist"], 0.85
+    if u.get("Description") in NON_TRACKING_DESCS:
+        return 0.88, 0.45
     rng = u.get("_range", 200.0)
     if rng < 130:
         assist = fcs["CloseRangeAssist"]
@@ -748,8 +784,9 @@ def compute_ac_stats(
     )
     eff_ap_avg = (eff_ap_k + eff_ap_e + eff_ap_x) / 3.0
 
-    # Slight durability bonus for equipped shield
+    # Slight durability bonus for equipped shield (legacy shieldMitigation kept intact; shieldScore blends IG/impact/duration)
     shield_bonus = sum(u.get("_damage_mit", 0.0) for u in units if u.get("_is_shield"))
+    shield_score = sum(u.get("_shield_score", 0.0) for u in units if u.get("_is_shield"))
     att_stability = head["AttitudeStability"] + core["AttitudeStability"] + legs["AttitudeStability"]
     att_recovery = 100.0 * piecewise_linear(
         total_weight / 10000.0,
@@ -915,7 +952,7 @@ def compute_ac_stats(
             coral_weapon_count += 1
         if u["Name"] == "DF-GA-09 SHAO-WEI":
             has_shao_wei = True
-        if not u.get("_is_melee") and not u.get("_is_homing") and u.get("Description") not in ("Flamethrower", "Explosive Thrower"):
+        if u.get("Description") not in NON_TRACKING_DESCS and u.get("Description") not in ORBIT_DESCS and not u.get("_is_melee") and not u.get("_is_homing"):
             tracking_firearm_count += 1
         eff_tag = u.get("_add_effect", "")
         if eff_tag == "ACS Failure":
@@ -925,11 +962,13 @@ def compute_ac_stats(
         chg_delta = u.get("_chg_en_delta", 0.0)
         if chg_delta > max_chg_en_delta:
             max_chg_en_delta = chg_delta
-        # Generator-adjusted charge-mode direct DPS (ChargeTime scales with EN Firearm Spec)
+        # Generator-adjusted charge-mode direct DPS (ChargeTime scales with EN Firearm Spec; homing lock scales with MLC)
         u_chg_direct = u.get("_chg_direct_dps", 0.0)
         u_chg_acc = u.get("_chg_acc_ips", 0.0)
-        if u.get("_is_en_weapon") and u.get("_chg_time", 0.0) > 0.0:
-            en_chg_cycle = u["_chg_time"] * en_spec_time_mult + u.get("_chg_cool_cycle", 0.0)
+        chg_lock_eff = u.get("_chg_lock_time", 0.0) * ml_lock_mult + u.get("_chg_lock_delay", 0.0)
+        if u.get("_chg_time", 0.0) > 0.0 and (u.get("_is_en_weapon") or u.get("_chg_lock_time", 0.0) > 0.0):
+            eff_chg_t = u["_chg_time"] * (en_spec_time_mult if u.get("_is_en_weapon") else 1.0)
+            en_chg_cycle = eff_chg_t + u.get("_chg_cool_cycle", 0.0) + chg_lock_eff
             if en_chg_cycle > 0.0:
                 hf = u.get("_pve_hit_factor", 1.0)
                 u_chg_direct = (u["_chg_atk"] / en_chg_cycle) * (u["_chg_dh"] / 100.0) * dmg_mult * dh_os_mult * hf
@@ -1070,6 +1109,7 @@ def compute_ac_stats(
         "attitudeStability": round(att_stability),
         "attitudeRecovery": round(att_recovery, 1),
         "shieldMitigation": round(shield_bonus, 1),
+        "shieldScore": round(shield_score, 1),
         "boostSpeed": round(boost_speed, 1),
         "qbSpeed": round(qb_speed, 1),
         "qbReloadTime": round(qb_reload, 2),
@@ -1082,7 +1122,11 @@ def compute_ac_stats(
         "abENConsumption": round(ab_en),
         "maxABDuration": round(max_ab_duration, 1),
         "upwardSpeed": round(upward_speed, 1),
+        "upwardENConsumption": round(float(src.get("UpwardENConsumption") or 0.0)),
         "meleeBoost": round(melee_boost, 1),
+        "meleeAtkENConsump": round(float(booster.get("MeleeAtkENConsump") or 0.0)) if not is_tank else 0,
+        "jumpHeight": round(float(legs.get("JumpHeight") or 0.0)),
+        "jumpDistance": round(float(legs.get("JumpDistance") or 0.0)),
         "enCapacity": round(en_capacity),
         "enOutput": round(en_output),
         "enLoad": round(total_en_load),
@@ -1138,7 +1182,10 @@ def compute_ac_stats(
         "hasShaoWei": has_shao_wei,
         "trackingFirearmCount": tracking_firearm_count,
         "scanStandbyTime": round(float(head.get("ScanStandbyTime") or 0.0), 1),
+        "scanDistance": round(float(head.get("ScanDistance") or 0.0)),
+        "scanEffectDuration": round(float(head.get("ScanEffectDuration") or 0.0), 1),
         "systemRecovery": round(float(head.get("SystemRecovery") or 0.0)),
+        "chgIdealRangeMax": round(max((u.get("_chg_ideal_range", 0.0) for u in offensive_units), default=0.0)),
         "totalAmmoCost": total_ammo_cost,
         "hasStaggerPunishCombo": has_stagger_setup and has_burst_punish,
         "hardStanceCount": hard_stance_count,
@@ -1272,6 +1319,8 @@ def analyze_build(
             })
 
     # Energy weapon <-> Generator synergy
+    infinite_en = bool((mission or {}).get("infinite_en"))
+    off_names = {u["Name"] for u in offensive}
     if stats.get("enWeaponRatio", 0.0) >= 0.45:
         if stats.get("enFirearmSpec", 100) >= 120:
             bonus_pct = round((stats["enFirearmSpec"] - 100) * 0.5)
@@ -1281,36 +1330,70 @@ def analyze_build(
                 "severity": "warn",
                 "text": f"Heavy Energy weapon use ({int(stats['enWeaponRatio']*100)}% DPS), but Generator {build.get('generator')} only has EN Firearm Spec {stats['enFirearmSpec']} — switch to VE-20B/VE-20C for a huge damage boost.",
             })
-
-    # Core <-> Generator / Booster synergy
-    if gen_type == "Coral":
-        if stats.get("coreSupplyAdj", 100) >= 106:
-            strengths.append(f"Core {build.get('core')} (Supply Adj {stats['coreSupplyAdj']}) shortens redline recharge on Coral Generator")
+    elif stats.get("enFirearmSpec", 100) >= 120 and stats.get("enWeaponRatio", 0.0) < 0.15:
+        if stats.get("coralWeaponCount", 0) >= 1 and stats.get("enWeaponRatio", 0.0) == 0.0:
+            issues.append({
+                "severity": "tip",
+                "text": f"Generator {build.get('generator')} (EN Spec {stats['enFirearmSpec']}) does NOT boost Coral weapons — a Combustion/Coral generator frees EN Output & Capacity.",
+            })
         else:
             issues.append({
                 "severity": "tip",
-                "text": "Coral Generators recover slowly unless redlined — pair with a high Supply Adj core (MAIN DISH, LAMMERGEIER/40F, HAL 826) for smoother EN flow.",
+                "text": f"Generator {build.get('generator')} (EN Spec {stats['enFirearmSpec']}) barely benefits this loadout — a Combustion/Coral generator gives better EN flow.",
             })
-    elif (
-        stats.get("enFirearmSpec", 100) >= 125
-        and stats.get("enSupplyEfficiency", 0) < 2500
-        and build.get("core") not in ("IA-C01C: EPHEMERA", "IB-C03C: HAL 826", "VE-40A")
+    elif (stats.get("enFirearmSpec", 100) < 95 and stats.get("enWeaponRatio", 0.0) > 0.0) or (
+        "IA-C01W2: MOONLIGHT" in off_names and stats.get("enFirearmSpec", 100) < 100
     ):
+        pen_pct = round((100 - stats["enFirearmSpec"]) * 0.5)
         issues.append({
             "severity": "tip",
-            "text": f"Generator {build.get('generator')} has low EN Output, slowing recharge ({stats['enSupplyEfficiency']:,}) — consider a high Output Adj core (EPHEMERA, HAL 826, VE-40A).",
+            "text": f"Generator {build.get('generator')} (EN Spec {stats['enFirearmSpec']}) cuts Energy firearm damage by -{pen_pct}% and slows charge (affects MOONLIGHT/EN guns).",
         })
-    elif not stats.get("enShortfall") and stats.get("enSupplyEfficiency", 0) < 2200:
-        issues.append({
-            "severity": "tip",
-            "text": f"Tight EN margin (Supply Efficiency {stats['enSupplyEfficiency']:,}, Full Recharge {stats['fullRechargeTime']:.2f}s) — freeing EN Load noticeably speeds recharge.",
-        })
-    if stats.get("coreSupplyAdj", 100) < 80:
-        delay_pen = 100 - int(stats["coreSupplyAdj"])
-        issues.append({
-            "severity": "tip",
-            "text": f"Core {build.get('core')} has very low Generator Supply Adj ({stats['coreSupplyAdj']}) — EN recharge delay is +{delay_pen}% slower.",
-        })
+
+    # Core <-> Generator / Booster synergy (skip regen tips on Infinite-EN missions like M43)
+    if not infinite_en:
+        if gen_type == "Coral":
+            if stats.get("coreSupplyAdj", 100) >= 106:
+                strengths.append(f"Core {build.get('core')} (Supply Adj {stats['coreSupplyAdj']}) shortens redline recharge on Coral Generator")
+            else:
+                issues.append({
+                    "severity": "tip",
+                    "text": "Coral Generators recover slowly unless redlined — pair with a high Supply Adj core (MAIN DISH, LAMMERGEIER/40F, HAL 826) for smoother EN flow.",
+                })
+        elif (
+            stats.get("enFirearmSpec", 100) >= 125
+            and stats.get("enSupplyEfficiency", 0) < 2500
+            and build.get("core") not in ("IA-C01C: EPHEMERA", "IB-C03C: HAL 826", "VE-40A")
+        ):
+            issues.append({
+                "severity": "tip",
+                "text": f"Generator {build.get('generator')} has low EN Output, slowing recharge ({stats['enSupplyEfficiency']:,}) — consider a high Output Adj core (EPHEMERA, HAL 826, VE-40A).",
+            })
+        elif not stats.get("enShortfall") and stats.get("enSupplyEfficiency", 0) < 2200:
+            issues.append({
+                "severity": "tip",
+                "text": f"Tight EN margin (Supply Efficiency {stats['enSupplyEfficiency']:,}, Full Recharge {stats['fullRechargeTime']:.2f}s) — freeing EN Load noticeably speeds recharge.",
+            })
+        if stats.get("coreSupplyAdj", 100) < 80:
+            delay_pen = 100 - int(stats["coreSupplyAdj"])
+            extra = " and Booster Efficiency Adj 76 (+24% QB EN cost)" if build.get("core") == "DF-BD-08 TIAN-QIANG" else ""
+            issues.append({
+                "severity": "tip",
+                "text": f"Core {build.get('core')} has very low Generator Supply Adj ({stats['coreSupplyAdj']}) — EN recharge delay is +{delay_pen}% slower{extra}.",
+            })
+        if build.get("generator") == "AG-T-005 HOKUSHI" and stats.get("enRedlineDelay", 0.0) >= 2.3:
+            issues.append({
+                "severity": "tip",
+                "text": f"HOKUSHI recovers fast when not empty ({stats['enRechargeDelay']:.2f}s) but redlines slowly ({stats['enRedlineDelay']:.2f}s) — avoid draining to zero.",
+            })
+        if stats.get("enChargeEnLoadPeak", 0) > 0:
+            chg_eff = stats.get("enChargeSupplyEff", 9999)
+            base_eff = max(1, stats.get("enSupplyEfficiency", 1))
+            if chg_eff <= 100 or (chg_eff < 2200 and chg_eff < base_eff * 0.85) or chg_eff < base_eff * 0.65:
+                issues.append({
+                    "severity": "tip",
+                    "text": f"Holding weapon charge adds +{stats['enChargeEnLoadPeak']} EN Load, dropping Supply Efficiency to {chg_eff:,} while charging.",
+                })
     if build.get("core") == "CC-2000 ORBITER":
         issues.append({
             "severity": "tip",
@@ -1320,11 +1403,6 @@ def analyze_build(
         issues.append({
             "severity": "tip",
             "text": "Generator JOSO is outclassed by VE-20A on EN Output (+580), Capacity, Recharge, and EN Spec for only +170 weight (VE-20A has slower redline recovery).",
-        })
-    if stats.get("enChargeEnLoadPeak", 0) > 0 and stats.get("enChargeSupplyEff", 0) < 1500 and stats.get("enSupplyEfficiency", 0) >= 2000:
-        issues.append({
-            "severity": "tip",
-            "text": f"Holding weapon charge adds +{stats['enChargeEnLoadPeak']} EN Load, dropping Supply Efficiency to {stats['enChargeSupplyEff']:,} while charging.",
         })
 
     # Booster traps & QB Reload Ideal Weight (non-Tank only)
@@ -1363,13 +1441,15 @@ def analyze_build(
 
     # Head Scan / System Recovery diagnostics
     scan_cd = float(stats.get("scanStandbyTime") or 0.0)
-    if scan_cd >= 10.0 and any(
+    needs_fast_scan = bool((mission or {}).get("stealth_enemies")) or any(
         float(u.get("HomingLockTime") or 0.0) >= 2.8 or u["Name"] in ("Vvc-700LD", "Vvc-70VPM")
         for u in offensive
-    ):
+    )
+    if scan_cd >= 10.0 and needs_fast_scan:
+        why = "against stealth enemies" if (mission or {}).get("stealth_enemies") else "with lock-on weapons"
         issues.append({
             "severity": "tip",
-            "text": f"Head scan cooldown is slow ({scan_cd:.1f}s) with lock-on weapons — VE-44B or KASUAR/44Z (3.6s) enables faster re-locks behind cover.",
+            "text": f"Head scan cooldown is slow ({scan_cd:.1f}s) {why} — VE-44B (4.8s) or KASUAR/44Z (3.6s) enables faster re-locks.",
         })
     sys_rec = float(stats.get("systemRecovery") or 100.0)
     if sys_rec > 0 and sys_rec < 85.0:
@@ -1410,16 +1490,22 @@ def analyze_build(
             "text": "Note: TAI-YANG-SHOU (Explosive Thrower) does NOT scale with Arms Melee Spec.",
         })
 
-    if any(u["Name"] == "DF-GA-09 SHAO-WEI" for u in offensive) and stats.get("armsRecoilControl", 100) >= 135:
+    if any(u["Name"] == "DF-GA-09 SHAO-WEI" for u in offensive):
         issues.append({
             "severity": "tip",
-            "text": "DF-GA-09 SHAO-WEI saturates Recoil Control even on heavy arms — stop spending arm weight on recoil and prioritize defense or tracking (e.g., EPHEMERA).",
+            "text": "DF-GA-09 SHAO-WEI pauses firing during QB, melee, and AB startup.",
         })
+        if stats.get("armsRecoilControl", 100) >= 135:
+            issues.append({
+                "severity": "tip",
+                "text": "DF-GA-09 SHAO-WEI saturates Recoil Control even on heavy arms — stop spending arm weight on recoil and prioritize defense or tracking (e.g., EPHEMERA).",
+            })
 
-    if not stats.get("hasShaoWei") and stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45 and stats.get("primaryRangeBand") in ("mid", "long"):
+    if not stats.get("hasShaoWei") and stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * RECOIL_WARN_FACTOR:
+        spread_where = "at mid/long range" if stats.get("primaryRangeBand") in ("mid", "long") else "under sustained fire past ~60m"
         issues.append({
             "severity": "tip",
-            "text": f"Sustained recoil exceeds Recoil Control ({stats['armsRecoilControl']}) on arms {build.get('arms')} — shots may spread at mid range.",
+            "text": f"Sustained recoil exceeds Recoil Control ({stats['armsRecoilControl']}) on arms {build.get('arms')} — shots may spread {spread_where}.",
         })
 
     non_melee_firearms = stats.get("trackingFirearmCount", 0)
@@ -1487,14 +1573,33 @@ def analyze_build(
                     "severity": "tip",
                     "text": f"Coral Shield (NGI 028): Quick Boosting briefly drops and re-deploys the shield (+{dply_heat} heat).",
                 })
-        elif units[1]["Name"] != "(NOTHING)" or stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1:
+        elif units[1]["Name"] != "(NOTHING)" or units[0].get("_has_hard_stance") or units[0].get("_has_charge_stance"):
             issues.append({
                 "severity": "tip",
                 "text": "Standard 180° shields drop when firing left-arm weapons (incl. melee) or right-arm stance/charged shots.",
             })
+        if sh["Name"] == "SI-24: SU-Q5":
+            issues.append({
+                "severity": "tip",
+                "text": "SI-24: SU-Q5 has the slowest shield cooling (88) — high overheat risk if staggered while guarding.",
+            })
+        if stats.get("expansion") in ("PULSE ARMOR", "TERMINAL ARMOR"):
+            issues.append({
+                "severity": "tip",
+                "text": "Shields do NOT stack with Pulse Armor or Terminal Armor.",
+            })
+        if sh["Name"] != "IB-C03W4: NGI 028":
+            issues.append({
+                "severity": "tip",
+                "text": "Standard 180° shields take extra accumulative impact against high-PA pulse weapons.",
+            })
 
-    # Specific missile/launcher caveats (Chrightt #8)
-    off_names = {u["Name"] for u in offensive}
+    # Specific missile/launcher caveats (Chrightt #8/#23/#24)
+    if any(u.get("Description") in ORBIT_DESCS for u in offensive):
+        issues.append({
+            "severity": "tip",
+            "text": "Deployable Orbits (ORBT/HUXLEY) auto-retract on any stagger or kick, forfeiting remaining salvos.",
+        })
     if "Vvc-706PM" in off_names:
         issues.append({
             "severity": "tip",

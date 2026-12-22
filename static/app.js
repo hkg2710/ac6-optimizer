@@ -58,8 +58,11 @@ const STAT_ROWS = [
   ["defExplosive", "Anti-Explosive Defense", true, 0],
   ["attitudeStability", "Attitude Stability", true, 0],
   ["attitudeRecovery", "Attitude Recovery", true, 1],
+  ["shieldMitigation", "Shield Mitigation", true, 1],
   ["boostSpeed", "Boost Speed", true, 1],
+  ["hoverSpeed", "Tetrapod Hover Speed", true, 1],
   ["qbSpeed", "QB Speed", true, 1],
+  ["qbJetDuration", "QB Jet Duration (s)", true, 2],
   ["qbReloadTime", "QB Reload Time (s)", false, 2],
   ["qbENConsumption", "QB EN Consumption", false, 0],
   ["maxConsecQB", "Max Consecutive QB", true, 0],
@@ -67,19 +70,33 @@ const STAT_ROWS = [
   ["abENConsumption", "AB EN Consumption / s", false, 0],
   ["maxABDuration", "Max Assault Boost (s)", true, 1],
   ["upwardSpeed", "Upward Speed", true, 1],
+  ["upwardENConsumption", "Upward EN / s", false, 0],
+  ["meleeBoost", "Melee Thrust Speed", true, 1],
+  ["meleeAtkENConsump", "Melee Attack EN", false, 0],
+  ["jumpHeight", "Jump Height", true, 0],
+  ["jumpDistance", "Jump Distance", true, 0],
   ["enCapacity", "EN Capacity", true, 0],
   ["enOutput", "EN Output", true, 0],
   ["enSupplyEfficiency", "EN Supply Efficiency", true, 0],
+  ["enChargeSupplyEff", "EN Supply Eff (1 Charge)", true, 0],
   ["enRechargeDelay", "EN Recharge Delay (s)", false, 2],
   ["enRedlineDelay", "EN Redline Delay (s)", false, 2],
   ["postRecoveryENSupply", "Post-Recovery EN Supply", true, 0],
   ["fullRechargeTime", "Full Recharge Time (s)", false, 2],
+  ["enFirearmSpec", "EN Firearm Spec", true, 0],
+  ["armsMeleeSpec", "Arms Melee Spec", true, 0],
+  ["armsFirearmSpec", "Arms Firearm Spec", true, 0],
+  ["armsRecoilControl", "Arms Recoil Control", true, 0],
+  ["recoilLoad", "Sustained Recoil Load", false, 1],
   ["dps", "Sustained DPS", true, 1],
   ["directDps", "Direct Hit DPS", true, 1],
   ["impactPerSec", "Impact / s", true, 1],
   ["accImpactPerSec", "Acc. Impact / s (Stagger)", true, 1],
   ["targetTracking", "Target Tracking", true, 1],
   ["fcsAvg", "FCS Avg Assist", true, 1],
+  ["scanDistance", "Scan Distance (m)", true, 0],
+  ["scanEffectDuration", "Scan Duration (s)", true, 1],
+  ["totalAmmoCost", "Max Reserve Ammo Cost", false, 0],
 ];
 
 const state = {
@@ -849,6 +866,7 @@ function renderResults() {
     card.className = "build-card" + (idx === state.selectedRank ? " selected" : "");
     const titleLabel = b.archetype_label ? `${b.archetype_label} (${st.legType})` : (st.legType || "AC");
     const hoverNote = st.hoverSpeed ? ` • Hover ${fmt(st.hoverSpeed, 0)}` : "";
+    const dwNote = st.isDeadweight ? ` • ⚠ Deadweight` : "";
     card.innerHTML = `
       <div class="build-card-head">
         <span class="rank-badge">#${b.rank} • ${escapeHtml(titleLabel)}</span>
@@ -865,7 +883,7 @@ function renderResults() {
         <strong>L:</strong> ${escapeHtml(b.build.leftArm)} / ${escapeHtml(b.build.leftBack)}
       </div>
       <div class="card-frame">
-        ${escapeHtml(st.weightClass || "")} (${fmt(st.totalWeight)})${escapeHtml(hoverNote)}<br/>
+        ${escapeHtml(st.weightClass || "")} (${fmt(st.totalWeight)})${escapeHtml(hoverNote)}${escapeHtml(dwNote)}<br/>
         ${escapeHtml(b.build.head)} • ${escapeHtml(b.build.core)} • ${escapeHtml(b.build.arms)} • ${escapeHtml(b.build.legs)}<br/>
         FCS: ${escapeHtml(b.build.fcs)} • Gen: ${escapeHtml(b.build.generator)}${st.legType === "Tank" ? "" : ` • Bst: ${escapeHtml(b.build.booster)}`}
       </div>
@@ -885,10 +903,15 @@ function renderResults() {
 
 function formatBuildMarkdown(chosen) {
   const st = chosen.stats || {};
+  const extra = [];
+  if (st.hoverSpeed) extra.push(`**Hover:** ${fmt(st.hoverSpeed, 1)}`);
+  if (st.enChargeEnLoadPeak > 0) extra.push(`**Charge EN Eff:** ${fmt(st.enChargeSupplyEff)}`);
+  if (st.bestChargeDirectDps > 0) extra.push(`**Best Chg D.DPS:** ${fmt(st.bestChargeDirectDps, 1)}`);
+  if (st.totalAmmoCost > 0) extra.push(`**Max Ammo Cost:** ${fmt(st.totalAmmoCost)} COAM`);
   const lines = [
     `## AC6 Build #${chosen.rank} — ${chosen.archetype_label || st.legType || "AC"} (Score ${fmt(chosen.score, 1)})`,
     `- **AP:** ${fmt(st.ap)} | **Speed:** ${fmt(st.boostSpeed, 1)} | **Direct DPS:** ${fmt(st.directDps, 1)} | **Acc. Impact/s:** ${fmt(st.accImpactPerSec, 1)} | **EN Eff:** ${fmt(st.enSupplyEfficiency)}`,
-    `- **Weight:** ${fmt(st.totalWeight)} (${st.weightClass || ""}) | **Legs:** ${st.legType || ""}`,
+    `- **Weight:** ${fmt(st.totalWeight)} (${st.weightClass || ""}) | **Legs:** ${st.legType || ""}${extra.length ? " | " + extra.join(" | ") : ""}`,
     "",
     ...ALL_SLOTS.map((s) => `- **${SLOT_LABELS[s]}:** ${chosen.build[s] || "(NOTHING)"}`),
   ];

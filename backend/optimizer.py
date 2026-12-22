@@ -27,6 +27,8 @@ from .stats import (
     CATALOG,
     FRAME_SLOTS,
     INNER_SLOTS,
+    NON_TRACKING_DESCS,
+    ORBIT_DESCS,
     SLOT_TO_KIND,
     UNIT_SLOTS,
     analyze_build,
@@ -585,7 +587,10 @@ def _weapon_profile(weapons: tuple[str, str, str, str]) -> dict[str, Any]:
         "w_mid": w_mid,
         "w_long": w_long,
         "w_msl": w_msl,
-        "pure_missile_or_flame": all(u.get("_is_homing") or u["Name"] == "WB-0000 BAD COOK" for u in off) if off else False,
+        "pure_missile_or_flame": all(
+            u.get("_is_homing") or u.get("Description") in NON_TRACKING_DESCS or u.get("Description") in ORBIT_DESCS
+            for u in off
+        ) if off else False,
     }
 
 
@@ -1120,12 +1125,16 @@ def _mission_required_info(
 ) -> tuple[list[str], list[str]]:
     if not mission:
         return [], []
+    warnings: list[str] = []
+    if mission.get("preset_ac"):
+        warnings.append(
+            f"Mission {mission['name']} locks you into the preset {mission['preset_ac']} AC — your garage build and shop upgrades do not apply."
+        )
     req_list = list(mission.get("required_weapons") or [])
     if not req_list:
-        return [], []
+        return [], warnings
     avail_in_cands = {n for s in UNIT_SLOTS for n in cands[s] if n != "(NOTHING)"}
     available: list[str] = []
-    warnings: list[str] = []
     for req in req_list:
         if req in avail_in_cands:
             available.append(req)

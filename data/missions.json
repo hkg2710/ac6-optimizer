@@ -786,6 +786,7 @@
   },
   {
     "id": "ch1_investigate_baws_arsenal_no_2",
+    "stealth_enemies": true,
     "order": 12,
     "chapter": 1,
     "code": "M10",
@@ -1797,6 +1798,7 @@
   },
   {
     "id": "ch3_stop_the_secret_data_breach",
+    "stealth_enemies": true,
     "order": 26,
     "chapter": 3,
     "code": "M23-NG2",
@@ -3274,6 +3276,7 @@
   },
   {
     "id": "ch5_escape",
+    "preset_ac": "JAILBREAK",
     "order": 46,
     "chapter": 5,
     "code": "M39",
@@ -3558,6 +3561,7 @@
   },
   {
     "id": "ch5_breach_the_karman_line",
+    "infinite_en": true,
     "order": 50,
     "chapter": 5,
     "code": "M43",

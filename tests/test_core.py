@@ -2046,9 +2046,9 @@ class TestLogicAuditRegressions(unittest.TestCase):
         }
         # WRECKER (232) triggers the SHAO-WEI overspend tip; NACHTREIHER (52) does not
         shao_wrecker = {**shao_b, "arms": "AC-3000 WRECKER"}
-        self.assertIn("SHAO-WEI", " ".join(i["text"] for i in analyze_build(shao_wrecker, compute_ac_stats(shao_wrecker))["issues"]))
+        self.assertIn("saturates Recoil Control", " ".join(i["text"] for i in analyze_build(shao_wrecker, compute_ac_stats(shao_wrecker))["issues"]))
         shao_nacht = {**shao_b, "arms": "NACHTREIHER/46E"}
-        self.assertNotIn("SHAO-WEI", " ".join(i["text"] for i in analyze_build(shao_nacht, compute_ac_stats(shao_nacht))["issues"]))
+        self.assertNotIn("saturates Recoil Control", " ".join(i["text"] for i in analyze_build(shao_nacht, compute_ac_stats(shao_nacht))["issues"]))
 
     def test_groups_1_and_2_deep_mechanics(self) -> None:
         from backend.upgrades import compute_shop_upgrades
@@ -2059,7 +2059,7 @@ class TestLogicAuditRegressions(unittest.TestCase):
         }
 
         # 1. MissileLockCorrection scales real HomingLockTime (Trueno: 4.2s rel + 4.2s lock + lock_delay)
-        trueno_slt = {**base, "rightBack": "EL-PW-01 TRUENO", "fcs": "FCS-G2/P10SLT"}  # corr 150 -> 0.5x lock
+        trueno_slt = {**base, "rightBack": "EL-PW-01 TRUENO", "fcs": "FCS-G2/P10SLT"}  # corr 128 -> 0.72x lock
         trueno_oce = {**base, "rightBack": "EL-PW-01 TRUENO", "fcs": "IA-C01F: OCELLUS"}  # corr 45 -> 1.55x lock
         dps_slt = compute_ac_stats(trueno_slt)["dps"]
         dps_oce = compute_ac_stats(trueno_oce)["dps"]
@@ -2229,7 +2229,7 @@ class TestLogicAuditRegressions(unittest.TestCase):
         }
 
         # 1. Burst/auto per-bullet recoil, continuous DUCKETT/HARRIS recoil, Flamethrower excluded
-        self.assertAlmostEqual(CATALOG.get("Unit", "MA-E-210 ETSUJIN")["_recoil_load"], 24.0, places=1)
+        self.assertAlmostEqual(CATALOG.get("Unit", "MA-E-210 ETSUJIN")["_recoil_load"], 24.3, places=1)
         self.assertAlmostEqual(CATALOG.get("Unit", "MA-E-211 SAMPU")["_recoil_load"], 76.5, places=1)
         self.assertAlmostEqual(CATALOG.get("Unit", "MA-J-201 RANSETSU-AR")["_recoil_load"], 22.4, places=1)
         self.assertGreater(CATALOG.get("Unit", "HG-004 DUCKETT")["_recoil_load"], CATALOG.get("Unit", "HG-003 COQUILLETT")["_recoil_load"])
@@ -2335,6 +2335,121 @@ class TestLogicAuditRegressions(unittest.TestCase):
         # 9. High enemy_en_resist missions exclude energy_spec from preferred_archetypes
         for mid in ("ch3_eliminate_the_enforcement_squads", "ch3_prevent_corporate_salvage_of_new_tech", "ch4_underground_exploration_depth_1", "ch5_destroy_the_drive_block"):
             self.assertNotIn("energy_spec", get_mission(mid)["preferred_archetypes"])
+
+    def test_deep_audit_abc_fixes(self) -> None:
+        from backend.missions import get_mission
+        from backend.optimizer import optimize_builds
+        from backend.scoring import resolve_weights, score_build
+
+        base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": None, "leftArm": None, "rightBack": None, "leftBack": None,
+        }
+
+        # 1. VP-66LH per-bolt overheat heat (no longer inflated to 1558+ / 2343+)
+        lh = CATALOG.get("Unit", "VP-66LH")
+        self.assertLess(lh["_chg_direct_dps"], 900.0)
+        lh_ve20b = compute_ac_stats({**base, "rightArm": "VP-66LH", "generator": "VE-20B"})
+        self.assertLess(lh_ve20b["bestChargeDirectDps"], 1400.0)
+
+        # 2. NGI 006 charge cycle includes HomingLockTime (4.9s) and scales with MLC
+        ngi_unit = CATALOG.get("Unit", "IB-C03W3: NGI 006")
+        self.assertAlmostEqual(ngi_unit["_chg_lock_time"], 4.9, places=2)
+        self.assertLess(ngi_unit["_chg_direct_dps"], 430.0)
+        ngi_slt = compute_ac_stats({**base, "rightBack": "IB-C03W3: NGI 006", "fcs": "FCS-G2/P10SLT"})
+        ngi_oce = compute_ac_stats({**base, "rightBack": "IB-C03W3: NGI 006", "fcs": "IA-C01F: OCELLUS"})
+        self.assertGreater(ngi_slt["bestChargeDirectDps"], ngi_oce["bestChargeDirectDps"])
+
+        # 3. Dual HARRIS recoil triggers MELANDER C3 (102) and clears HAL 826 (125); close-range warns too
+        h_mel = {**base, "rightArm": "LR-037 HARRIS", "leftArm": "LR-037 HARRIS", "arms": "AR-012 MELANDER C3"}
+        h_hal = {**base, "rightArm": "LR-037 HARRIS", "leftArm": "LR-037 HARRIS", "arms": "IB-C03A: HAL 826"}
+        self.assertTrue(any("recoil exceeds" in i["text"].lower() for i in analyze_build(h_mel, compute_ac_stats(h_mel))["issues"]))
+        self.assertFalse(any("recoil exceeds" in i["text"].lower() for i in analyze_build(h_hal, compute_ac_stats(h_hal))["issues"]))
+        d_mel = {**base, "rightArm": "HG-004 DUCKETT", "leftArm": "HG-004 DUCKETT", "arms": "AR-012 MELANDER C3"}
+        self.assertTrue(any("recoil exceeds" in i["text"].lower() for i in analyze_build(d_mel, compute_ac_stats(d_mel))["issues"]))
+        self.assertGreater(CATALOG.get("Unit", "DF-GA-08 HU-BEN")["_recoil_load"], CATALOG.get("Unit", "LR-037 HARRIS")["_recoil_load"])
+
+        # 4. Non-tracking weapons excluded from trackingFirearmCount & FCS warning; pure missile ignores targetTracking
+        ob = {**base, "rightArm": "WS-5000 APERITIF", "leftArm": "HI-32: BU-TT/A", "rightBack": "45-091 ORBT", "leftBack": "BO-044 HUXLEY", "arms": "AA-J-123 BASHO", "fcs": "FCS-G2/P10SLT"}
+        ob_st = compute_ac_stats(ob)
+        self.assertEqual(ob_st["trackingFirearmCount"], 0)
+        nt_b = {**base, "rightArm": "WB-0000 BAD COOK", "leftArm": "DF-ET-09 TAI-YANG-SHOU", "rightBack": "VP-60LT", "leftBack": "MA-T-223 KYORIKU", "arms": "AA-J-123 BASHO", "fcs": "FCS-G2/P10SLT"}
+        nt_st = compute_ac_stats(nt_b)
+        self.assertEqual(nt_st["trackingFirearmCount"], 0)
+        self.assertIsNone(nt_st["fcsRangeWarning"])
+        w = resolve_weights("pve_auto")
+        sc_pm_low = score_build({**ob_st, "trackingFirearmCount": 0, "targetTracking": 75.0}, w)
+        sc_pm_hi = score_build({**ob_st, "trackingFirearmCount": 0, "targetTracking": 105.0}, w)
+        self.assertEqual(sc_pm_low, sc_pm_hi)
+
+        # 5. Coral Generator no longer penalized for low enSupplyEfficiency
+        sc_cor_tight = score_build({**ob_st, "generatorType": "Coral", "enSupplyEfficiency": 1600}, w)
+        sc_cor_hi = score_build({**ob_st, "generatorType": "Coral", "enSupplyEfficiency": 4000}, w)
+        self.assertEqual(sc_cor_tight, sc_cor_hi)
+
+        # 6. Wasted VE-20 on Coral-only & SAN-TAI penalty on MOONLIGHT
+        rs = {**base, "rightArm": "IB-C03W1: WLT 011", "leftArm": "IA-C01W6: NB-REDSHIFT", "generator": "VE-20C"}
+        self.assertIn("does NOT boost Coral", " ".join(i["text"] for i in analyze_build(rs, compute_ac_stats(rs))["issues"]))
+        mm = {**base, "rightArm": "WS-5000 APERITIF", "leftArm": "IA-C01W2: MOONLIGHT", "rightBack": "EL-PW-01 TRUENO", "leftBack": "IA-C01W7: ML-REDSHIFT", "generator": "DF-GN-08 SAN-TAI"}
+        self.assertIn("cuts Energy firearm damage", " ".join(i["text"] for i in analyze_build(mm, compute_ac_stats(mm))["issues"]))
+
+        # 7. Charge EN drop tip triggers above 1500 floor when dropping steeply
+        chg_drop = {
+            **base,
+            "rightArm": "VP-66LR", "leftArm": "VP-66LR", "rightBack": "VP-60LCS", "leftBack": "VE-60LCA",
+            "head": "LAMMERGEIER/44F", "core": "IA-C01C: EPHEMERA", "arms": "AA-J-123 BASHO", "legs": "VE-42A",
+            "generator": "VE-20C",
+        }
+        cd_st = compute_ac_stats(chg_drop)
+        self.assertTrue(1500 <= cd_st["enChargeSupplyEff"] < 2200, f"got {cd_st['enChargeSupplyEff']}")
+        self.assertIn("Holding weapon charge", " ".join(i["text"] for i in analyze_build(chg_drop, cd_st)["issues"]))
+
+        # 8. Shield composite ranking & caveats (SU-TT/C > SU-Q5; SU-Q5 cooling; PA non-stack; high-PA impact)
+        sh_scores = {
+            n: CATALOG.get("Unit", n)["_shield_score"]
+            for n in ("SI-29: SU-TT/C", "VP-61PB", "VP-61PS", "SI-27: SU-R8", "SI-24: SU-Q5")
+        }
+        self.assertGreater(sh_scores["SI-29: SU-TT/C"], sh_scores["SI-24: SU-Q5"])
+        self.assertGreater(sh_scores["VP-61PS"], sh_scores["SI-24: SU-Q5"])
+        suq5 = {**base, "leftBack": "SI-24: SU-Q5", "expansion": "PULSE ARMOR"}
+        suq5_txt = " ".join(i["text"] for i in analyze_build(suq5, compute_ac_stats(suq5))["issues"])
+        self.assertIn("cooling (88)", suq5_txt)
+        self.assertIn("do NOT stack", suq5_txt)
+        self.assertIn("high-PA pulse", suq5_txt)
+
+        # 9. Orbit & SHAO-WEI combat caveats + DELIVERY BOY 0.50 + VP-60LCD close band + ATTACHE akimbo
+        self.assertIn("auto-retract", " ".join(i["text"] for i in analyze_build(ob, ob_st)["issues"]))
+        sw_b = {**base, "rightBack": "DF-GA-09 SHAO-WEI"}
+        self.assertIn("pauses firing", " ".join(i["text"] for i in analyze_build(sw_b, compute_ac_stats(sw_b))["issues"]))
+        self.assertAlmostEqual(CATALOG.get("Unit", "WR-0999 DELIVERY BOY")["_pve_hit_factor"], 0.50, places=2)
+        self.assertEqual(CATALOG.get("Unit", "VP-60LCD")["_range_band"], "close")
+        att_st = compute_ac_stats({**base, "rightArm": "WR-0555 ATTACHE", "leftArm": "WR-0555 ATTACHE"})
+        self.assertTrue(att_st["akimboPair"])
+
+        # 10. M43 infinite EN suppresses regen tips; M39 warns locked JAILBREAK; M10 stealth warns slow scan
+        m43 = get_mission("ch5_breach_the_karman_line")
+        self.assertTrue(m43.get("infinite_en"))
+        m43_b = {**base, "core": "DF-BD-08 TIAN-QIANG", "generator": "AG-T-005 HOKUSHI"}
+        m43_txt = " ".join(i["text"] for i in analyze_build(m43_b, compute_ac_stats(m43_b), mission=m43)["issues"])
+        self.assertNotIn("Tight EN margin", m43_txt)
+        self.assertNotIn("Generator Supply Adj", m43_txt)
+        self.assertNotIn("HOKUSHI", m43_txt)
+
+        m39_res = optimize_builds(None, mission_id="ch5_escape", top_k=1)
+        self.assertTrue(any("JAILBREAK" in msg for msg in m39_res["mission_warnings"]))
+
+        m10 = get_mission("ch1_investigate_baws_arsenal_no_2")
+        m10_b = {**base, "head": "HC-3000 WRECKER"}
+        self.assertIn("stealth", " ".join(i["text"] for i in analyze_build(m10_b, compute_ac_stats(m10_b), mission=m10)["issues"]).lower())
+
+        # 11. HOKUSHI redline tip, TIAN-QIANG Booster Adj, and newly exposed Part C stats
+        hok_b = {**base, "generator": "AG-T-005 HOKUSHI", "core": "DF-BD-08 TIAN-QIANG"}
+        hok_st = compute_ac_stats(hok_b)
+        hok_txt = " ".join(i["text"] for i in analyze_build(hok_b, hok_st)["issues"])
+        self.assertIn("HOKUSHI", hok_txt)
+        self.assertIn("Booster Efficiency Adj 76", hok_txt)
+        for key in ("shieldScore", "upwardENConsumption", "meleeAtkENConsump", "jumpHeight", "jumpDistance", "scanDistance", "scanEffectDuration", "chgIdealRangeMax"):
+            self.assertIn(key, hok_st)
 
     def test_round2_audit_fixes(self) -> None:
         from backend.optimizer import _select_frame_inner_for_weapons, _weapon_profile

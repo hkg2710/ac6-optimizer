@@ -6,7 +6,7 @@ import math
 from typing import Any
 
 from .missions import get_mission
-from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, UNIT_SLOTS
+from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, RECOIL_WARN_FACTOR, UNIT_SLOTS
 
 _MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
 
@@ -150,7 +150,7 @@ def score_build(
 
     ap_ratio = stats["effectiveAP"] / NORM_REF["effectiveAP"]
     # Soft-compress extreme Tank AP above 1.0 so AP weight stays balanced against mobility/offense
-    s_ap = (ap_ratio if ap_ratio <= 1.0 else 1.0 + 0.45 * (ap_ratio - 1.0)) + 0.08 * (stats["shieldMitigation"] / 100.0)
+    s_ap = (ap_ratio if ap_ratio <= 1.0 else 1.0 + 0.45 * (ap_ratio - 1.0)) + 0.08 * (stats.get("shieldScore", stats["shieldMitigation"]) / 100.0)
     s_stab = (stats["attitudeStability"] / NORM_REF["stability"]) + 0.12 * (stats["attitudeRecovery"] / 150.0)
 
     # Mobility: Tetrapod hover speed + QB duration matter in real play; Tank upward/QB reload lag matters
@@ -181,8 +181,7 @@ def score_build(
         redline_factor = max(0.35, 1.25 - stats.get("enRedlineDelay", 3.5) / 4.2)
         post_ratio = min(1.0, stats.get("postRecoveryENSupply", 0) / max(1.0, stats["enCapacity"]))
         sup_adj_bonus = 0.08 if stats.get("coreSupplyAdj", 100) >= 106 else 0.0
-        sup_pen = 0.0 if stats["enSupplyEfficiency"] >= 2500 else -0.08 * (1.0 - stats["enSupplyEfficiency"] / 2500.0)
-        s_en = 0.35 * (stats["enCapacity"] / NORM_REF["enCapacity"]) + 0.35 * post_ratio + 0.30 * redline_factor + sup_adj_bonus + sup_pen
+        s_en = 0.35 * (stats["enCapacity"] / NORM_REF["enCapacity"]) + 0.35 * post_ratio + 0.30 * redline_factor + sup_adj_bonus
     else:
         eff_ratio = stats["enSupplyEfficiency"] / NORM_REF["enSupply"]
         eff_score = eff_ratio if eff_ratio <= 1.0 else 1.0 + 0.25 * (eff_ratio - 1.0)
@@ -197,7 +196,7 @@ def score_build(
         + 0.55 * (stats["accImpactPerSec"] / NORM_REF["accIps"])
     )
     synergy = 0.52 + 0.48 * min(1.15, stats["rangeSynergy"])
-    track_factor = 0.78 + 0.22 * min(1.2, stats["targetTracking"] / 100.0)
+    track_factor = 1.0 if stats.get("trackingFirearmCount", 1) == 0 else (0.78 + 0.22 * min(1.2, stats["targetTracking"] / 100.0))
     s_dmg = (
         0.48 * (stats["dps"] / NORM_REF["dps"])
         + 0.52 * (stats["directDps"] / NORM_REF["directDps"])
@@ -265,8 +264,8 @@ def score_build(
     if non_melee_firearms >= 1 and stats["rangeSynergy"] < 0.90:
         adj -= min(0.09, 0.06 * ((0.90 - stats["rangeSynergy"]) / 0.10))
 
-    if not stats.get("hasShaoWei") and stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
-        over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"]) - 1.0)
+    if not stats.get("hasShaoWei") and stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * RECOIL_WARN_FACTOR:
+        over_ratio = min(1.8, stats["recoilLoad"] / max(1.0, stats["armsRecoilControl"] * RECOIL_WARN_FACTOR) - 1.0)
         adj -= 0.035 * over_ratio
 
     if stats.get("akimboPair"):
@@ -274,13 +273,16 @@ def score_build(
     if stats.get("armRangeMismatch"):
         adj -= 0.035
 
-    # Small conservative adjustments for charge EN trap, charge burst, scan CD, and status recovery
-    if stats.get("enChargeEnLoadPeak", 0) > 0:
+    # Small conservative adjustments for charge EN trap (unless Infinite EN mission), charge burst, Burn, scan CD, and status recovery
+    if stats.get("enChargeEnLoadPeak", 0) > 0 and not (mission or {}).get("infinite_en"):
         chg_eff = stats.get("enChargeSupplyEff", 9999)
         if chg_eff <= 100:
             adj -= 0.04
         elif chg_eff < 1500:
             adj -= 0.02
+    if stats.get("hasBurn"):
+        sh_b_now = float(((mission or {}).get("score_profile") or {}).get("shield_break_bonus", 0.0))
+        adj += 0.025 if (preset_id == "pve_shield" or sh_b_now >= 0.08) else 0.015
     if stats.get("goodChargeCount", 0) >= 1 and stats.get("bestChargeDirectDps", 0.0) >= 900.0:
         adj += min(0.03, 0.015 * stats["goodChargeCount"])
     if stats.get("homingWeaponCount", 0) >= 1:
