@@ -16,7 +16,7 @@ from .missions import MISSIONS_LIST, summarize_mission
 from .optimizer import ARCHETYPES, PRESETS, optimize_builds
 from .upgrades import compute_shop_upgrades
 from .save_parser import discover_save_files, infer_arena_progress, infer_mission_progress, parse_save_bytes, parse_save_file
-from .stats import CATALOG, DEFAULT_OS_TUNING
+from .stats import CATALOG, DEFAULT_OS_TUNING, SWAP_PROFILES
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
@@ -153,6 +153,7 @@ class OptimizeRequest(BaseModel):
     use_mission_preset: bool = True
     archetype: str | None = None
     arena_id: str | None = None
+    swap_style: Literal["no_swap", "casual", "balanced", "pro"] = "balanced"
 
 
 class UpgradesRequest(BaseModel):
@@ -167,6 +168,7 @@ class UpgradesRequest(BaseModel):
     use_mission_preset: bool = True
     archetype: str | None = None
     arena_id: str | None = None
+    swap_style: Literal["no_swap", "casual", "balanced", "pro"] = "balanced"
     max_chapter: int | None = Field(default=None, ge=1, le=5)
     sort_by: Literal["score", "value"] = "score"
     current_build: dict[str, str | None] | None = None
@@ -177,6 +179,7 @@ def get_meta() -> dict[str, Any]:
     return {
         "presets": list(PRESETS.values()),
         "archetypes": [{"id": k, "label": v["label"]} for k, v in ARCHETYPES.items()],
+        "swap_styles": [{"id": k, "label": v["label"]} for k, v in SWAP_PROFILES.items()],
         "leg_types": CATALOG.leg_types,
         "default_os_tuning": DEFAULT_OS_TUNING,
         "catalog": CATALOG.serialize_catalog(),
@@ -280,6 +283,7 @@ def api_optimize(req: OptimizeRequest) -> dict[str, Any]:
         use_mission_preset=req.use_mission_preset,
         archetype=req.archetype,
         arena_id=req.arena_id,
+        swap_style=req.swap_style,
     )
 
 
@@ -302,6 +306,7 @@ def api_upgrades(req: UpgradesRequest) -> dict[str, Any]:
         sort_by=req.sort_by,
         current_build=req.current_build,
         arena_id=req.arena_id,
+        swap_style=req.swap_style,
     )
 
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AC6 Build Optimizer — Armored Core VI Garage Optimizer</title>
-  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -67,6 +67,17 @@
           <option value="">Auto (All Archetypes)</option>
         </select>
         <p class="hint-text">Filter optimization &amp; upgrades to a single playstyle.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">Weapon Bay Swap Style</div>
+        <select id="swapStyleSelect" class="mission-select">
+          <option value="no_swap">No Swap (Avoid Bay)</option>
+          <option value="casual">Casual / Newbie (0.90s)</option>
+          <option value="balanced" selected>Balanced (0.60s)</option>
+          <option value="pro">Pro (0.40s)</option>
+        </select>
+        <p class="hint-text">Scales Weapon Bay DPS/Impact for swap &amp; reload/cool sharing and adds swap/cooldown-watching tax. Persisted locally (not reset on save reload).</p>
       </section>
 
       <section class="panel">
@@ -214,6 +225,6 @@
     • Part ID mappings from ACVI Paramdex &amp; community docs • Read-only save access; never modifies game files.
   </footer>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

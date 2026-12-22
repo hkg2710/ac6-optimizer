@@ -2928,5 +2928,154 @@ class TestArenaScoring(unittest.TestCase):
         )
 
 
+class TestWeaponBayPenalty(unittest.TestCase):
+    def test_simulate_weapon_bay_pair_duty_cycles(self) -> None:
+        from backend.stats import CATALOG, simulate_weapon_bay_pair
+
+        r_r = simulate_weapon_bay_pair(CATALOG.get("Unit", "MA-J-200 RANSETSU-RF"), CATALOG.get("Unit", "MA-J-200 RANSETSU-RF"), 0.60)
+        self.assertLess((r_r["u_arm"] + r_r["u_back"]) / 2.0, 0.65)
+        self.assertGreaterEqual(r_r["u_arm"], 0.20)
+        self.assertLessEqual(r_r["u_arm"], 1.0)
+
+        c_h = simulate_weapon_bay_pair(CATALOG.get("Unit", "HG-003 COQUILLETT"), CATALOG.get("Unit", "SG-026 HALDEMAN"), 0.60)
+        self.assertLess((c_h["u_arm"] + c_h["u_back"]) / 2.0, 0.80)
+
+        g_g = simulate_weapon_bay_pair(CATALOG.get("Unit", "HI-16: GU-Q1"), CATALOG.get("Unit", "HI-16: GU-Q1"), 0.60)
+        self.assertGreater((g_g["u_arm"] + g_g["u_back"]) / 2.0, 0.95)
+        self.assertTrue(g_g["has_overheat_gun"])
+
+        h_pro = simulate_weapon_bay_pair(CATALOG.get("Unit", "SG-026 HALDEMAN"), CATALOG.get("Unit", "SG-026 HALDEMAN"), 0.40)
+        h_avg = simulate_weapon_bay_pair(CATALOG.get("Unit", "SG-026 HALDEMAN"), CATALOG.get("Unit", "SG-026 HALDEMAN"), 0.60)
+        h_cas = simulate_weapon_bay_pair(CATALOG.get("Unit", "SG-026 HALDEMAN"), CATALOG.get("Unit", "SG-026 HALDEMAN"), 0.90)
+        self.assertGreaterEqual(h_pro["u_arm"] + h_pro["u_back"], h_avg["u_arm"] + h_avg["u_back"])
+        self.assertGreater(h_avg["u_arm"] + h_avg["u_back"], h_cas["u_arm"] + h_cas["u_back"])
+
+    def test_compute_ac_stats_scales_bay_and_tip_shows_metrics(self) -> None:
+        base_frame = {
+            "head": "HD-011 MELANDER", "core": "BD-011 MELANDER", "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04", "fcs": "FC-006 ABBOT", "generator": "VP-20C", "expansion": "PULSE ARMOR",
+        }
+        bay_build = {
+            **base_frame,
+            "rightArm": "MA-J-200 RANSETSU-RF",
+            "rightBack": "MA-J-200 RANSETSU-RF",
+            "leftArm": None,
+            "leftBack": None,
+        }
+        single_build = {**base_frame, "rightArm": "MA-J-200 RANSETSU-RF", "rightBack": None, "leftArm": None, "leftBack": None}
+        st_bay = compute_ac_stats(bay_build, swap_style="balanced")
+        st_one = compute_ac_stats(single_build, swap_style="balanced")
+        self.assertEqual(st_bay["bayPairCount"], 1)
+        self.assertLess(st_bay["dps"], st_one["dps"] * 1.45)
+        self.assertEqual(len(st_bay["bayDetails"]), 1)
+        tips = " ".join(i["text"] for i in analyze_build(bay_build, st_bay)["issues"])
+        self.assertIn("sw/s", tips)
+        self.assertIn("wait", tips)
+        self.assertIn("%", tips)
+
+    def test_score_build_penalizes_casual_more_than_pro(self) -> None:
+        from backend.scoring import score_build
+
+        bay2 = {
+            "rightArm": "SG-026 HALDEMAN", "rightBack": "44-141 JVLN ALPHA",
+            "leftArm": "HI-32: BU-TT/A", "leftBack": "HI-16: GU-Q1",
+            "head": "HD-011 MELANDER", "core": "BD-011 MELANDER", "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04", "fcs": "FC-006 ABBOT", "generator": "VP-20D", "expansion": "PULSE ARMOR",
+        }
+        w = {"ap": 55, "speed": 75, "stagger": 90, "damage": 90, "en": 70, "stability": 60}
+        sc_pro = score_build(compute_ac_stats(bay2, swap_style="pro"), w, "pve_boss")
+        sc_bal = score_build(compute_ac_stats(bay2, swap_style="balanced"), w, "pve_boss")
+        sc_cas = score_build(compute_ac_stats(bay2, swap_style="casual"), w, "pve_boss")
+        self.assertGreater(sc_pro, sc_bal)
+        self.assertGreater(sc_bal, sc_cas)
+
+    def test_no_swap_mode_excludes_weapon_bay_even_when_unlocked(self) -> None:
+        from backend.stats import CATALOG, DEFAULT_OS_TUNING
+
+        demo = DEMO_PRESETS["midgame"]
+        os_t = {**DEFAULT_OS_TUNING, "weapon_bay": True}
+        res = optimize_builds(demo["owned"], preset_id="pve_boss", os_tuning=os_t, swap_style="no_swap", top_k=5)
+        self.assertGreaterEqual(len(res["builds"]), 1)
+        for b in res["builds"]:
+            for s in ("rightBack", "leftBack"):
+                p = b["build"].get(s)
+                if p and p != "(NOTHING)":
+                    u = CATALOG.get("Unit", p)
+                    self.assertFalse(u.get("RightArm") or u.get("LeftArm"), f"no_swap put arm weapon {p} on {s}")
+
+    def test_sim_bay_symmetry_and_latent_swap_guard(self) -> None:
+        from backend.stats import CATALOG, _sim_bay_cached, simulate_weapon_bay_pair
+
+        # Identical long-cycle weapons must report symmetric utilization (no horizon-cut asymmetry)
+        rr = simulate_weapon_bay_pair(CATALOG.get("Unit", "MA-J-200 RANSETSU-RF"), CATALOG.get("Unit", "MA-J-200 RANSETSU-RF"), 0.60)
+        self.assertEqual(rr["u_arm"], rr["u_back"])
+
+        # When reload (0.5s) is shorter than t_swap (0.9s), never swap back and forth
+        ua, ub, sws, _ = _sim_bay_cached(2.0, 0.5, 2.0, 0.5, 0.9)
+        self.assertEqual(sws, 0.0)
+        self.assertGreaterEqual(ua, 0.99)
+
+    def test_weapon_bay_cycle_matches_derived_overheat_and_melee(self) -> None:
+        from backend.stats import CATALOG, _weapon_bay_cycle
+
+        nb = _weapon_bay_cycle(CATALOG.get("Unit", "IA-C01W6: NB-REDSHIFT"))
+        self.assertIsNotNone(nb)
+        # Passive cooling makes NB-REDSHIFT take 5 shots to overheat (4 intervals), not 4 shots (3 intervals)
+        self.assertGreater(nb[0], 3.0)
+
+        ld = _weapon_bay_cycle(CATALOG.get("Unit", "VP-67LD"))
+        self.assertIsNotNone(ld)
+        # VP-67LD has ConsecutiveHits=3 so total cycle > 3.5s (not 0.9 + 1.86 = 2.76s)
+        self.assertGreater(ld[0] + ld[1], 3.5)
+
+    def test_damage_ratios_reflect_bay_duty_cycle(self) -> None:
+        frame = {
+            "head": "HD-011 MELANDER", "core": "BD-011 MELANDER", "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04", "fcs": "FC-006 ABBOT", "generator": "VP-20C", "expansion": "PULSE ARMOR",
+        }
+        # Right side has low-duty RANSETSU-RF bay pair (Kinetic); left has full-uptime Energy rifle
+        st_mixed = compute_ac_stats({
+            **frame,
+            "rightArm": "MA-J-200 RANSETSU-RF", "rightBack": "MA-J-200 RANSETSU-RF",
+            "leftArm": "VP-66LR", "leftBack": None,
+        }, swap_style="balanced")
+        st_nobay = compute_ac_stats({
+            **frame,
+            "rightArm": "MA-J-200 RANSETSU-RF", "rightBack": None,
+            "leftArm": "VP-66LR", "leftBack": None,
+        }, swap_style="balanced")
+        # Scaled 2x RANSETSU bay (~1.12x) vs 1x RANSETSU (1.0x) shifts Kinetic ratio slightly, far below unscaled 2.0x
+        self.assertLess(st_mixed["kineticWeaponRatio"], 0.72)
+        self.assertGreater(st_mixed["energyWeaponRatio"], 0.28)
+        self.assertGreater(st_mixed["kineticWeaponRatio"], st_nobay["kineticWeaponRatio"])
+
+    def test_upgrades_dream_build_respects_swap_style(self) -> None:
+        from backend.stats import CATALOG, DEFAULT_OS_TUNING
+        from backend.upgrades import compute_shop_upgrades
+
+        os_on = {**DEFAULT_OS_TUNING, "weapon_bay": True}
+        up_ns = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], preset_id="pve_boss", os_tuning=os_on, swap_style="no_swap")
+        self.assertIsNotNone(up_ns["dream_build"])
+        self.assertEqual(up_ns["dream_build"]["stats"]["swapStyle"], "no_swap")
+        self.assertEqual(up_ns["dream_build"]["stats"]["bayPairCount"], 0)
+        for s in ("rightBack", "leftBack"):
+            p = up_ns["dream_build"]["build"].get(s)
+            if p and p != "(NOTHING)":
+                u = CATALOG.get("Unit", p)
+                self.assertFalse(u.get("RightArm") or u.get("LeftArm"))
+
+        up_cas = compute_shop_upgrades(DEMO_PRESETS["midgame"]["owned"], preset_id="pve_boss", os_tuning=os_on, swap_style="casual")
+        self.assertEqual(up_cas["dream_build"]["stats"]["swapStyle"], "casual")
+
+    def test_api_rejects_invalid_swap_style(self) -> None:
+        from pydantic import ValidationError
+        from backend.main import OptimizeRequest, UpgradesRequest
+
+        with self.assertRaises(ValidationError):
+            OptimizeRequest(swap_style="invalid_mode")
+        with self.assertRaises(ValidationError):
+            UpgradesRequest(owned={}, swap_style="invalid_mode")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

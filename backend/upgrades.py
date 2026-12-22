@@ -54,6 +54,7 @@ def compute_shop_upgrades(
     sort_by: str = "score",
     current_build: dict[str, str | None] | None = None,
     arena_id: str | None = None,
+    swap_style: str = "balanced",
 ) -> dict[str, Any]:
     """Compare best owned build against single-part purchases & full-catalog dream build."""
     eff_preset, weights, mission = _resolve_mission_context(
@@ -81,6 +82,7 @@ def compute_shop_upgrades(
         use_mission_preset=use_mission_preset,
         archetype=archetype,
         arena_id=arena_id,
+        swap_style=swap_style,
     )
     mission_warnings = list(owned_res.get("mission_warnings") or [])
     arena_warnings = list(owned_res.get("arena_warnings") or [])
@@ -105,8 +107,9 @@ def compute_shop_upgrades(
     base_score = score_build(base_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
     base_score += _required_weapon_bonus(base_build, req_names)
 
+    eff_bay = bool(os_t["weapon_bay"]) and swap_style != "no_swap"
     try:
-        all_cands = _build_candidates(None, locked_clean, excluded_set, allowed_legs, os_t["weapon_bay"])
+        all_cands = _build_candidates(None, locked_clean, excluded_set, allowed_legs, eff_bay)
     except ValueError as exc:
         return {
             "owned_best": base,
@@ -132,7 +135,7 @@ def compute_shop_upgrades(
             continue
         if slot == "booster" and CATALOG.get("Legs", base_build["legs"]).get("LegType") == "Tank":
             continue
-        owned_in_slot = _owned_for_slot(owned, slot, os_t["weapon_bay"])
+        owned_in_slot = _owned_for_slot(owned, slot, eff_bay)
 
         for name in all_cands[slot]:
             if name == "(NOTHING)" or name in owned_in_slot:
@@ -184,7 +187,7 @@ def compute_shop_upgrades(
             best_arch: str | None = None
             for trial in trial_candidates:
                 try:
-                    st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True)
+                    st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
                 except ValueError:
                     continue
                 if not st["valid"]:
@@ -240,8 +243,8 @@ def compute_shop_upgrades(
     # F-07: Capped 2-part combo upgrade scan (Core+Generator and symmetric akimbo R-Arm+L-Arm)
     combo_candidates: list[tuple[list[tuple[str, str]], dict[str, str | None]]] = []
     if "core" not in locked_clean and "generator" not in locked_clean:
-        own_c = _owned_for_slot(owned, "core", os_t["weapon_bay"])
-        own_g = _owned_for_slot(owned, "generator", os_t["weapon_bay"])
+        own_c = _owned_for_slot(owned, "core", eff_bay)
+        own_g = _owned_for_slot(owned, "generator", eff_bay)
         unowned_c = [
             n for n in all_cands["core"]
             if n != "(NOTHING)" and n not in own_c and _in_chapter(CATALOG.get("Core", n))
@@ -266,8 +269,8 @@ def compute_shop_upgrades(
                 t["generator"] = g_name
                 combo_candidates.append(([("core", c_name), ("generator", g_name)], t))
     if "rightArm" not in locked_clean and "leftArm" not in locked_clean:
-        own_ra = _owned_for_slot(owned, "rightArm", os_t["weapon_bay"])
-        own_la = _owned_for_slot(owned, "leftArm", os_t["weapon_bay"])
+        own_ra = _owned_for_slot(owned, "rightArm", eff_bay)
+        own_la = _owned_for_slot(owned, "leftArm", eff_bay)
         akimbo_descs = set(AKIMBO_PISTOL_DESCS) | set(AKIMBO_PAIR_DESCS)
         ra_set = set(all_cands["rightArm"])
         la_set = set(all_cands["leftArm"])
@@ -294,7 +297,7 @@ def compute_shop_upgrades(
             continue
         seen_combo.add(ckey)
         try:
-            st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True)
+            st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
         except ValueError:
             continue
         if not st["valid"]:
@@ -336,7 +339,7 @@ def compute_shop_upgrades(
     combo_upgrades = _sort_upgrades(combo_upgrades, sort_by)[:6]
 
     owns_all_catalog = all(
-        {n for n in all_cands[s] if n != "(NOTHING)"}.issubset(_owned_for_slot(owned, s, os_t["weapon_bay"]))
+        {n for n in all_cands[s] if n != "(NOTHING)"}.issubset(_owned_for_slot(owned, s, eff_bay))
         for s in ALL_SLOTS
         if s != "expansion"
     )
@@ -363,11 +366,12 @@ def compute_shop_upgrades(
             use_mission_preset=use_mission_preset,
             archetype=archetype,
             arena_id=arena_id,
+            swap_style=swap_style,
         )
         dream_build = dream_res["builds"][0] if dream_res["builds"] else None
         # Guarantee dream_build never scores strictly lower than a single-part purchase already found
         if best_single and (dream_build is None or best_single["score"] > dream_build["score"]):
-            full_best_st = compute_ac_stats(best_single["build"], os_t, _pre_normalized_os=True) if "fcsRangeWarning" not in best_single["stats"] else best_single["stats"]
+            full_best_st = compute_ac_stats(best_single["build"], os_t, _pre_normalized_os=True, swap_style=swap_style) if "fcsRangeWarning" not in best_single["stats"] else best_single["stats"]
             dream_build = {
                 **best_single,
                 "stats": full_best_st,
@@ -382,7 +386,7 @@ def compute_shop_upgrades(
                 pname = dream_build["build"].get(s)
                 if not pname or pname == "(NOTHING)":
                     continue
-                own_s = _owned_for_slot(owned, s, os_t["weapon_bay"])
+                own_s = _owned_for_slot(owned, s, eff_bay)
                 if pname not in own_s:
                     missing_parts.append({"slot": s, "part": pname})
             dream_build["missing_parts"] = missing_parts
@@ -390,21 +394,21 @@ def compute_shop_upgrades(
     owned_swaps: list[dict[str, Any]] = []
     if current_build:
         try:
-            cur_st = compute_ac_stats(current_build, os_t, _pre_normalized_os=True)
+            cur_st = compute_ac_stats(current_build, os_t, _pre_normalized_os=True, swap_style=swap_style)
             cur_arch = classify_archetype(cur_st)
             cur_score = score_build(cur_st, weights, eff_preset, archetype_id=cur_arch, mission=mission, use_mission_preset=use_mission_preset)
             cur_score += _required_weapon_bonus(current_build, req_names)
             if cur_st.get("valid"):
                 cur_leg_is_tank = CATALOG.get("Legs", current_build.get("legs")).get("LegType") == "Tank"
                 avail_boosters = [
-                    b for b in sorted(_owned_for_slot(owned, "booster", os_t["weapon_bay"]))
+                    b for b in sorted(_owned_for_slot(owned, "booster", eff_bay))
                     if b != "(NOTHING)" and b not in excluded_set
                 ]
                 for s in ALL_SLOTS:
                     if s == "expansion" or locked_clean.get(s):
                         continue
                     cur_part = current_build.get(s)
-                    for cand in sorted(_owned_for_slot(owned, s, os_t["weapon_bay"])):
+                    for cand in sorted(_owned_for_slot(owned, s, eff_bay)):
                         if cand == cur_part or cand in excluded_set:
                             continue
                         if s == "rightBack" and cand != "(NOTHING)" and cand == current_build.get("rightArm"):
@@ -437,7 +441,7 @@ def compute_shop_upgrades(
                                     trial["booster"] = avail_boosters[0]
                                 else:
                                     continue
-                        t_st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True)
+                        t_st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
                         if not t_st.get("valid"):
                             continue
                         t_arch = classify_archetype(t_st)

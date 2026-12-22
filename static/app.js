@@ -117,6 +117,7 @@ const state = {
   arenaProgress: null,
   preset: "pve_auto",
   archetype: "",
+  swapStyle: "balanced",
   customWeightsModified: false,
   weights: {},
   legTypes: new Set(),
@@ -182,6 +183,29 @@ async function fetchJson(url, opts) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `HTTP error ${res.status}`);
   return data;
+}
+
+const SWAP_STYLE_STORAGE_KEY = "ac6_swap_style";
+const VALID_SWAP_STYLES = new Set(["no_swap", "casual", "balanced", "pro"]);
+
+function loadSwapStyleFromStorage() {
+  try {
+    const raw = localStorage.getItem(SWAP_STYLE_STORAGE_KEY);
+    if (raw && VALID_SWAP_STYLES.has(raw)) {
+      state.swapStyle = raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return state.swapStyle;
+}
+
+function saveSwapStyleToStorage() {
+  try {
+    localStorage.setItem(SWAP_STYLE_STORAGE_KEY, state.swapStyle);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function saveOsToStorage() {
@@ -922,6 +946,7 @@ async function runOptimize({ keepSelection = false } = {}) {
       mission_id: state.targetMode === "campaign" ? state.missionId : null,
       arena_id: state.targetMode === "arena" ? state.arenaId : null,
       use_mission_preset: state.useMissionPreset,
+      swap_style: state.swapStyle,
       archetype: state.archetype || null,
     };
     const res = await fetchJson("/api/optimize", {
@@ -1381,6 +1406,7 @@ async function loadUpgrades() {
         mission_id: state.targetMode === "campaign" ? state.missionId : null,
         arena_id: state.targetMode === "arena" ? state.arenaId : null,
         use_mission_preset: state.useMissionPreset,
+        swap_style: state.swapStyle,
         archetype: state.archetype || null,
         max_chapter: ($("upgradeChapterFilter") && $("upgradeChapterFilter").value) ? Number($("upgradeChapterFilter").value) : null,
         sort_by: ($("upgradeSortSelect") && $("upgradeSortSelect").value) || "score",
@@ -1600,6 +1626,7 @@ function startSaveWatcher() {
 
 async function init() {
   loadOsFromStorage();
+  loadSwapStyleFromStorage();
   state.meta = await fetchJson("/api/meta");
   state.legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
   state.unitMeleeDesc = new Map(
@@ -1630,6 +1657,18 @@ async function init() {
     archSel.value = state.archetype || "";
     archSel.onchange = () => {
       state.archetype = archSel.value || "";
+      state.upgradesDirty = true;
+      runOptimize();
+    };
+  }
+
+  // Populate Weapon Bay swap style selector
+  const swapSel = $("swapStyleSelect");
+  if (swapSel) {
+    swapSel.value = state.swapStyle;
+    swapSel.onchange = () => {
+      state.swapStyle = VALID_SWAP_STYLES.has(swapSel.value) ? swapSel.value : "balanced";
+      saveSwapStyleToStorage();
       state.upgradesDirty = true;
       runOptimize();
     };
@@ -1758,6 +1797,7 @@ if (typeof module !== "undefined" && module.exports) {
     fmtDeltaCell,
     renderLoadBar,
     loadOsFromStorage,
+    loadSwapStyleFromStorage,
     applySaveData,
     runOptimize,
     applySlotLock,

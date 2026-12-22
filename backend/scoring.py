@@ -7,7 +7,7 @@ from typing import Any
 
 from .arena import get_arena
 from .missions import get_mission
-from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, RECOIL_WARN_FACTOR, UNIT_SLOTS
+from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, RECOIL_WARN_FACTOR, SWAP_PROFILES, UNIT_SLOTS
 
 _MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
 
@@ -284,6 +284,19 @@ def score_build(
         adj += 0.035 if stats.get("akimboPistol") else 0.02
     if stats.get("armRangeMismatch"):
         adj -= 0.035
+
+    # Weapon Bay Tier-2 cognitive/cooldown-watching tax (swap rate, wait fraction, Overheat gauge, dual-side load)
+    bay_pairs = int(stats.get("bayPairCount", 0))
+    if bay_pairs >= 1:
+        prof = SWAP_PROFILES.get(stats.get("swapStyle", "balanced"), SWAP_PROFILES["balanced"])
+        bay_tax = (
+            0.04 * float(stats.get("baySwapPerSec", 0.0))
+            + 0.035 * float(stats.get("bayWaitFrac", 0.0))
+            + 0.012 * float(stats.get("bayOverheatSides", 0))
+        ) * float(prof["tax_mult"])
+        if bay_pairs >= 2:
+            bay_tax *= 1.35
+        adj -= bay_tax
 
     # Small conservative adjustments for charge EN trap (unless Infinite EN mission), charge burst, Burn, scan CD, and status recovery
     if stats.get("enChargeEnLoadPeak", 0) > 0 and not (mission or {}).get("infinite_en"):

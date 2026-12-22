@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +71,123 @@ DEFAULT_OS_TUNING: dict[str, Any] = {
     "mitigation": 0,    # 0..5 -> +0..15% effective AP (+3% per level, ACS Dynamic Deflection)
     "weapon_bay": False,
 }
+
+SWAP_PROFILES: dict[str, dict[str, Any]] = {
+    "no_swap": {"id": "no_swap", "label": "No Swap (Avoid Bay)", "t_swap": 0.90, "tax_mult": 1.6, "melee_direct_floor": 0.75},
+    "casual": {"id": "casual", "label": "Casual / Newbie (0.90s)", "t_swap": 0.90, "tax_mult": 1.6, "melee_direct_floor": 0.75},
+    "balanced": {"id": "balanced", "label": "Balanced (0.60s)", "t_swap": 0.60, "tax_mult": 1.0, "melee_direct_floor": 0.85},
+    "pro": {"id": "pro", "label": "Pro (0.40s)", "t_swap": 0.40, "tax_mult": 0.5, "melee_direct_floor": 0.95},
+}
+
+
+def _weapon_bay_cycle(u: dict[str, Any]) -> tuple[float, float, str] | None:
+    if u["Name"] == "(NOTHING)" or u.get("_is_shield"):
+        return None
+    rt = u.get("ReloadType") or ""
+    if u.get("_is_melee"):
+        ch = float(u.get("ConsecutiveHits") or 1.0)
+        cool = float(u.get("Cooling") or 100.0)
+        cd = float(u.get("CoolingDelay") or 0.5)
+        total_cycle = max(2.6 + 0.65 * ch, cd + (1000.0 / max(cool, 100.0)))
+        t_act = min(total_cycle - 0.5, 0.45 * ch + 0.45)
+        return (t_act, max(0.5, total_cycle - t_act), "melee")
+    if rt == "Single Shot":
+        return (0.25, max(0.3, float(u.get("ReloadTime") or 1.5)), "single")
+    if rt == "Magazine":
+        mag = float(u.get("MagazineRounds") or 1.0)
+        bg = float(u["AttackPower"][1]) if isinstance(u.get("AttackPower"), list) else 1.0
+        rf = float(u.get("RapidFire") or 1.0)
+        if u["Name"] in SINGLE_BULLET_RAPID_FIRE_UNITS and bg > 1.0:
+            rf = rf / bg
+            mag = mag / bg
+        t_act = max(0.25, (max(1.0, mag) - 1.0) / max(0.1, rf))
+        t_down = max(0.3, float(u.get("ReloadTime") or 1.5))
+        return (t_act, t_down, "mag")
+    if rt == "Overheat":
+        heat = float(u.get("ATKHeatBuildup") or 0.0)
+        bg = float(u["AttackPower"][1]) if isinstance(u.get("AttackPower"), list) else 1.0
+        rf = float(u.get("RapidFire") or 1.0)
+        if u["Name"] in SINGLE_BULLET_RAPID_FIRE_UNITS and bg > 1.0:
+            rf = rf / bg
+        cool = float(u.get("Cooling") or 0.0)
+        cd = float(u.get("CoolingDelay") or 0.0)
+        oh_delay = float(u.get("OverheatCoolingDelay") or cd or 1.0)
+        oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
+        if heat > 0.0 and cool > 0.0:
+            heat_per_shot = heat - max(0.0, 1.0 / max(0.1, rf) - cd) * cool
+            n_oh = max(1.0, math.ceil(1000.0 / max(1.0, heat_per_shot))) if heat_per_shot > 0.0 else 10.0
+        elif heat <= 0.0 and cool > 0.0:
+            n_oh = float(ORBIT_SALVOS_PER_OVERHEAT)
+        else:
+            n_oh = max(1.0, math.ceil(1000.0 / max(1.0, heat or 100.0)))
+        t_act = max(0.25, (n_oh - 1.0) / max(0.1, rf))
+        rto = float(u.get("ReloadTimeOverheat") or 0.0)
+        if rto <= 0.0:
+            rto = (oh_delay + 1000.0 / max(1.0, cool * oh_scale)) if cool > 0.0 else 2.5
+        return (t_act, rto, "overheat")
+    return (0.5, 1.5, "other")
+
+
+@lru_cache(maxsize=2048)
+def _sim_bay_cached(ta: float, da: float, tb: float, db: float, t_swap: float, horizon: float = 1200.0) -> tuple[float, float, float, float]:
+    # shortcut: continuous 1v1 greedy alternation over 1200s; does not model player pausing fire while dodging.
+    ready = [0.0, 0.0]
+    dur = [(ta, da), (tb, db)]
+    cur = 0
+    t = 0.0
+    shots = [0, 0]
+    swaps = 0
+    waits = 0.0
+    while t < horizon:
+        other = 1 - cur
+        if ready[cur] <= t + 1e-9:
+            t_act, t_down = dur[cur]
+            t += t_act
+            ready[cur] = t + t_down
+            shots[cur] += 1
+            if max(t, ready[other]) + t_swap <= ready[cur]:
+                t += t_swap
+                swaps += 1
+                cur = other
+                if ready[cur] > t + 1e-9:
+                    waits += ready[cur] - t
+                    t = ready[cur]
+        else:
+            if max(t, ready[other]) + t_swap < ready[cur]:
+                t += t_swap
+                swaps += 1
+                cur = other
+                if ready[cur] > t + 1e-9:
+                    waits += ready[cur] - t
+                    t = ready[cur]
+            else:
+                waits += ready[cur] - t
+                t = ready[cur]
+    alone_a = t / (ta + da)
+    alone_b = t / (tb + db)
+    u_a = max(0.20, min(1.0, shots[0] / max(1e-6, alone_a)))
+    u_b = max(0.20, min(1.0, shots[1] / max(1e-6, alone_b)))
+    if ta == tb and da == db and swaps > 0:
+        u_sym = 0.5 * (u_a + u_b)
+        u_a = u_b = u_sym
+    return round(u_a, 3), round(u_b, 3), round(swaps / max(1e-6, t), 3), round(min(1.0, waits / max(1e-6, t)), 3)
+
+
+def simulate_weapon_bay_pair(arm_u: dict[str, Any], back_u: dict[str, Any], t_swap: float = 0.60) -> dict[str, Any]:
+    """Simulate real Weapon Bay duty cycle (u_arm, u_back), swap rate, and reload/cool wait fraction."""
+    ca = _weapon_bay_cycle(arm_u)
+    cb = _weapon_bay_cycle(back_u)
+    if not ca or not cb:
+        return {"u_arm": 1.0, "u_back": 1.0, "sw_per_sec": 0.0, "wait_frac": 0.0, "has_overheat_gun": False}
+    u_arm, u_back, sw_s, wait_f = _sim_bay_cached(round(ca[0], 3), round(ca[1], 3), round(cb[0], 3), round(cb[1], 3), round(float(t_swap), 3))
+    has_oh = (ca[2] == "overheat") or (cb[2] == "overheat")
+    return {
+        "u_arm": u_arm,
+        "u_back": u_back,
+        "sw_per_sec": sw_s,
+        "wait_frac": wait_f,
+        "has_overheat_gun": has_oh,
+    }
 
 # Exact OS Tuning per-level % multipliers matching AC6 in-game tooltips
 OS_LEVEL_MAX = {
@@ -722,9 +840,12 @@ def compute_ac_stats(
     *,
     _pre_normalized_os: bool = False,
     _skip_warnings: bool = False,
+    swap_style: str = "balanced",
 ) -> dict[str, Any]:
     """Compute exact AC6 stats + optimization scores for a build."""
     os_t = os_tuning if (_pre_normalized_os and os_tuning is not None) else normalize_os_tuning(os_tuning)
+    swap_key = swap_style if swap_style in SWAP_PROFILES else "balanced"
+    swap_prof = SWAP_PROFILES[swap_key]
 
     head = CATALOG.get("Head", build.get("head"))
     core = CATALOG.get("Core", build.get("core"))
@@ -900,7 +1021,43 @@ def compute_ac_stats(
     equipped_unit_count = 0
     offensive_units: list[dict[str, Any]] = []
 
-    for u in units:
+    # Precompute Weapon Bay shared-trigger duty-cycle scaling per side (Right: 0/2, Left: 1/3)
+    bay_mult: dict[int, tuple[float, float]] = {}
+    bay_details: list[dict[str, Any]] = []
+    bay_sw_per_sec = 0.0
+    bay_wait_frac = 0.0
+    bay_overheat_sides = 0
+    for side_label, arm_i, back_i, arm_key in (("R", 0, 2, "RightArm"), ("L", 1, 3, "LeftArm")):
+        arm_u, back_u = units[arm_i], units[back_i]
+        if (
+            arm_u["Name"] != "(NOTHING)"
+            and back_u["Name"] != "(NOTHING)"
+            and not arm_u.get("_is_shield")
+            and not back_u.get("_is_shield")
+            and back_u.get(arm_key)
+        ):
+            sim = simulate_weapon_bay_pair(arm_u, back_u, swap_prof["t_swap"])
+            arm_melee_punish = bool(arm_u.get("_is_melee")) and not bool(back_u.get("_is_melee"))
+            back_melee_punish = bool(back_u.get("_is_melee")) and not bool(arm_u.get("_is_melee"))
+            d_floor = swap_prof["melee_direct_floor"]
+            bay_mult[arm_i] = (sim["u_arm"], max(sim["u_arm"], d_floor) if arm_melee_punish else sim["u_arm"])
+            bay_mult[back_i] = (sim["u_back"], max(sim["u_back"], d_floor) if back_melee_punish else sim["u_back"])
+            bay_sw_per_sec += sim["sw_per_sec"]
+            bay_wait_frac += sim["wait_frac"]
+            if sim["has_overheat_gun"]:
+                bay_overheat_sides += 1
+            bay_details.append({
+                "side": side_label,
+                "arm": arm_u["Name"],
+                "back": back_u["Name"],
+                "uArm": sim["u_arm"],
+                "uBack": sim["u_back"],
+                "swPerSec": sim["sw_per_sec"],
+                "waitFrac": sim["wait_frac"],
+                "hasOverheat": sim["has_overheat_gun"],
+            })
+
+    for unit_idx, u in enumerate(units):
         if u["Name"] == "(NOTHING)":
             continue
         equipped_unit_count += 1
@@ -951,16 +1108,17 @@ def compute_ac_stats(
                 u_ips = (u["_imp"] / eff_cycle) * hf
                 u_acc = (u["_acc"] / eff_cycle) * hf
             u_direct_dps = u_dps * (u["_dh_adj"] / 100.0)
-        raw_dps_sum += u_dps
+        u_dps_scaled = u_dps * (bay_mult[unit_idx][0] if unit_idx in bay_mult else 1.0)
+        raw_dps_sum += u_dps_scaled
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
-            en_spec_dps += u_dps
+            en_spec_dps += u_dps_scaled
         if atk_t == "Energy":
-            energy_dps += u_dps
+            energy_dps += u_dps_scaled
         elif atk_t == "Kinetic":
-            kinetic_dps += u_dps
+            kinetic_dps += u_dps_scaled
         elif atk_t == "Explosive":
-            explosive_dps += u_dps
+            explosive_dps += u_dps_scaled
         if u.get("_is_coral"):
             coral_weapon_count += 1
         if u["Name"] == "DF-GA-09 SHAO-WEI":
@@ -1008,10 +1166,18 @@ def compute_ac_stats(
         syn_weighted += syn_s * syn_w
         syn_w_sum += syn_w
 
-        total_dps += u_dps * dmg_mult
-        total_direct_dps += u_direct_dps * dmg_mult * dh_os_mult
-        total_ips += u_ips
-        total_acc_ips += u_acc
+        # Apply Weapon Bay shared-trigger duty-cycle scaling to sustained output
+        if unit_idx in bay_mult:
+            u_sus, u_dir = bay_mult[unit_idx]
+            total_dps += u_dps * dmg_mult * u_sus
+            total_direct_dps += u_direct_dps * dmg_mult * dh_os_mult * u_dir
+            total_ips += u_ips * u_sus
+            total_acc_ips += u_acc * u_sus
+        else:
+            total_dps += u_dps * dmg_mult
+            total_direct_dps += u_direct_dps * dmg_mult * dh_os_mult
+            total_ips += u_ips
+            total_acc_ips += u_acc
 
         is_homing = u.get("_is_homing")
         if is_homing:
@@ -1217,6 +1383,12 @@ def compute_ac_stats(
         "paWeaponCount": pa_weapon_count,
         "expansion": exp_name,
         "equippedUnitCount": equipped_unit_count,
+        "swapStyle": swap_key,
+        "bayPairCount": len(bay_details),
+        "baySwapPerSec": round(bay_sw_per_sec, 3),
+        "bayWaitFrac": round(bay_wait_frac, 3),
+        "bayOverheatSides": bay_overheat_sides,
+        "bayDetails": bay_details,
     }
 
 
@@ -1649,17 +1821,19 @@ def analyze_build(
             "text": "Multiple low-ammo weapons — great for short boss fights, but may run dry on long missions.",
         })
 
-    bay_pairs = sum(
-        1
-        for arm_u, back_u, arm_key in ((units[0], units[2], "RightArm"), (units[1], units[3], "LeftArm"))
-        if arm_u["Name"] != "(NOTHING)" and back_u["Name"] != "(NOTHING)" and not back_u.get("_is_shield") and back_u.get(arm_key)
-    )
-    if bay_pairs >= 1:
+    bay_details = stats.get("bayDetails") or []
+    if bay_details:
+        parts_txt = ", ".join(
+            f"{d['side']}: u={int(round(d['uArm']*100))}%/{int(round(d['uBack']*100))}% "
+            f"({d['swPerSec']:.2f} sw/s, wait {int(round(d['waitFrac']*100))}%)"
+            for d in bay_details
+        )
         issues.append({
             "severity": "tip",
             "text": (
-                f"Weapon Bay ({bay_pairs} side{'s' if bay_pairs > 1 else ''}): back hanger weapon shares trigger time "
-                "with its arm weapon — sheet DPS assumes simultaneous firing, so expect lower real uptime when swapping."
+                f"Weapon Bay ({len(bay_details)} side{'s' if len(bay_details) > 1 else ''}) "
+                f"[{stats.get('swapStyle', 'balanced')}]: {parts_txt} — "
+                "sustained DPS/Impact scaled for swap & reload/cool sharing."
             ),
         })
 

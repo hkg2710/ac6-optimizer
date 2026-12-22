@@ -448,3 +448,29 @@ test("renderArenaBrief escapes HTML, shows curated chip, and hides zero OST chip
   assert.ok(html.includes("VP-66EG"));
   assert.ok(html.includes("Weak vs Energy"));
 });
+
+test("swapStyle persists across auto-refresh and is sent in optimize payload", async () => {
+  const { store } = setupGlobals({ ac6_swap_style: "no_swap" });
+  const payloads = [];
+  global.fetch = async (url, opts) => {
+    if (url === "/api/optimize") payloads.push(JSON.parse(opts.body));
+    return { ok: true, json: async () => ({ builds: [] }) };
+  };
+  const app = require("../static/app.js");
+  app.loadSwapStyleFromStorage();
+  assert.equal(app.state.swapStyle, "no_swap");
+  app.state.meta = { catalog: { Expansion: [], Legs: [] }, presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }], missions: [], arena: [] };
+  app.applySaveData({
+    source: "test.sl2",
+    md5_ok: true,
+    owned: { legs: [], expansion: [] },
+    owned_counts: {},
+    unique_parts_count: 0,
+    os_status: "parsed",
+    os_tuning: { weapon_bay: true },
+  }, { isAutoWatch: true });
+  assert.equal(app.state.swapStyle, "no_swap");
+  assert.equal(store.get("ac6_swap_style"), "no_swap");
+  await app.runOptimize();
+  assert.equal(payloads.at(-1).swap_style, "no_swap");
+});

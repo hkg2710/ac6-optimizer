@@ -31,11 +31,13 @@ from .stats import (
     NON_TRACKING_DESCS,
     ORBIT_DESCS,
     SLOT_TO_KIND,
+    SWAP_PROFILES,
     UNIT_SLOTS,
     analyze_build,
     classify_archetype,
     compute_ac_stats,
     is_arm_range_mismatch,
+    simulate_weapon_bay_pair,
     normalize_os_tuning,
 )
 
@@ -186,8 +188,10 @@ def _generate_weapon_loadouts(
     locked: dict[str, str | None] | None = None,
     mission: dict[str, Any] | None = None,
     use_mission_preset: bool = True,
+    swap_style: str = "balanced",
 ) -> list[tuple[str, str, str, str]]:
     """Beam-search diverse, synergistic 4-weapon loadouts for the target archetype."""
+    swap_prof = SWAP_PROFILES.get(swap_style, SWAP_PROFILES["balanced"])
     locked = locked or {}
     arch = ARCHETYPES.get(archetype_id or "", {})
     max_stance = int(arch.get("max_hard_stance", 2))
@@ -409,6 +413,39 @@ def _generate_weapon_loadouts(
                     and cur_low_ammo >= 1
                 ):
                     s -= 35.0
+
+                # Mirror score_build's Weapon Bay duty-cycle & cognitive tax so dedicated back weapons stay competitive
+                if slot in ("rightBack", "leftBack") and name != "(NOTHING)" and not u.get("_is_shield"):
+                    arm_key = "RightArm" if slot == "rightBack" else "LeftArm"
+                    arm_name = combo[0] if slot == "rightBack" else combo[1]
+                    if arm_name != "(NOTHING)" and u.get(arm_key):
+                        arm_u = CATALOG.get("Unit", arm_name)
+                        if not arm_u.get("_is_shield"):
+                            sim = simulate_weapon_bay_pair(arm_u, u, swap_prof["t_swap"])
+                            u_a_eff = sim["u_arm"]
+                            u_b_eff = sim["u_back"]
+                            if bool(arm_u.get("_is_melee")) != bool(u.get("_is_melee")):
+                                d_floor = float(swap_prof["melee_direct_floor"])
+                                if arm_u.get("_is_melee"):
+                                    u_a_eff = max(u_a_eff, 0.5 * (u_a_eff + d_floor))
+                                else:
+                                    u_b_eff = max(u_b_eff, 0.5 * (u_b_eff + d_floor))
+                            u_avg = 0.5 * (u_a_eff + u_b_eff)
+                            s -= max(0.0, 1.0 - u_avg) * 200.0
+                            bay_tax = (
+                                0.04 * sim["sw_per_sec"]
+                                + 0.035 * sim["wait_frac"]
+                                + (0.012 if sim["has_overheat_gun"] else 0.0)
+                            ) * float(swap_prof["tax_mult"])
+                            if slot == "leftBack" and (
+                                combo[0] != "(NOTHING)"
+                                and combo[2] != "(NOTHING)"
+                                and not CATALOG.get("Unit", combo[0]).get("_is_shield")
+                                and not CATALOG.get("Unit", combo[2]).get("_is_shield")
+                                and bool(CATALOG.get("Unit", combo[2]).get("RightArm"))
+                            ):
+                                bay_tax *= 1.35
+                            s -= bay_tax * 350.0
 
                 if archetype_id in ("melee_rush", "missile_kite", "mid_kinetic") and name != "(NOTHING)":
                     est_total = cur_w + u.get("Weight", 0.0) + budget["min_non_unit_weight"]
@@ -934,10 +971,11 @@ def _optimize_frame_for_weapons(
     mission: dict[str, Any] | None = None,
     use_mission_preset: bool = True,
     locked: dict[str, str | None] | None = None,
+    swap_style: str = "balanced",
 ) -> list[tuple[float, dict[str, str | None], dict[str, Any], str | None]]:
     """Multi-seed coordinate-ascent optimizer pairing Generator+Core+Booster+FCS to the weapons."""
     os_t = normalize_os_tuning(os_tuning)
-    weapons = _canonicalize_bay_arms(weapons, locked, os_t["weapon_bay"])
+    weapons = _canonicalize_bay_arms(weapons, locked, os_t["weapon_bay"] and swap_style != "no_swap")
     wp = _weapon_profile(weapons)
     arch = archetype_id or "mid_kinetic"
     sel = _select_frame_inner_for_weapons(cands, wp, arch, weights)
@@ -985,7 +1023,7 @@ def _optimize_frame_for_weapons(
         if key in eval_cache:
             return eval_cache[key]
         try:
-            st = compute_ac_stats(cand_build, os_t, _pre_normalized_os=True, _skip_warnings=True)
+            st = compute_ac_stats(cand_build, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
         except ValueError:
             return None
         sc = (
@@ -1235,6 +1273,7 @@ def optimize_builds(
     use_mission_preset: bool = True,
     archetype: str | None = None,
     arena_id: str | None = None,
+    swap_style: str = "balanced",
 ) -> dict[str, Any]:
     """Run archetype-aware PvE optimization and return Top K diverse builds + analysis."""
     top_k = max(1, min(10, top_k))
@@ -1265,8 +1304,9 @@ def optimize_builds(
             "error": f"Unknown archetype '{archetype}'.",
         }
 
+    eff_weapon_bay = bool(os_t["weapon_bay"]) and swap_style != "no_swap"
     try:
-        cands = _build_candidates(owned, locked_clean, excluded_set, allowed_legs, os_t["weapon_bay"])
+        cands = _build_candidates(owned, locked_clean, excluded_set, allowed_legs, eff_weapon_bay)
     except ValueError as exc:
         return {
             "builds": [],
@@ -1299,7 +1339,7 @@ def optimize_builds(
     baseline_stats = None
     if current_build and all(current_build.get(s) for s in ("head", "core", "arms", "legs", "fcs", "generator")):
         try:
-            baseline_stats = compute_ac_stats(current_build, os_t)
+            baseline_stats = compute_ac_stats(current_build, os_t, swap_style=swap_style)
             base_arch = classify_archetype(baseline_stats)
             base_sc = None
             if baseline_stats["valid"]:
@@ -1322,17 +1362,37 @@ def optimize_builds(
         )
     all_results: list[tuple[float, dict[str, str | None], dict[str, Any], str | None]] = []
 
+    cands_nobay = None
+    if eff_weapon_bay and not any(
+        locked_clean.get(s) and not CATALOG.can_fit_slot(CATALOG.get("Unit", locked_clean[s]), s, False)
+        for s in ("rightBack", "leftBack")
+    ):
+        try:
+            cands_nobay = _build_candidates(owned, locked_clean, excluded_set, allowed_legs, False)
+        except ValueError:
+            cands_nobay = None
+
     loadouts_per_arch = 4 if len(active_archetypes) >= 4 else 6
     for aid in active_archetypes:
         exp_name = _pick_expansion(
             cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=aid, mission=mission, use_mission_preset=use_mission_preset
         )
         w_loadouts = _generate_weapon_loadouts(
-            cands, weights, max_loadouts=loadouts_per_arch, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset
+            cands, weights, max_loadouts=loadouts_per_arch, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style=swap_style
         )
+        # Keep top dedicated-back (no-swap) loadouts in the pool so non-swap builds compete fairly under swap penalties
+        if cands_nobay is not None:
+            nb_loadouts = _generate_weapon_loadouts(
+                cands_nobay, weights, max_loadouts=2, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style="no_swap"
+            )
+            seen_w = set(w_loadouts)
+            for nb in nb_loadouts:
+                if nb not in seen_w:
+                    w_loadouts.append(nb)
+                    seen_w.add(nb)
         for w4 in w_loadouts:
             arch_res = _optimize_frame_for_weapons(
-                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean
+                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean, swap_style=swap_style
             )
             # Re-classify and re-score with canonical archetype so result scores exactly match baseline / upgrades
             res_canon = []
@@ -1377,7 +1437,7 @@ def optimize_builds(
 
     formatted = []
     for rank, (sc, b, st, aid) in enumerate(diverse, start=1):
-        full_st = compute_ac_stats(b, os_t, _pre_normalized_os=True) if "fcsRangeWarning" not in st else st
+        full_st = compute_ac_stats(b, os_t, _pre_normalized_os=True, swap_style=swap_style) if "fcsRangeWarning" not in st else st
         formatted.append({
             "rank": rank,
             "score": sc,
