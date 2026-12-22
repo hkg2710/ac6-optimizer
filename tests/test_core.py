@@ -198,13 +198,43 @@ class TestSaveParser(unittest.TestCase):
         struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
         parsed = parse_save_bytes(bytes(hdr) + blob, source_label="synth.sl2")
         self.assertTrue(parsed["md5_ok"])
-        self.assertEqual(parsed["os_status"], "present_manual")
+        self.assertEqual(parsed["os_status"], "parsed")
+        self.assertEqual(parsed["os_tuning"]["kinetic"], 1)
+        self.assertEqual(parsed["os_tuning"]["weapon_bay"], False)
+        self.assertEqual(parsed["os_tuning"]["expansions"], [])
         self.assertEqual(parsed["equipped"]["rightArm"], "RF-024 TURNER")
         self.assertEqual(parsed["equipped"]["rightBack"], "RF-024 TURNER")
         self.assertIn("HD-011 MELANDER", parsed["owned"]["head"])
         self.assertIn("AG-J-098 JOSO", parsed["owned"]["generator"])
         self.assertIn("BST-G1/P10", parsed["owned"]["booster"])
         self.assertIn("FCS-G1/P01", parsed["owned"]["fcs"])
+
+    def test_os_reinforce_parsing_and_fallback(self) -> None:
+        from backend.save_parser import parse_os_reinforce
+        import struct
+
+        self.assertEqual(parse_os_reinforce(None)[0], "missing")
+        self.assertEqual(parse_os_reinforce(b"\x00" * 80)[0], "empty")
+        self.assertEqual(parse_os_reinforce(b"\x01" * 40)[0], "present_manual")
+        self.assertEqual(parse_os_reinforce(b"\x01" * 100)[0], "present_manual")
+
+        # Out-of-range levels clamp cleanly to maxLv
+        raw = [0] * 20
+        raw[0] = 99  # kinetic max 5
+        raw[3] = 99  # melee max 3
+        raw[5] = 1   # mitigation
+        raw[12] = 1  # ASSAULT ARMOR
+        raw[16] = 1  # Boost Kick
+        raw[18] = 1  # Weapon Bay
+        status, msg, os_t = parse_os_reinforce(struct.pack("<20I", *raw))
+        self.assertEqual(status, "parsed")
+        self.assertEqual(os_t["kinetic"], 5)
+        self.assertEqual(os_t["melee"], 3)
+        self.assertEqual(os_t["mitigation"], 1)
+        self.assertTrue(os_t["weapon_bay"])
+        self.assertTrue(os_t["boost_kick"])
+        self.assertEqual(os_t["expansions"], ["ASSAULT ARMOR"])
+        self.assertIn("Weapon Bay", msg)
 
     def test_real_save_if_present(self) -> None:
         saves = discover_save_files()
@@ -216,10 +246,20 @@ class TestSaveParser(unittest.TestCase):
         st = compute_ac_stats(parsed["equipped"])
         if parsed["save_ap"]:
             self.assertEqual(st["ap"], parsed["save_ap"])
-        # Ensure every equipped non-empty part is reported as owned
+        # Ensure every equipped non-empty part is reported as owned (allowing Weapon Bay arm weapons on back slots)
+        wb_on = bool((parsed.get("os_tuning") or {}).get("weapon_bay"))
         for slot, name in parsed["equipped"].items():
             if name and slot != "expansion":
-                self.assertIn(name, parsed["owned"][slot], f"{slot}={name} missing from owned")
+                allowed = set(parsed["owned"][slot])
+                if wb_on and slot == "rightBack":
+                    allowed |= set(parsed["owned"]["rightArm"])
+                elif wb_on and slot == "leftBack":
+                    allowed |= set(parsed["owned"]["leftArm"])
+                self.assertIn(name, allowed, f"{slot}={name} missing from owned")
+        if parsed["os_status"] == "parsed":
+            self.assertIsInstance(parsed["os_tuning"], dict)
+            self.assertIn("weapon_bay", parsed["os_tuning"])
+            self.assertIn("expansions", parsed["os_tuning"])
 
 
 class TestOptimizer(unittest.TestCase):
@@ -1552,9 +1592,9 @@ class TestLogicAuditRegressions(unittest.TestCase):
         from backend.save_parser import CHECKSUM_TAIL, EQ_INVENTORY_MAX_SLOTS, EQ_INVENTORY_OFFSET, SL2_AES_KEY
         from backend.stats import _fcs_range_warning
 
-        # B-01: _fcs_range_warning uses DPS+AccImpact-weighted average range
+        # B-01: _fcs_range_warning uses DPS+AccImpact-weighted average range (130m close cutoff)
         fcs_bad_close = {"Name": "FCS-G2/P10SLT", "CloseRangeAssist": 20, "MediumRangeAssist": 80, "LongRangeAssist": 80}
-        heavy_cqc = {"_is_homing": False, "_is_melee": False, "_range": 100.0, "_dps": 900.0, "_acc_ips": 600.0}
+        heavy_cqc = {"_is_homing": False, "_is_melee": False, "_range": 90.0, "_dps": 900.0, "_acc_ips": 600.0}
         light_long = {"_is_homing": False, "_is_melee": False, "_range": 350.0, "_dps": 150.0, "_acc_ips": 100.0}
         w_rng = _fcs_range_warning(fcs_bad_close, [heavy_cqc, light_long])
         self.assertIsNotNone(w_rng)
@@ -1855,6 +1895,153 @@ class TestLogicAuditRegressions(unittest.TestCase):
         struct.pack_into("<qI", buf, 0x40 + 8, 0x20, 0x20)
         with self.assertRaises(ValueError):
             _extract_user_data0(bytes(buf))
+
+    def test_reports_mechanics_and_heuristics(self) -> None:
+        from backend.stats import _fcs_range_warning, classify_archetype
+
+        # 1. Lightweight breakpoint is 62,500 (aligned with BOOST_BP & Patch 1.03.1+)
+        light_b = {
+            "rightArm": "HG-003 COQUILLETT", "leftArm": "HG-003 COQUILLETT",
+            "rightBack": None, "leftBack": None,
+            "head": "EL-TH-10 FIRMEZA", "core": "EL-TC-10 FIRMEZA",
+            "arms": "EL-TA-10 FIRMEZA", "legs": "EL-TL-10 FIRMEZA",
+            "booster": "ALULA/21E", "fcs": "FC-006 ABBOT",
+            "generator": "VP-20S", "expansion": "PULSE ARMOR",
+        }
+        st_light = compute_ac_stats(light_b)
+        self.assertLess(st_light["totalWeight"], 62500)
+        self.assertEqual(st_light["weightClass"], "Lightweight")
+
+        # Find a real build between 62,500 and 65,000
+        mid_b = {
+            "rightArm": "RF-024 TURNER", "leftArm": "RF-024 TURNER",
+            "rightBack": "BML-G1/P20MLT-04", "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER", "core": "BD-012 MELANDER C3",
+            "arms": "AR-011 MELANDER", "legs": "LG-012 MELANDER C3",
+            "booster": "ALULA/21E", "fcs": "FC-006 ABBOT",
+            "generator": "VP-20S", "expansion": "PULSE ARMOR",
+        }
+        st_mid = compute_ac_stats(mid_b)
+        self.assertGreaterEqual(st_mid["totalWeight"], 62500)
+        self.assertLess(st_mid["totalWeight"], 65000)
+        self.assertEqual(st_mid["weightClass"], "Midweight")
+
+        # 2. HUXLEY & ORBT use 6 salvos per overheat cycle (both are in SINGLE_BULLET_RAPID_FIRE_UNITS)
+        orbt = CATALOG.get("Unit", "45-091 ORBT")
+        hux = CATALOG.get("Unit", "BO-044 HUXLEY")
+        self.assertAlmostEqual(orbt["_dps"], 2592.0 / (5.0 / (1.0 / 3.0) + 1.6 + 1000.0 / (145.0 * 0.85)), places=1)
+        self.assertAlmostEqual(hux["_dps"], 1344.0 / (5.0 / (5.6 / 8.0) + 1.6 + 1000.0 / (95.0 * 0.85)), places=1)
+
+        # 3. One-shot weapons exempt from continuous recoil buildup load
+        for name in ("SG-027 ZIMMERMAN", "SG-026 HALDEMAN", "WR-0777 SWEET SIXTEEN"):
+            self.assertEqual(CATALOG.get("Unit", name)["_recoil_load"], 0.0)
+
+        # 4. Close-range cutoff is 130m (135m counts as mid)
+        syn_135 = {"_is_homing": False, "_is_melee": False, "_range": 135.0, "_dps": 300.0, "_acc_ips": 100.0, "Description": "Rifle"}
+        fcs_slt = CATALOG.get("FCS", "FCS-G2/P10SLT")
+        warn_135 = _fcs_range_warning(fcs_slt, [syn_135])
+        self.assertIsNotNone(warn_135)
+        self.assertIn("Mid-range", warn_135)
+
+        # 5. >390m Intercept warning
+        syn_410 = {"_is_homing": False, "_is_melee": False, "_range": 410.0, "_dps": 300.0, "_acc_ips": 100.0, "Description": "Rifle"}
+        warn_410 = _fcs_range_warning(CATALOG.get("FCS", "VE-21B"), [syn_410])
+        self.assertIsNotNone(warn_410)
+        self.assertIn("390m", warn_410)
+
+        # 6. Flamethrower exempt from FCS close-range warning (FightinCowboy #18 Chef)
+        chef_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "WB-0000 BAD COOK", "leftArm": "WB-0000 BAD COOK",
+            "rightBack": "Vvc-700LD", "leftBack": "Vvc-700LD",
+            "fcs": "FCS-G2/P10SLT",
+        }
+        st_chef = compute_ac_stats(chef_b)
+        self.assertIsNone(st_chef["fcsRangeWarning"])
+        self.assertNotEqual(classify_archetype(st_chef), "missile_kite")
+
+        # 7. Mixed-tracking exemption (P10SLT + NACHTREIHER/46E + homing weapon, Chrightt #7)
+        hunter_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "MA-J-200 RANSETSU-RF", "leftArm": "MA-J-200 RANSETSU-RF",
+            "rightBack": "BML-G1/P20MLT-04", "leftBack": "BML-G1/P20MLT-04",
+            "arms": "NACHTREIHER/46E", "fcs": "FCS-G2/P10SLT",
+        }
+        self.assertIsNone(compute_ac_stats(hunter_b)["fcsRangeWarning"])
+
+        # 8. True missile-dominant build remains missile_kite
+        kite_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "WS-5000 APERITIF", "leftArm": "WS-5000 APERITIF",
+            "rightBack": "BML-G1/P20MLT-04", "leftBack": "BML-G1/P20MLT-04",
+            "legs": "EL-TL-10 FIRMEZA",
+        }
+        self.assertEqual(classify_archetype(compute_ac_stats(kite_b)), "missile_kite")
+
+        # 9. AURORA scales BOTH damage and reload time with Energy Firearm Spec
+        aurora_base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": None, "leftArm": None,
+            "rightBack": "IA-C01W3: AURORA", "leftBack": None,
+            "generator": "VP-20C",  # spec 100
+        }
+        aurora_ve20b = {**aurora_base, "generator": "VE-20B"}  # spec 150 -> 1.25 dmg / 0.5 time = 2.5x DPS
+        dps_100 = compute_ac_stats(aurora_base)["dps"]
+        dps_150 = compute_ac_stats(aurora_ve20b)["dps"]
+        self.assertAlmostEqual(dps_150 / dps_100, 2.5, places=1)
+
+        # 10. Charge Energy Load peak calculation (never divides by zero even on shortfall)
+        chg_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "VP-66LR", "leftArm": None,
+            "rightBack": "VE-60LCA", "leftBack": None,
+            "generator": "VE-20C",
+        }
+        st_chg = compute_ac_stats(chg_b)
+        self.assertEqual(st_chg["enChargeEnLoadPeak"], 240)
+        self.assertLessEqual(st_chg["enChargeSupplyEff"], st_chg["enSupplyEfficiency"])
+
+        chg_short = {**chg_b, "generator": "AG-J-098 JOSO"}
+        st_short = compute_ac_stats(chg_short)
+        self.assertGreater(st_short["enChargeSupplyEff"], 0)
+
+        # 11. WLT 001 +254 EN tip, Coral core tip (LAMMERGEIER/40F), Melee thrust tip (GRIDWALKER), Tetrapod hover caveat, SHAO-WEI note
+        wlt_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "RF-024 TURNER", "leftArm": "RF-024 TURNER",
+            "rightBack": "VP-60LCS", "leftBack": "VP-60LCS",
+            "fcs": "IB-C03F: WLT 001", "generator": "VE-20B",
+        }
+        wlt_st = compute_ac_stats(wlt_b)
+        wlt_an = analyze_build(wlt_b, wlt_st)
+        all_txt = " ".join(i["text"] for i in wlt_an["issues"])
+        if wlt_st["enSupplyEfficiency"] < 4000:
+            self.assertIn("P05", all_txt)
+
+        coral_b = {**DEMO_PRESETS["full"]["equipped"], "core": "BD-011 MELANDER", "generator": "IB-C03G: NGI 000"}
+        coral_txt = " ".join(i["text"] for i in analyze_build(coral_b, compute_ac_stats(coral_b))["issues"])
+        self.assertIn("LAMMERGEIER/40F", coral_txt)
+
+        mel_b = {**DEMO_PRESETS["full"]["equipped"], "leftArm": "HI-32: BU-TT/A", "legs": "LG-011 MELANDER", "booster": "BST-G1/P10"}
+        mel_txt = " ".join(i["text"] for i in analyze_build(mel_b, compute_ac_stats(mel_b))["issues"])
+        self.assertIn("GRIDWALKER", mel_txt)
+
+        tetra_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "legs": "LG-033M VERRILL",
+            "rightBack": "VE-60SNA", "leftBack": "VE-60SNA",
+        }
+        tetra_str = " ".join(analyze_build(tetra_b, compute_ac_stats(tetra_b))["strengths"])
+        self.assertIn("hover", tetra_str.lower())
+
+        shao_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "RF-024 TURNER", "leftArm": None,
+            "rightBack": "DF-GA-09 SHAO-WEI", "leftBack": None,
+            "arms": "NACHTREIHER/46E",
+        }
+        shao_an = analyze_build(shao_b, compute_ac_stats(shao_b))
+        self.assertIn("SHAO-WEI", " ".join(i["text"] for i in shao_an["issues"]))
 
 
 if __name__ == "__main__":

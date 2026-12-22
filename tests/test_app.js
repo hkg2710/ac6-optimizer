@@ -124,6 +124,33 @@ test("applySaveData restores localStorage OS tuning when leaving empty save", ()
   assert.equal(app.state.osTuning.weapon_bay, true);
   assert.deepEqual(app.state.osTuning.expansions, ["ASSAULT ARMOR"]);
   assert.deepEqual(app.state.saveData.owned.expansion, ["ASSAULT ARMOR"]);
+
+  // Parsed OsReinforce populates in-memory view without overwriting localStorage
+  app.applySaveData({
+    source: "parsed.sl2",
+    md5_ok: true,
+    os_status: "parsed",
+    os_message: "Auto-loaded OS Tuning from save",
+    os_tuning: {
+      kinetic: 0,
+      explosive: 0,
+      energy: 0,
+      melee: 2,
+      direct_hit: 0,
+      mitigation: 1,
+      weapon_bay: true,
+      expansions: ["PULSE ARMOR"],
+    },
+    unique_parts_count: 2,
+    owned: { legs: ["LG-011 MELANDER"], expansion: [] },
+  });
+  assert.equal(app.state.osTuning.kinetic, 0);
+  assert.equal(app.state.osTuning.melee, 2);
+  assert.equal(app.state.osTuning.mitigation, 1);
+  assert.equal(app.state.osTuning.weapon_bay, true);
+  assert.deepEqual(app.state.osTuning.expansions, ["PULSE ARMOR"]);
+  assert.deepEqual(app.state.saveData.owned.expansion, ["PULSE ARMOR"]);
+  assert.equal(JSON.parse(global.localStorage.getItem("ac6_opt_os")).kinetic, 4);
 });
 
 test("applySlotLock and excludePart resolve Tank/booster and lock/exclude conflicts", () => {

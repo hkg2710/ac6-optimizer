@@ -617,6 +617,16 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
     state.osTuning.weapon_bay = false;
     state.osTuning.expansions = [];
+  } else if (data.os_status === "parsed" && data.os_tuning) {
+    // Apply decoded OsReinforce values in memory without overwriting stored manual defaults
+    for (const [k, cfg] of Object.entries(OS_LABELS)) {
+      const v = Number(data.os_tuning[k] ?? 0);
+      state.osTuning[k] = Math.max(0, Math.min(cfg.max, Number.isFinite(v) ? Math.round(v) : 0));
+    }
+    state.osTuning.weapon_bay = Boolean(data.os_tuning.weapon_bay);
+    state.osTuning.expansions = Array.isArray(data.os_tuning.expansions)
+      ? data.os_tuning.expansions.filter((n) => typeof n === "string")
+      : [];
   } else {
     // Restore stored OS Tuning when leaving an empty save for a non-empty save or demo mode
     loadOsFromStorage();

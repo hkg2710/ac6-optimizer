@@ -35,6 +35,7 @@ SINGLE_BULLET_RAPID_FIRE_UNITS = {
     "MA-E-211 SAMPU",
     "MA-J-201 RANSETSU-AR",
 }
+ORBIT_SALVOS_PER_OVERHEAT = 6
 
 AKIMBO_PISTOL_DESCS = ("Handgun", "Burst Handgun")
 AKIMBO_PAIR_DESCS = ("Shotgun", "Machine Gun", "Burst Machine Gun")
@@ -107,8 +108,8 @@ COMBAT_RANGE_BY_DESC: dict[str, float] = {
     "Pulse Shield Launcher": 80.0,
     "Explosive Thrower": 110.0,
     "Flamethrower": 115.0,
-    "Pulse Gun": 130.0,
-    "Pulse Cannon": 135.0,
+    "Pulse Gun": 120.0,
+    "Pulse Cannon": 125.0,
     "Napalm Bomb Launcher": 170.0,
     "Stun Bomb Launcher": 180.0,
     "Bazooka": 190.0,
@@ -186,11 +187,10 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
                 mag_size = max(bullet_group, math.ceil(1000.0 / heat_per_shot) * bullet_group)
                 reload_time = oh_delay + 1000.0 / (cool * oh_scale)
             elif heat <= 0.0:
-                # Orbits (ORBT, HUXLEY): EquipParamWeapon gives exact overheat delay (1.6s) & cooling scale (85%), but omits ATKHeatBuildup; use ~4.5s active burst.
-                active_time = 4.5
+                # Orbits (ORBT, HUXLEY) omit ATKHeatBuildup in EquipParamWeapon; Chrightt verified 6 salvos per overheat cycle.
                 oh_delay = float(u.get("OverheatCoolingDelay") or cool_delay)
                 oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
-                mag_size = max(bullet_group, round(active_time * rf) * bullet_group)
+                mag_size = ORBIT_SALVOS_PER_OVERHEAT * bullet_group
                 reload_time = oh_delay + 1000.0 / (cool * oh_scale)
 
     dps = 0.0
@@ -315,7 +315,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     elif is_shield or res["_is_melee"] or res["_is_homing"]:
         res["_range"] = float(u.get("EffectiveRange") or 0.0)
     elif desc == "Spread Bazooka":
-        res["_range"] = 135.0 if float(u.get("BlastRadius") or 0.0) <= 40.0 else 200.0
+        res["_range"] = 125.0 if float(u.get("BlastRadius") or 0.0) <= 40.0 else 200.0
     elif desc in COMBAT_RANGE_BY_DESC:
         res["_range"] = COMBAT_RANGE_BY_DESC[desc]
     else:
@@ -372,7 +372,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         res["_range_band"] = "melee"
     elif res["_is_homing"]:
         res["_range_band"] = "missile"
-    elif desc in ("Explosive Thrower", "Flamethrower") or (0.0 < res["_range"] < 140.0):
+    elif desc in ("Explosive Thrower", "Flamethrower") or (0.0 < res["_range"] < 130.0):
         res["_range_band"] = "close"
     elif res["_range"] >= 260.0:
         res["_range_band"] = "long"
@@ -381,12 +381,14 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_damage_mit"] = float(u.get("DamageMitigation") or 0.0) if is_shield else 0.0
     res["_recoil"] = float(u.get("Recoil") or 0.0)
     res["_rf_norm"] = 0.0 if math.isnan(rf) else rf
-    # Continuous recoil pressure (rapid-fire / dual-trigger weapons where Arm RecoilControl matters)
-    if not is_shield and not res["_is_melee"] and not res["_has_hard_stance"] and res["_recoil"] > 0:
+    # Continuous recoil pressure (rapid-fire / dual-trigger weapons where Arm RecoilControl matters); one-shot guns reset between shots
+    is_one_shot = (u.get("ReloadType") == "Single Shot") and (res["_rf_norm"] <= 0.0)
+    if not is_shield and not res["_is_melee"] and not res["_has_hard_stance"] and not is_one_shot and res["_recoil"] > 0:
         eff_rate = min(8.0, res["_rf_norm"] if res["_rf_norm"] > 0 else 1.5)
         res["_recoil_load"] = res["_recoil"] * eff_rate if (res["_wtype"] in ("Full-Auto", "Burst") or res["_rf_norm"] >= 2.2) else res["_recoil"] * 0.4
     else:
         res["_recoil_load"] = 0.0
+    res["_chg_en_delta"] = max(0.0, float(u.get("ChgENLoad") or 0.0) - float(u.get("ENLoad") or 0.0))
     res["_pa_interference"] = float(u.get("PAInterference") or 0.0)
     res["_bullet_speed"] = float(u.get("BulletSpeed") or 0.0)
     res["_bullet_cost"] = int(u.get("BulletCost") or 0)
@@ -508,11 +510,16 @@ def _fcs_range_warning(
     fcs: dict[str, Any] | None,
     offensive: list[dict[str, Any]],
     owned_fcs: set[str] | None = None,
+    arms_firearm_spec: float | None = None,
 ) -> str | None:
     """Return a warning if the FCS lacks assist for the build's non-homing, non-melee firearms."""
     if not fcs or not offensive:
         return None
-    non_homing = [u for u in offensive if not u.get("_is_homing") and not u.get("_is_melee")]
+    # Flamethrowers (Bad Cook) do not rely on red-reticle tracking
+    non_homing = [
+        u for u in offensive
+        if not u.get("_is_homing") and not u.get("_is_melee") and u.get("Description") != "Flamethrower"
+    ]
     if not non_homing:
         return None
     w_sum = 0.0
@@ -522,13 +529,23 @@ def _fcs_range_warning(
         rng_sum += u.get("_range", 180.0) * w
         w_sum += w
     avg_rng = rng_sum / w_sum
-    if avg_rng < 140 and fcs["CloseRangeAssist"] < 55:
+    if any(float(u.get("_range", 0.0)) > 390.0 for u in non_homing):
+        return f"Weapon range exceeds 390m (FCS {fcs['Name']} loses intercept tracking past 390m and breaks lock at 450m)."
+    # Mixed-tracking strategy (Chrightt #7): missile FCS paired with high Firearm Spec arms
+    if (
+        arms_firearm_spec is not None
+        and arms_firearm_spec >= 115
+        and fcs.get("MissileLockCorrection", 0) >= 120
+        and any(u.get("_is_homing") for u in offensive)
+    ):
+        return None
+    if avg_rng < 130 and fcs["CloseRangeAssist"] < 55:
         recs = _format_fcs_recs(
             [("IA-C01F: OCELLUS", "OCELLUS"), ("FC-006 ABBOT", "ABBOT"), ("FC-008 TALBOT", "TALBOT")],
             owned_fcs,
         )
         return f"Close-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider {recs}."
-    if 140 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
+    if 130 <= avg_rng < 260 and fcs["MediumRangeAssist"] < 50:
         recs = _format_fcs_recs(
             [("FCS-G2/P05", "P05"), ("IB-C03F: WLT 001", "WLT 001"), ("FC-008 TALBOT", "TALBOT")],
             owned_fcs,
@@ -558,7 +575,7 @@ def _compute_range_synergy(
     if u.get("_is_melee"):
         return 0.8 + 0.002 * fcs["CloseRangeAssist"], 0.85
     rng = u.get("_range", 200.0)
-    if rng < 140:
+    if rng < 130:
         assist = fcs["CloseRangeAssist"]
     elif rng < 260:
         assist = fcs["MediumRangeAssist"]
@@ -709,6 +726,7 @@ def compute_ac_stats(
 
     # Offensive metrics with OS Tuning + Generator EN Firearm Spec + Arms Melee Spec + FCS synergy
     en_spec_mult = 1.0 + (gen["EnergyFirearmSpec"] - 100.0) * 0.005
+    en_spec_time_mult = max(0.25, 2.0 - gen["EnergyFirearmSpec"] / 100.0)
     melee_spec_mult = 1.0 + (arms["MeleeSpecialization"] - 100.0) * 0.005
     dh_os_mult = 1.0 + (os_t["direct_hit"] * OS_STEP_PCT["direct_hit"]) / 100.0
     arms_load_ratio = arms_load / arms_load_limit if arms_load_limit > 0 else 2.0
@@ -744,6 +762,7 @@ def compute_ac_stats(
     charge_stance_count = 0
     max_pa_interference = 0.0
     pa_weapon_count = 0
+    max_chg_en_delta = 0.0
     syn_weighted = 0.0
     syn_w_sum = 0.0
     band_close = 0.0
@@ -778,20 +797,32 @@ def compute_ac_stats(
             dmg_mult *= 1.0 + (os_t["energy"] * OS_STEP_PCT["energy"]) / 100.0
         # MOONLIGHT uses both Melee Spec (arms) and EN Firearm Spec (generator); TAI-YANG-SHOU uses Explosive OS only
         u_dps = u["_dps"]
+        u_direct_dps = u["_direct_dps"]
+        u_ips = u["_ips"]
+        u_acc = u["_acc_ips"]
+        # Since patch 1.03.1, AURORA reload time scales with Energy Firearm Spec alongside damage
+        if u["Name"] == "IA-C01W3: AURORA":
+            rate_scale = 1.0 / en_spec_time_mult
+            u_dps *= rate_scale
+            u_direct_dps *= rate_scale
+            u_ips *= rate_scale
+            u_acc *= rate_scale
         raw_dps_sum += u_dps
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
             en_spec_dps += u_dps
+        chg_delta = u.get("_chg_en_delta", 0.0)
+        if chg_delta > max_chg_en_delta:
+            max_chg_en_delta = chg_delta
 
         # FCS range-band synergy (direct-fire guns outweigh homing missiles)
         syn_s, syn_w = _compute_range_synergy(u, fcs, melee_boost)
         syn_weighted += syn_s * syn_w
         syn_w_sum += syn_w
 
-        u_acc = u["_acc_ips"]
         total_dps += u_dps * dmg_mult
-        total_direct_dps += u["_direct_dps"] * dmg_mult * dh_os_mult
-        total_ips += u["_ips"]
+        total_direct_dps += u_direct_dps * dmg_mult * dh_os_mult
+        total_ips += u_ips
         total_acc_ips += u_acc
 
         is_homing = u.get("_is_homing")
@@ -838,7 +869,13 @@ def compute_ac_stats(
 
     avg_synergy = (syn_weighted / syn_w_sum) if syn_w_sum > 0 else 0.75
     fcs_avg = (fcs["CloseRangeAssist"] + fcs["MediumRangeAssist"] + fcs["LongRangeAssist"]) / 3.0
-    fcs_range_warning = None if _skip_warnings else _fcs_range_warning(fcs, offensive_units)
+    fcs_range_warning = None if _skip_warnings else _fcs_range_warning(
+        fcs, offensive_units, arms_firearm_spec=arms["FirearmSpecialization"]
+    )
+    en_charge_supply_eff = 100.0 if (total_en_load + max_chg_en_delta > en_output) else piecewise_linear(
+        en_output - (total_en_load + max_chg_en_delta),
+        [(0.0, 1500.0), (1800.0, 9000.0), (3500.0, 16500.0)],
+    )
     leg_type = legs.get("LegType", "")
     is_tetra = leg_type == "Tetrapod"
     effective_firing_stance = 0 if (is_tank or is_tetra) else hard_stance_count
@@ -852,8 +889,8 @@ def compute_ac_stats(
 
     en_weapon_ratio = (en_spec_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
 
-    # Weight class breakpoints (dsaBOSS Weight Classes / Leg Types guides); Tanks have no deadweight cliff
-    if total_weight < 65000.0:
+    # Weight class breakpoints aligned with BOOST_BP & Patch 1.03.1+ curve (62.5k / 75k / 80k)
+    if total_weight < 62500.0:
         weight_class = "Lightweight"
     elif total_weight <= 75000.0 or (is_tank and total_weight < 80000.0):
         weight_class = "Midweight"
@@ -914,6 +951,8 @@ def compute_ac_stats(
         "enOutput": round(en_output),
         "enLoad": round(total_en_load),
         "enSupplyEfficiency": round(en_supply_eff),
+        "enChargeEnLoadPeak": round(max_chg_en_delta),
+        "enChargeSupplyEff": round(en_charge_supply_eff),
         "enRedlineDelay": round(en_redline_delay, 2),
         "fullRechargeTime": round(full_recharge, 2),
         "generatorType": gen.get("GeneratorType", ""),
@@ -998,7 +1037,7 @@ def classify_archetype(stats: dict[str, Any]) -> str:
         return "melee_rush"
     if stats.get("legType") == "Tetrapod" and (stats.get("hardStanceCount", 0) >= 1 or stats.get("chargeStanceCount", 0) >= 1):
         return "tetra_artillery"
-    if stats.get("homingWeaponCount", 0) >= 2 and stats.get("hardStanceCount", 0) == 0:
+    if stats.get("homingWeaponCount", 0) >= 2 and stats.get("hardStanceCount", 0) == 0 and stats.get("primaryRangeBand") == "missile":
         return "missile_kite"
     return "mid_kinetic"
 
@@ -1050,16 +1089,28 @@ def analyze_build(
             "text": f"{stats['effectiveFiringStance']} weapons trigger Firing Stance lock on {leg_type} legs — leaves you exposed. Keep at most 1 for punish, or switch to Tetrapod/Tank.",
         })
     elif leg_type in ("Tetrapod", "Tank") and (stats.get("hardStanceCount", 0) + stats.get("chargeStanceCount", 0)) >= 2:
-        strengths.append(f"{leg_type} legs completely negate Firing Stance lock for heavy weapons")
+        if leg_type == "Tetrapod":
+            strengths.append("Tetrapod legs negate Firing Stance lock while hovering (grounded heavy back weapons still trigger stance)")
+        else:
+            strengths.append("Tank legs completely negate Firing Stance lock for heavy weapons")
 
     # FCS vs weapon range band
     if fcs and offensive:
         if owned_fcs is not None:
-            fcs_warn = _fcs_range_warning(fcs, offensive, owned_fcs=owned_fcs)
+            fcs_warn = _fcs_range_warning(
+                fcs, offensive, owned_fcs=owned_fcs, arms_firearm_spec=stats.get("armsFirearmSpec")
+            )
         else:
-            fcs_warn = stats["fcsRangeWarning"] if "fcsRangeWarning" in stats else _fcs_range_warning(fcs, offensive)
+            fcs_warn = stats["fcsRangeWarning"] if "fcsRangeWarning" in stats else _fcs_range_warning(
+                fcs, offensive, arms_firearm_spec=stats.get("armsFirearmSpec")
+            )
         if fcs_warn:
             issues.append({"severity": "warn", "text": fcs_warn})
+        if fcs["Name"] == "IB-C03F: WLT 001" and stats.get("primaryRangeBand") != "long" and stats.get("enSupplyEfficiency", 0) < 4000:
+            issues.append({
+                "severity": "tip",
+                "text": "FCS WLT 001 costs +254 EN Load over P05 — unless you need long-range assist, FCS-G2/P05 frees EN for faster recharge.",
+            })
         if stats.get("homingWeaponCount", 0) >= 2 and fcs["MissileLockCorrection"] < 95:
             ml_recs = _format_fcs_recs(
                 [("FCS-G2/P10SLT", "P10SLT"), ("FCS-G2/P12SML", "P12SML")],
@@ -1088,12 +1139,17 @@ def analyze_build(
         else:
             issues.append({
                 "severity": "tip",
-                "text": "Coral Generators recover slowly unless redlined — pair with a high Supply Adj core (MAIN DISH, HAL 826) for smoother EN flow.",
+                "text": "Coral Generators recover slowly unless redlined — pair with a high Supply Adj core (MAIN DISH, LAMMERGEIER/40F, HAL 826) for smoother EN flow.",
             })
     elif stats.get("enFirearmSpec", 100) >= 125 and stats.get("enSupplyEfficiency", 0) < 2500:
         issues.append({
             "severity": "tip",
             "text": f"Generator {build.get('generator')} has low EN Output, slowing recharge ({stats['enSupplyEfficiency']:,}) — consider a high Output Adj core (EPHEMERA, HAL 826, VE-40A).",
+        })
+    if stats.get("enChargeEnLoadPeak", 0) > 0 and stats.get("enChargeSupplyEff", 0) < 1500 and stats.get("enSupplyEfficiency", 0) >= 2000:
+        issues.append({
+            "severity": "tip",
+            "text": f"Holding weapon charge adds +{stats['enChargeEnLoadPeak']} EN Load, dropping Supply Efficiency to {stats['enChargeSupplyEff']:,} while charging.",
         })
 
     # Arms <-> Melee / Recoil synergy
@@ -1115,12 +1171,18 @@ def analyze_build(
             if m_thrust < 9500:
                 issues.append({
                     "severity": "tip",
-                    "text": f"Booster {booster['Name']} has low Melee Thrust ({m_thrust:.0f}) — KIKAKU / FLUEGEL make melee lunges connect more reliably.",
+                    "text": f"Booster {booster['Name']} has low Melee Thrust ({m_thrust:.0f}) — KIKAKU / FLUEGEL / GRIDWALKER make melee lunges connect more reliably.",
                 })
     elif any(u["Name"] == "DF-ET-09 TAI-YANG-SHOU" for u in offensive) and stats.get("armsMeleeSpec", 100) >= 145:
         issues.append({
             "severity": "tip",
             "text": "Note: TAI-YANG-SHOU (Explosive Thrower) does NOT scale with Arms Melee Spec.",
+        })
+
+    if any(u["Name"] == "DF-GA-09 SHAO-WEI" for u in offensive) and stats.get("armsRecoilControl", 100) < 120:
+        issues.append({
+            "severity": "tip",
+            "text": "DF-GA-09 SHAO-WEI saturates Recoil Control even on heavy arms — you can safely prioritize defense or tracking on arms.",
         })
 
     if stats.get("recoilLoad", 0.0) > stats.get("armsRecoilControl", 100) * 1.45:
