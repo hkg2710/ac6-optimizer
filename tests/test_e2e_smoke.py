@@ -82,8 +82,8 @@ def run_smoke() -> None:
                     timeout=30000,
                 )
 
-                assert not console_errors, f"Console errors: {console_errors}"
                 assert not http_errors, f"HTTP errors >= 400: {http_errors}"
+                assert not console_errors, f"Console errors: {console_errors}"
             finally:
                 browser.close()
         print("E2E smoke test PASSED (0 console errors, 0 HTTP >= 400)")

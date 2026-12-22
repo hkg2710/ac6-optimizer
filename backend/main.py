@@ -174,6 +174,7 @@ def get_meta() -> dict[str, Any]:
         "demo_presets": [
             {"id": d["id"], "label": d["label"]} for d in DEMO_PRESETS.values()
         ],
+        "has_local_save": bool(discover_save_files()),
     }
 
 

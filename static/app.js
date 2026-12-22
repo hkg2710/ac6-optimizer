@@ -1391,8 +1391,8 @@ async function init() {
     }
   };
 
-  // Auto-load local Steam save, fallback to Demo Chapter 1
-  const loaded = await loadLocalSave();
+  // Auto-load local Steam save when present, fallback to Demo Chapter 1 (avoids noisy 404 on fresh machines)
+  const loaded = state.meta.has_local_save ? await loadLocalSave() : null;
   if (!loaded.ok) {
     $("demoSelect").value = "chapter1";
     await loadDemo("chapter1");
