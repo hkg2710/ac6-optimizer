@@ -61,7 +61,8 @@ def run_smoke() -> None:
                 page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
                 page.on("response", lambda resp: http_errors.append(f"{resp.status} {resp.url}") if resp.status >= 400 else None)
 
-                page.goto(base_url, wait_until="networkidle")
+                resp = page.goto(base_url, wait_until="networkidle")
+                assert resp is not None and resp.headers.get("cache-control") == "no-cache", f"Expected Cache-Control: no-cache on /, got {resp.headers if resp else None}"
                 page.wait_for_selector("#demoSelect option[value='chapter1']", state="attached")
                 # Catch swallowed init() errors (rendered into #saveStatus without emitting console.error)
                 init_status = page.locator("#saveStatus").inner_text()

@@ -24,6 +24,14 @@ STATIC_DIR = APP_ROOT / "static"
 app = FastAPI(title="AC6 Build Optimizer", version="1.0.0")
 
 
+@app.middleware("http")
+async def _no_cache_static(request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 def _make_demo_inventories() -> dict[str, dict[str, Any]]:
     """Built-in Sandbox inventories so the app works even without a save file."""
     full_owned = CATALOG.all_part_names_by_slot(weapon_bay=False)
