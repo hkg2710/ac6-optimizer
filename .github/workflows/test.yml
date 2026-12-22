@@ -30,3 +30,18 @@ jobs:
         run: |
           node --test tests/test_app.js
           python -m unittest tests/test_core.py -v
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install runtime & dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+      - name: Run Playwright E2E smoke test
+        run: python tests/test_e2e_smoke.py

@@ -302,6 +302,7 @@ def score_build(
 
             sh_b = float(sp.get("shield_break_bonus", 0.0))
             if sh_b > 0.0:
+                # shortcut: PAInterference is an approximate proxy post-patch 1.05 (true shield-break HP multipliers are not in parts_data.json).
                 pa = stats.get("maxPAInterference", 0.0)
                 if pa >= 450.0:
                     adj += sh_b * 1.15

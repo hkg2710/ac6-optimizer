@@ -617,6 +617,16 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
     state.osTuning.weapon_bay = false;
     state.osTuning.expansions = [];
+  } else if (data.os_status === "parsed" && data.os_tuning) {
+    // Apply decoded OsReinforce values in memory without overwriting stored manual defaults
+    for (const [k, cfg] of Object.entries(OS_LABELS)) {
+      const v = Number(data.os_tuning[k] ?? 0);
+      state.osTuning[k] = Math.max(0, Math.min(cfg.max, Number.isFinite(v) ? Math.round(v) : 0));
+    }
+    state.osTuning.weapon_bay = Boolean(data.os_tuning.weapon_bay);
+    state.osTuning.expansions = Array.isArray(data.os_tuning.expansions)
+      ? data.os_tuning.expansions.filter((n) => typeof n === "string")
+      : [];
   } else {
     // Restore stored OS Tuning when leaving an empty save for a non-empty save or demo mode
     loadOsFromStorage();
@@ -983,12 +993,16 @@ function renderCompareDetail() {
   $("loadBars").innerHTML =
     renderLoadBar("Arms Load", st.totalArmsLoad, st.armsLoadLimit) +
     renderLoadBar("Legs Load", st.totalLoad, st.loadLimit) +
-    renderLoadBar("EN Load / Output", st.enLoad, st.enOutput);
+    renderLoadBar("EN Load / Output", st.enLoad, st.enOutput) +
+    (st.enChargeEnLoadPeak > 0
+      ? renderLoadBar("EN Load (Charging)", st.enLoad + st.enChargeEnLoadPeak, st.enOutput)
+      : "");
 
   const cmpAn = $("compareAnalysis");
   if (chosen.analysis) {
     const hoverLine = st.hoverSpeed ? ` • Tetrapod Hover: ${fmt(st.hoverSpeed, 1)} / Hover QB: ${fmt(st.hoverQBSpeed, 1)}` : "";
-    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Build #${chosen.rank} Analysis${hoverLine}`);
+    const chgLine = st.enChargeEnLoadPeak > 0 ? ` • Charge EN Eff: ${fmt(st.enChargeSupplyEff)}` : "";
+    cmpAn.innerHTML = renderAnalysisBlock(chosen.analysis, `Build #${chosen.rank} Analysis${hoverLine}${chgLine}`);
     cmpAn.classList.remove("hidden");
   } else {
     cmpAn.classList.add("hidden");
@@ -1055,6 +1069,7 @@ async function loadUpgrades() {
         archetype: state.archetype || null,
         max_chapter: ($("upgradeChapterFilter") && $("upgradeChapterFilter").value) ? Number($("upgradeChapterFilter").value) : null,
         sort_by: ($("upgradeSortSelect") && $("upgradeSortSelect").value) || "score",
+        current_build: (state.saveData && state.saveData.equipped) || null,
       }),
     });
     if (seq !== state.upgradeSeq) return;
@@ -1071,8 +1086,18 @@ async function loadUpgrades() {
       .map((w) => `<div class="alert alert-warn">${escapeHtml(w)}</div>`)
       .join("");
 
+    const ownedSwapsHtml = (res.owned_swaps && res.owned_swaps.length > 0)
+      ? `<div class="panel" style="margin-bottom:12px">
+          <div class="panel-title">Quick 1-Part Fixes (Already Owned)</div>
+          <table><thead><tr><th>Slot</th><th>Swap</th><th style="text-align:right">Score Gain</th></tr></thead><tbody>` +
+        res.owned_swaps.map((sw) =>
+          `<tr><td>${escapeHtml(SLOT_LABELS[sw.slot] || sw.slot)}</td><td>${escapeHtml(sw.from_part)} → <strong>${escapeHtml(sw.to_part)}</strong></td><td class="num good">+${fmt(sw.score_delta, 1)}</td></tr>`
+        ).join("") +
+        `</tbody></table></div>`
+      : "";
+
     if (!res.single_upgrades || res.single_upgrades.length === 0) {
-      wrap.innerHTML = warnHtml + `<p class="empty-msg">Your owned parts are already well-optimized for this preset (no single-slot swap significantly improves score).</p>`;
+      wrap.innerHTML = warnHtml + ownedSwapsHtml + `<p class="empty-msg">Your owned parts are already well-optimized for this preset (no single-slot swap significantly improves score).</p>`;
     } else {
       const fmtUnlock = (u) => {
         if (u.unlock_source === "starter") return "Starter";
@@ -1094,7 +1119,7 @@ async function loadUpgrades() {
           ${fmtDeltaCell(u.delta_en, 0)}
         </tr>
       `).join("");
-      wrap.innerHTML = warnHtml + `
+      wrap.innerHTML = warnHtml + ownedSwapsHtml + `
         <table>
           <thead>
             <tr>

@@ -52,6 +52,95 @@ EQ_INVENTORY_OFFSET = 0x290
 EQ_INVENTORY_MAX_SLOTS = 1024
 UNIT_NONE_SENTINELS = {299100, 299300, 0xFFFFFFFF}
 
+# OsReinforce (80 bytes = <20I) in OsReinforce.param ID-ascending order.
+# Indices [5]=1010, [12]=5010, [16]=5050, [18]=5070 verified on real AC60000.sl2;
+# shortcut: [1]=20 (energy) and [2]=30 (explosive) follow param ID/textId order, confirm with a save diff if ever mismatched.
+OS_REINFORCE_SIZE = 80
+OS_REINFORCE_SLOTS: tuple[tuple[str, int, str | None], ...] = (
+    ("kinetic", 5, None),              # [0] id=10
+    ("energy", 5, None),               # [1] id=20
+    ("explosive", 5, None),            # [2] id=30
+    ("melee", 3, None),                # [3] id=40
+    ("direct_hit", 3, None),           # [4] id=50
+    ("mitigation", 5, None),           # [5] id=1010
+    ("_unused_1011", 5, None),         # [6] id=1011
+    ("_unused_1012", 5, None),         # [7] id=1012
+    ("_unused_1013", 5, None),         # [8] id=1013
+    ("repair_kits", 4, None),          # [9] id=2020
+    ("access_speed", 2, None),         # [10] id=3010
+    ("weight_control", 1, None),       # [11] id=4010
+    ("assault_armor", 3, "ASSAULT ARMOR"),       # [12] id=5010
+    ("pulse_protection", 2, "PULSE PROTECTION"), # [13] id=5020
+    ("pulse_armor", 3, "PULSE ARMOR"),           # [14] id=5030
+    ("terminal_armor", 1, "TERMINAL ARMOR"),     # [15] id=5040
+    ("boost_kick", 1, None),           # [16] id=5050
+    ("manual_aim", 1, None),           # [17] id=5060
+    ("weapon_bay", 1, None),           # [18] id=5070
+    ("quick_turn", 1, None),           # [19] id=5080
+)
+
+
+def parse_os_reinforce(os_sec: bytes | None) -> tuple[str, str, dict[str, Any] | None]:
+    """Decode the 80-byte OsReinforce section (<20I) into OS Tuning levels and unlocks."""
+    if os_sec is None:
+        return "missing", "No OS Tuning data found in save — you can adjust it manually below.", None
+    if len(os_sec) != OS_REINFORCE_SIZE:
+        return (
+            "present_manual",
+            "This save contains OS Tuning data in an unexpected format — please set your OS Tuning sliders below.",
+            None,
+        )
+    vals = struct.unpack("<20I", os_sec)
+    if all(v == 0 for v in vals):
+        return "empty", "No OS Tuning upgrades unlocked in this save yet (all level 0).", None
+
+    os_tuning: dict[str, Any] = {
+        "kinetic": 0,
+        "energy": 0,
+        "explosive": 0,
+        "melee": 0,
+        "direct_hit": 0,
+        "mitigation": 0,
+        "weapon_bay": False,
+        "expansions": [],
+        "repair_kits": 0,
+        "access_speed": 0,
+        "boost_kick": False,
+        "weight_control": False,
+        "manual_aim": False,
+        "quick_turn": False,
+    }
+    bool_keys = {"weapon_bay", "boost_kick", "weight_control", "manual_aim", "quick_turn"}
+    for idx, (key, max_lv, exp_name) in enumerate(OS_REINFORCE_SLOTS):
+        if key.startswith("_"):
+            continue
+        lvl = min(max_lv, vals[idx])
+        if exp_name is not None:
+            if lvl > 0:
+                os_tuning["expansions"].append(exp_name)
+        elif key in bool_keys:
+            os_tuning[key] = lvl > 0
+        else:
+            os_tuning[key] = lvl
+
+    summary_parts: list[str] = []
+    for k, label in (
+        ("kinetic", "Kin"), ("energy", "EN"), ("explosive", "Exp"),
+        ("melee", "Melee"), ("direct_hit", "DH"), ("mitigation", "Mit"),
+    ):
+        if os_tuning[k]:
+            summary_parts.append(f"{label} Lv.{os_tuning[k]}")
+    if os_tuning["weapon_bay"]:
+        summary_parts.append("Weapon Bay")
+    if os_tuning["expansions"]:
+        summary_parts.append(", ".join(os_tuning["expansions"]))
+    msg = (
+        f"Auto-loaded OS Tuning from save ({'; '.join(summary_parts)})."
+        if summary_parts
+        else "Auto-loaded OS Tuning from save (utility unlocks only)."
+    )
+    return "parsed", msg, os_tuning
+
 
 def discover_save_files() -> list[dict[str, Any]]:
     """Find AC60000.sl2 files inside the default Steam %APPDATA%\\ArmoredCore6 folder."""
@@ -211,21 +300,8 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
             if lo in FCS_IDS:
                 owned["fcs"].add(FCS_IDS[lo])
 
-    # Check OS Tuning section (OsReinforce)
-    os_sec = _find_section(gdm, "OsReinforce")
-    if os_sec is None:
-        os_status = "missing"
-        os_message = "No OS Tuning data found in save — you can adjust it manually below."
-    elif all(b == 0 for b in os_sec):
-        os_status = "empty"
-        os_message = "No OS Tuning upgrades unlocked in this save yet (all level 0)."
-    else:
-        # shortcut: public AC6 save spec does not document exact byte-to-skill ordering inside the 80-byte OsReinforce blob; prompt user to confirm OS Tuning sliders manually when non-zero.
-        os_status = "present_manual"
-        os_message = (
-            "This save contains OS Tuning data. Because the OsReinforce byte layout is not "
-            "fully documented publicly yet, please set your OS Tuning sliders below for accurate damage numbers."
-        )
+    # Decode OS Tuning section (OsReinforce)
+    os_status, os_message, os_tuning = parse_os_reinforce(_find_section(gdm, "OsReinforce"))
 
     # Sanity-check AP against PlayerBasicInfo if available
     pbi = _find_section(gdm, "PlayerBasicInfo")
@@ -258,6 +334,7 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
         "unique_parts_count": unique_count,
         "os_status": os_status,
         "os_message": os_message,
+        "os_tuning": os_tuning,
         "mission_progress": mission_progress,
         "warnings": warnings,
     }
