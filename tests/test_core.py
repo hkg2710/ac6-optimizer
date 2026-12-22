@@ -3076,6 +3076,38 @@ class TestWeaponBayPenalty(unittest.TestCase):
         with self.assertRaises(ValidationError):
             UpgradesRequest(owned={}, swap_style="invalid_mode")
 
+    def test_no_swap_lock_error_and_bay_tip_label(self) -> None:
+        from backend.stats import DEFAULT_OS_TUNING
+
+        os_on = {**DEFAULT_OS_TUNING, "weapon_bay": True}
+        res = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            preset_id="pve_boss",
+            os_tuning=os_on,
+            locked={"rightBack": "SG-027 ZIMMERMAN"},
+            swap_style="no_swap",
+            top_k=1,
+        )
+        self.assertEqual(res["builds"], [])
+        self.assertIn("No Swap", res["error"])
+
+        bay_build = {
+            "rightArm": "SG-026 HALDEMAN", "rightBack": "44-141 JVLN ALPHA",
+            "leftArm": None, "leftBack": None,
+            "head": "HD-011 MELANDER", "core": "BD-011 MELANDER", "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04", "fcs": "FC-006 ABBOT", "generator": "VP-20C", "expansion": "PULSE ARMOR",
+        }
+        st_ns = compute_ac_stats(bay_build, swap_style="no_swap")
+        tips = " ".join(i["text"] for i in analyze_build(bay_build, st_ns)["issues"])
+        self.assertIn("est. 0.90s", tips)
+
+        # bestChargeDirectDps reflects bay_mult u_dir on a charge gun in a Weapon Bay pair
+        single_chg = {**bay_build, "rightArm": "VP-66LR", "rightBack": None}
+        pair_chg = {**bay_build, "rightArm": "VP-66LR", "rightBack": "VP-66LR"}
+        st_sc = compute_ac_stats(single_chg, swap_style="casual")
+        st_pc = compute_ac_stats(pair_chg, swap_style="casual")
+        self.assertLess(st_pc["bestChargeDirectDps"], st_sc["bestChargeDirectDps"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

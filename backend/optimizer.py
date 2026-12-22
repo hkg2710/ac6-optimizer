@@ -78,6 +78,10 @@ def _build_candidates(
                 cands[slot] = ["(NOTHING)"]
                 continue
             if not CATALOG.can_fit_slot(part, slot, weapon_bay):
+                if not weapon_bay and slot in ("rightBack", "leftBack") and CATALOG.can_fit_slot(part, slot, True):
+                    raise ValueError(
+                        f"Part '{name}' is an arm weapon on '{slot}' — enable Weapon Bay and switch Swap Style off 'No Swap (Avoid Bay)'."
+                    )
                 raise ValueError(f"Part '{name}' cannot be equipped in slot '{slot}' with the current settings.")
             if slot == "legs" and allowed_leg_types and part.get("LegType") not in allowed_leg_types:
                 raise ValueError(f"Locked legs '{name}' ({part.get('LegType')}) are not included in the active leg type filter.")

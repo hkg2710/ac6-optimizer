@@ -1662,9 +1662,18 @@ async function init() {
     };
   }
 
-  // Populate Weapon Bay swap style selector
+  // Populate Weapon Bay swap style selector from /api/meta (keeping HTML fallback options)
   const swapSel = $("swapStyleSelect");
   if (swapSel) {
+    if (Array.isArray(state.meta.swap_styles) && state.meta.swap_styles.length) {
+      swapSel.innerHTML = "";
+      for (const s of state.meta.swap_styles) {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = s.label;
+        swapSel.appendChild(opt);
+      }
+    }
     swapSel.value = state.swapStyle;
     swapSel.onchange = () => {
       state.swapStyle = VALID_SWAP_STYLES.has(swapSel.value) ? swapSel.value : "balanced";

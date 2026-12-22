@@ -1158,8 +1158,9 @@ def compute_ac_stats(
             u_chg_direct = u_fc_direct
         if u_fc_acc > u_chg_acc:
             u_chg_acc = u_fc_acc
-        if u_chg_direct > best_charge_direct_dps:
-            best_charge_direct_dps = u_chg_direct
+        u_chg_direct_eff = u_chg_direct * (bay_mult[unit_idx][1] if unit_idx in bay_mult else 1.0)
+        if u_chg_direct_eff > best_charge_direct_dps:
+            best_charge_direct_dps = u_chg_direct_eff
 
         # FCS range-band synergy (direct-fire guns outweigh homing missiles)
         syn_s, syn_w = _compute_range_synergy(u, fcs, melee_boost)
@@ -1828,11 +1829,14 @@ def analyze_build(
             f"({d['swPerSec']:.2f} sw/s, wait {int(round(d['waitFrac']*100))}%)"
             for d in bay_details
         )
+        style_label = stats.get("swapStyle", "balanced")
+        if style_label == "no_swap":
+            style_label = "no_swap; est. 0.90s"
         issues.append({
             "severity": "tip",
             "text": (
                 f"Weapon Bay ({len(bay_details)} side{'s' if len(bay_details) > 1 else ''}) "
-                f"[{stats.get('swapStyle', 'balanced')}]: {parts_txt} — "
+                f"[{style_label}]: {parts_txt} — "
                 "sustained DPS/Impact scaled for swap & reload/cool sharing."
             ),
         })
