@@ -1,0 +1,3562 @@
+[
+  {
+    "id": "arena_100",
+    "arena_id": 100,
+    "order": 1,
+    "category": "records",
+    "rank_number": 29,
+    "rank_label": "29/F",
+    "pilot_name": "\"Invincible\" Rummy",
+    "ac_name": "MAD STOMP",
+    "mission_param_id": 9408,
+    "first_reward_cash": 35000,
+    "rematch_reward_cash": 17500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "WR-0777 SWEET SIXTEEN",
+      "leftArm": "WB-0010 DOUBLE TROUBLE",
+      "rightBack": null,
+      "leftBack": null,
+      "head": "DF-HD-08 TIAN-QIANG",
+      "core": "DF-BD-08 TIAN-QIANG",
+      "arms": "AC-3000 WRECKER",
+      "legs": "2C-3000 WRECKER",
+      "booster": "BC-0600 12345",
+      "fcs": "FCS-G1/P01",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": null
+    },
+    "enemy_stats": {
+      "ap": 11770,
+      "attitudeStability": 1899,
+      "boostSpeed": 303.6,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 71290,
+      "legType": "Bipedal",
+      "effectiveAP": 14846,
+      "effectiveAPKinetic": 15051,
+      "effectiveAPEnergy": 12863,
+      "effectiveAPExplosive": 16624,
+      "expansion": null,
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 1.0,
+        "energy": 0.0,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": -0.134,
+      "enemy_defense_weakness": {
+        "kinetic": -0.014,
+        "energy": 0.134,
+        "explosive": -0.12
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11770 AP, 1899 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_101",
+    "arena_id": 101,
+    "order": 2,
+    "category": "records",
+    "rank_number": 28,
+    "rank_label": "28/F",
+    "pilot_name": "Index Dunham",
+    "ac_name": "BURN PICKAXE",
+    "mission_param_id": 9403,
+    "first_reward_cash": 37000,
+    "rematch_reward_cash": 18500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "DF-BA-06 XUAN-GE",
+      "leftArm": "LR-036 CURTIS",
+      "rightBack": "BML-G1/P20MLT-04",
+      "leftBack": "BML-G1/P31DUO-02",
+      "head": "AH-J-124 BASHO",
+      "core": "AC-J-120 BASHO",
+      "arms": "AA-J-123 BASHO",
+      "legs": "AL-J-121 BASHO",
+      "booster": "BST-G1/P10",
+      "fcs": "FCS-G2/P05",
+      "generator": "AG-J-098 JOSO",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11760,
+      "attitudeStability": 1720,
+      "boostSpeed": 304.8,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 69020,
+      "legType": "Bipedal",
+      "effectiveAP": 14557,
+      "effectiveAPKinetic": 14627,
+      "effectiveAPEnergy": 12824,
+      "effectiveAPExplosive": 16221,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.32,
+        "energy": 0.0,
+        "explosive": 0.68
+      },
+      "enemy_en_resist": -0.119,
+      "enemy_defense_weakness": {
+        "kinetic": -0.005,
+        "energy": 0.119,
+        "explosive": -0.114
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_102",
+    "arena_id": 102,
+    "order": 3,
+    "category": "records",
+    "rank_number": 27,
+    "rank_label": "27/F",
+    "pilot_name": "G6 Red",
+    "ac_name": "HERMIT",
+    "mission_param_id": 9402,
+    "first_reward_cash": 40000,
+    "rematch_reward_cash": 20000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "RF-024 TURNER",
+      "leftArm": "DF-BA-06 XUAN-GE",
+      "rightBack": "BML-G1/P20MLT-04",
+      "leftBack": "BML-G1/P31DUO-02",
+      "head": "HD-011 MELANDER",
+      "core": "BD-011 MELANDER",
+      "arms": "AR-011 MELANDER",
+      "legs": "LG-011 MELANDER",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G2/P05",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11250,
+      "attitudeStability": 1747,
+      "boostSpeed": 320.4,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 68350,
+      "legType": "Bipedal",
+      "effectiveAP": 13694,
+      "effectiveAPKinetic": 14554,
+      "effectiveAPEnergy": 12570,
+      "effectiveAPExplosive": 13958,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.33,
+        "energy": 0.0,
+        "explosive": 0.67
+      },
+      "enemy_en_resist": -0.082,
+      "enemy_defense_weakness": {
+        "kinetic": -0.063,
+        "energy": 0.082,
+        "explosive": -0.019
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_103",
+    "arena_id": 103,
+    "order": 4,
+    "category": "records",
+    "rank_number": 26,
+    "rank_label": "26/E",
+    "pilot_name": "Nosaac",
+    "ac_name": "BITTER PROMISE",
+    "mission_param_id": 9404,
+    "first_reward_cash": 43000,
+    "rematch_reward_cash": 21500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "VP-66LH",
+      "leftArm": "MA-J-200 RANSETSU-RF",
+      "rightBack": "SB-033M MORLEY",
+      "leftBack": "VP-61PS",
+      "head": "HD-011 MELANDER",
+      "core": "VP-40S",
+      "arms": "AR-011 MELANDER",
+      "legs": "VP-422",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "TERMINAL ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10520,
+      "attitudeStability": 1706,
+      "boostSpeed": 336.9,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 71200,
+      "legType": "Bipedal",
+      "effectiveAP": 12778,
+      "effectiveAPKinetic": 13134,
+      "effectiveAPEnergy": 13150,
+      "effectiveAPExplosive": 12050,
+      "expansion": "TERMINAL ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.37,
+        "energy": 0.28,
+        "explosive": 0.35
+      },
+      "enemy_en_resist": 0.029,
+      "enemy_defense_weakness": {
+        "kinetic": -0.028,
+        "energy": -0.029,
+        "explosive": 0.057
+      }
+    },
+    "tactical_summary": "Bipedal opponent (10520 AP, 1706 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+  },
+  {
+    "id": "arena_104",
+    "arena_id": 104,
+    "order": 5,
+    "category": "records",
+    "rank_number": 25,
+    "rank_label": "25/E",
+    "pilot_name": "V.VI Maeterlinck",
+    "ac_name": "INFECTION",
+    "mission_param_id": 9412,
+    "first_reward_cash": 45000,
+    "rematch_reward_cash": 22500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "HI-16: GU-Q1",
+      "leftArm": "HI-16: GU-Q1",
+      "rightBack": "FASAN/60E",
+      "leftBack": "VP-61PS",
+      "head": "NACHTREIHER/44E",
+      "core": "VP-40S",
+      "arms": "NACHTREIHER/46E",
+      "legs": "VP-422",
+      "booster": "ALULA/21E",
+      "fcs": "FC-008 TALBOT",
+      "generator": "VP-20C",
+      "expansion": "PULSE PROTECTION"
+    },
+    "enemy_stats": {
+      "ap": 9700,
+      "attitudeStability": 1739,
+      "boostSpeed": 361.0,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 66290,
+      "legType": "Bipedal",
+      "effectiveAP": 11177,
+      "effectiveAPKinetic": 11227,
+      "effectiveAPEnergy": 11873,
+      "effectiveAPExplosive": 10430,
+      "expansion": "PULSE PROTECTION",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_aerial",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 1.0,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": 0.062,
+      "enemy_defense_weakness": {
+        "kinetic": -0.005,
+        "energy": -0.062,
+        "explosive": 0.067
+      }
+    },
+    "tactical_summary": "Bipedal opponent (9700 AP, 1739 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+  },
+  {
+    "id": "arena_105",
+    "arena_id": 105,
+    "order": 6,
+    "category": "records",
+    "rank_number": 24,
+    "rank_label": "24/E",
+    "pilot_name": "Little Ziyi",
+    "ac_name": "YUE YU",
+    "mission_param_id": 9415,
+    "first_reward_cash": 47000,
+    "rematch_reward_cash": 23500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "DF-BA-06 XUAN-GE",
+      "leftArm": "DF-BA-06 XUAN-GE",
+      "rightBack": "BML-G1/P20MLT-04",
+      "leftBack": "BML-G1/P01VTC-04",
+      "head": "AH-J-124 BASHO",
+      "core": "AC-J-120 BASHO",
+      "arms": "AA-J-123 BASHO",
+      "legs": "AL-J-121 BASHO",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G2/P05",
+      "generator": "DF-GN-06 MING-TANG",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11760,
+      "attitudeStability": 1720,
+      "boostSpeed": 308.2,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 74000,
+      "legType": "Bipedal",
+      "effectiveAP": 14557,
+      "effectiveAPKinetic": 14627,
+      "effectiveAPEnergy": 12824,
+      "effectiveAPExplosive": 16221,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 0.0,
+        "explosive": 1.0
+      },
+      "enemy_en_resist": -0.119,
+      "enemy_defense_weakness": {
+        "kinetic": -0.005,
+        "energy": 0.119,
+        "explosive": -0.114
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_106",
+    "arena_id": 106,
+    "order": 7,
+    "category": "records",
+    "rank_number": 23,
+    "rank_label": "23/E",
+    "pilot_name": "V.VII Swinburne",
+    "ac_name": "GUIDANCE",
+    "mission_param_id": 9409,
+    "first_reward_cash": 50000,
+    "rematch_reward_cash": 25000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "VP-66LR",
+      "leftArm": "VP-67EB",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "VP-61PS",
+      "head": "VP-44S",
+      "core": "VP-40S",
+      "arms": "VP-46S",
+      "legs": "VP-422",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FCS-G2/P05",
+      "generator": "VP-20C",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10340,
+      "attitudeStability": 1708,
+      "boostSpeed": 343.7,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 68290,
+      "legType": "Bipedal",
+      "effectiveAP": 12601,
+      "effectiveAPKinetic": 12610,
+      "effectiveAPEnergy": 13587,
+      "effectiveAPExplosive": 11605,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.34,
+        "energy": 0.42,
+        "explosive": 0.24
+      },
+      "enemy_en_resist": 0.078,
+      "enemy_defense_weakness": {
+        "kinetic": -0.001,
+        "energy": -0.078,
+        "explosive": 0.079
+      }
+    },
+    "tactical_summary": "Bipedal opponent (10340 AP, 1708 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+  },
+  {
+    "id": "arena_107",
+    "arena_id": 107,
+    "order": 8,
+    "category": "records",
+    "rank_number": 22,
+    "rank_label": "22/D",
+    "pilot_name": "G3 Wu Huahai",
+    "ac_name": "LI LONG",
+    "mission_param_id": 9408,
+    "first_reward_cash": 52000,
+    "rematch_reward_cash": 26000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "MG-014 LUDLOW",
+      "leftArm": "HML-G3/P08SPL-06",
+      "rightBack": "BML-G2/P19SPL-12",
+      "leftBack": "VP-61PS",
+      "head": "DF-HD-08 TIAN-QIANG",
+      "core": "DF-BD-08 TIAN-QIANG",
+      "arms": "AR-011 MELANDER",
+      "legs": "LG-033M VERRILL",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G2/P12SML",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 12430,
+      "attitudeStability": 2309,
+      "boostSpeed": 267.0,
+      "hoverSpeed": 340.0,
+      "weightClass": "Heavyweight",
+      "totalWeight": 90690,
+      "legType": "Tetrapod",
+      "effectiveAP": 16456,
+      "effectiveAPKinetic": 16889,
+      "effectiveAPEnergy": 14922,
+      "effectiveAPExplosive": 17556,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "missile",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_tetra",
+      "is_aerial",
+      "is_missile_kite"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.42,
+        "energy": 0.0,
+        "explosive": 0.58
+      },
+      "enemy_en_resist": -0.093,
+      "enemy_defense_weakness": {
+        "kinetic": -0.026,
+        "energy": 0.093,
+        "explosive": -0.067
+      }
+    },
+    "tactical_summary": "Tetrapod opponent (12430 AP, 2309 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Heavy missile pressure — prioritize speed/EN regen to close distance."
+  },
+  {
+    "id": "arena_108",
+    "arena_id": 108,
+    "order": 9,
+    "category": "records",
+    "rank_number": 21,
+    "rank_label": "21/D",
+    "pilot_name": "Ring Freddie",
+    "ac_name": "CANDLE RING",
+    "mission_param_id": 9403,
+    "first_reward_cash": 54000,
+    "rematch_reward_cash": 27000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "DF-BA-06 XUAN-GE",
+      "leftArm": "MA-J-200 RANSETSU-RF",
+      "rightBack": "BML-G1/P20MLT-04",
+      "leftBack": "BML-G1/P31DUO-02",
+      "head": "EL-TH-10 FIRMEZA",
+      "core": "EL-TC-10 FIRMEZA",
+      "arms": "EL-TA-10 FIRMEZA",
+      "legs": "EL-TL-11 FORTALEZA",
+      "booster": null,
+      "fcs": "FC-006 ABBOT",
+      "generator": "AG-E-013 YABA",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10400,
+      "attitudeStability": 1683,
+      "boostSpeed": 392.8,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 66660,
+      "legType": "Tank",
+      "effectiveAP": 11027,
+      "effectiveAPKinetic": 11492,
+      "effectiveAPEnergy": 10867,
+      "effectiveAPExplosive": 10722,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_tank"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 78,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "energy_spec",
+      "tetra_artillery"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.36,
+        "energy": 0.0,
+        "explosive": 0.64
+      },
+      "enemy_en_resist": -0.015,
+      "enemy_defense_weakness": {
+        "kinetic": -0.042,
+        "energy": 0.015,
+        "explosive": 0.028
+      }
+    },
+    "tactical_summary": "Tank opponent (10400 AP, 1683 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+  },
+  {
+    "id": "arena_109",
+    "arena_id": 109,
+    "order": 10,
+    "category": "records",
+    "rank_number": 20,
+    "rank_label": "20/D",
+    "pilot_name": "V.V Hawkins",
+    "ac_name": "RECONFIG",
+    "mission_param_id": 9400,
+    "first_reward_cash": 56000,
+    "rematch_reward_cash": 28000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "VP-66EG",
+      "leftArm": "VP-67EB",
+      "rightBack": "VP-61PS",
+      "leftBack": "BML-G3/P05ACT-02",
+      "head": "VP-44S",
+      "core": "VP-40S",
+      "arms": "VP-46S",
+      "legs": "VP-422",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FCS-G1/P01",
+      "generator": "VP-20C",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10340,
+      "attitudeStability": 1708,
+      "boostSpeed": 348.1,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 66400,
+      "legType": "Bipedal",
+      "effectiveAP": 12601,
+      "effectiveAPKinetic": 12610,
+      "effectiveAPEnergy": 13587,
+      "effectiveAPExplosive": 11605,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.82,
+        "energy": 0.0,
+        "explosive": 0.18
+      },
+      "enemy_en_resist": 0.078,
+      "enemy_defense_weakness": {
+        "kinetic": -0.001,
+        "energy": -0.078,
+        "explosive": 0.079
+      }
+    },
+    "tactical_summary": "Bipedal opponent (10340 AP, 1708 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_110",
+    "arena_id": 110,
+    "order": 11,
+    "category": "records",
+    "rank_number": 19,
+    "rank_label": "19/D",
+    "pilot_name": "G5 Iguazu",
+    "ac_name": "HEAD BRINGER",
+    "mission_param_id": 9404,
+    "first_reward_cash": 58000,
+    "rematch_reward_cash": 29000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "LR-036 CURTIS",
+      "leftArm": "MG-014 LUDLOW",
+      "rightBack": "BML-G1/P32DUO-03",
+      "leftBack": "SI-27: SU-R8",
+      "head": "HD-011 MELANDER",
+      "core": "BD-011 MELANDER",
+      "arms": "AR-011 MELANDER",
+      "legs": "LG-011 MELANDER",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G1/P01",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11250,
+      "attitudeStability": 1747,
+      "boostSpeed": 319.6,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 68720,
+      "legType": "Bipedal",
+      "effectiveAP": 13694,
+      "effectiveAPKinetic": 14554,
+      "effectiveAPEnergy": 12570,
+      "effectiveAPExplosive": 13958,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_close_range"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.71,
+        "energy": 0.0,
+        "explosive": 0.29
+      },
+      "enemy_en_resist": -0.082,
+      "enemy_defense_weakness": {
+        "kinetic": -0.063,
+        "energy": 0.082,
+        "explosive": -0.019
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+  },
+  {
+    "id": "arena_111",
+    "arena_id": 111,
+    "order": 12,
+    "category": "records",
+    "rank_number": 18,
+    "rank_label": "18/D",
+    "pilot_name": "Rokumonsen",
+    "ac_name": "SHINOBI",
+    "mission_param_id": 9415,
+    "first_reward_cash": 60000,
+    "rematch_reward_cash": 30000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "EL-PW-00 VIENTO",
+      "leftArm": "44-143 HMMR",
+      "rightBack": null,
+      "leftBack": "45-091 JVLN BETA",
+      "head": "20-081 MIND ALPHA",
+      "core": "07-061 MIND ALPHA",
+      "arms": "04-101 MIND ALPHA",
+      "legs": "06-041 MIND ALPHA",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11200,
+      "attitudeStability": 1811,
+      "boostSpeed": 322.0,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 71630,
+      "legType": "Bipedal",
+      "effectiveAP": 14919,
+      "effectiveAPKinetic": 14602,
+      "effectiveAPEnergy": 15797,
+      "effectiveAPExplosive": 14359,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.87,
+        "energy": 0.0,
+        "explosive": 0.13
+      },
+      "enemy_en_resist": 0.059,
+      "enemy_defense_weakness": {
+        "kinetic": 0.021,
+        "energy": -0.059,
+        "explosive": 0.038
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_112",
+    "arena_id": 112,
+    "order": 13,
+    "category": "records",
+    "rank_number": 17,
+    "rank_label": "17/C",
+    "pilot_name": "G4 Volta",
+    "ac_name": "CANNON HEAD",
+    "mission_param_id": 9402,
+    "first_reward_cash": 62000,
+    "rematch_reward_cash": 31000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "DF-GR-07 GOU-CHEN",
+      "leftArm": "SG-027 ZIMMERMAN",
+      "rightBack": "SONGBIRDS",
+      "leftBack": "BML-G2/P19SPL-12",
+      "head": "DF-HD-08 TIAN-QIANG",
+      "core": "DF-BD-08 TIAN-QIANG",
+      "arms": "DF-AR-08 TIAN-QIANG",
+      "legs": "LG-022T BORNEMISSZA",
+      "booster": null,
+      "fcs": "FCS-G1/P01",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "ASSAULT ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 16240,
+      "attitudeStability": 2396,
+      "boostSpeed": 295.1,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 113961,
+      "legType": "Tank",
+      "effectiveAP": 22246,
+      "effectiveAPKinetic": 23708,
+      "effectiveAPEnergy": 19426,
+      "effectiveAPExplosive": 23605,
+      "expansion": "ASSAULT ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "is_tank"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 78,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "energy_spec",
+      "tetra_artillery"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.39,
+        "energy": 0.0,
+        "explosive": 0.61
+      },
+      "enemy_en_resist": -0.127,
+      "enemy_defense_weakness": {
+        "kinetic": -0.066,
+        "energy": 0.127,
+        "explosive": -0.061
+      }
+    },
+    "tactical_summary": "Tank opponent (16240 AP, 2396 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+  },
+  {
+    "id": "arena_113",
+    "arena_id": 113,
+    "order": 14,
+    "category": "records",
+    "rank_number": 16,
+    "rank_label": "16/C",
+    "pilot_name": "V.VIII Pater",
+    "ac_name": "DUAL NATURE",
+    "mission_param_id": 9412,
+    "first_reward_cash": 64000,
+    "rematch_reward_cash": 32000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "DF-GA-08 HU-BEN",
+      "leftArm": "DIZZY",
+      "rightBack": "VE-60LCA",
+      "leftBack": "WR-0999 DELIVERY BOY",
+      "head": "VP-44D",
+      "core": "VP-40S",
+      "arms": "VP-46D",
+      "legs": "VP-424",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FCS-G1/P01",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9760,
+      "attitudeStability": 2308,
+      "boostSpeed": 275.2,
+      "hoverSpeed": 350.0,
+      "weightClass": "Heavyweight",
+      "totalWeight": 99900,
+      "legType": "Tetrapod",
+      "effectiveAP": 11790,
+      "effectiveAPKinetic": 11336,
+      "effectiveAPEnergy": 12725,
+      "effectiveAPExplosive": 11309,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_tetra",
+      "is_aerial"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.24,
+        "energy": 0.33,
+        "explosive": 0.43
+      },
+      "enemy_en_resist": 0.079,
+      "enemy_defense_weakness": {
+        "kinetic": 0.039,
+        "energy": -0.079,
+        "explosive": 0.041
+      }
+    },
+    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+  },
+  {
+    "id": "arena_114",
+    "arena_id": 114,
+    "order": 15,
+    "category": "records",
+    "rank_number": 15,
+    "rank_label": "15/C",
+    "pilot_name": "Sulla",
+    "ac_name": "ENTANGLE",
+    "mission_param_id": 9400,
+    "first_reward_cash": 66000,
+    "rematch_reward_cash": 33000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "44-141 JVLN ALPHA",
+      "leftArm": "VP-66LS",
+      "rightBack": "BML-G1/P03VTC-08",
+      "leftBack": "BML-G2/P03MLT-06",
+      "head": "20-082 MIND BETA",
+      "core": "07-061 MIND ALPHA",
+      "arms": "04-101 MIND ALPHA",
+      "legs": "06-042 MIND BETA",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10360,
+      "attitudeStability": 1779,
+      "boostSpeed": 287.7,
+      "hoverSpeed": null,
+      "weightClass": "Deadweight",
+      "totalWeight": 79830,
+      "legType": "Reverse-Joint",
+      "effectiveAP": 13109,
+      "effectiveAPKinetic": 12681,
+      "effectiveAPEnergy": 13614,
+      "effectiveAPExplosive": 13031,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_aerial"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 0.3,
+        "explosive": 0.7
+      },
+      "enemy_en_resist": 0.039,
+      "enemy_defense_weakness": {
+        "kinetic": 0.033,
+        "energy": -0.039,
+        "explosive": 0.006
+      }
+    },
+    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+  },
+  {
+    "id": "arena_115",
+    "arena_id": 115,
+    "order": 16,
+    "category": "records",
+    "rank_number": 14,
+    "rank_label": "14/C",
+    "pilot_name": "\"Chatty\" Stick",
+    "ac_name": "CIRCUS",
+    "mission_param_id": 9406,
+    "first_reward_cash": 68000,
+    "rematch_reward_cash": 34000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "DF-GA-08 HU-BEN",
+      "leftArm": "DF-GR-07 GOU-CHEN",
+      "rightBack": "BML-G1/P07VTC-12",
+      "leftBack": "BML-G1/P07VTC-12",
+      "head": "HC-3000 WRECKER",
+      "core": "CC-3000 WRECKER",
+      "arms": "DF-AR-08 TIAN-QIANG",
+      "legs": "LG-022T BORNEMISSZA",
+      "booster": null,
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 16790,
+      "attitudeStability": 2410,
+      "boostSpeed": 292.1,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 117201,
+      "legType": "Tank",
+      "effectiveAP": 23737,
+      "effectiveAPKinetic": 26566,
+      "effectiveAPEnergy": 20728,
+      "effectiveAPExplosive": 23917,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_tank"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 78,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "energy_spec",
+      "tetra_artillery"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.28,
+        "energy": 0.0,
+        "explosive": 0.72
+      },
+      "enemy_en_resist": -0.127,
+      "enemy_defense_weakness": {
+        "kinetic": -0.119,
+        "energy": 0.127,
+        "explosive": -0.008
+      }
+    },
+    "tactical_summary": "Tank opponent (16790 AP, 2410 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+  },
+  {
+    "id": "arena_116",
+    "arena_id": 116,
+    "order": 17,
+    "category": "records",
+    "rank_number": 13,
+    "rank_label": "13/C",
+    "pilot_name": "Middle Flatwell",
+    "ac_name": "TSUBASA",
+    "mission_param_id": 9409,
+    "first_reward_cash": 70000,
+    "rematch_reward_cash": 35000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "MA-E-210 ETSUJIN",
+      "leftArm": "MA-J-200 RANSETSU-RF",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "BML-G2/P08DUO-03",
+      "head": "EL-TH-10 FIRMEZA",
+      "core": "EL-TC-10 FIRMEZA",
+      "arms": "EL-TA-10 FIRMEZA",
+      "legs": "EL-TL-10 FIRMEZA",
+      "booster": "ALULA/21E",
+      "fcs": "FC-006 ABBOT",
+      "generator": "AG-E-013 YABA",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 8900,
+      "attitudeStability": 1578,
+      "boostSpeed": 376.9,
+      "hoverSpeed": null,
+      "weightClass": "Lightweight",
+      "totalWeight": 57400,
+      "legType": "Bipedal",
+      "effectiveAP": 9104,
+      "effectiveAPKinetic": 9653,
+      "effectiveAPEnergy": 8882,
+      "effectiveAPExplosive": 8777,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "missile",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_aerial",
+      "is_missile_kite"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.65,
+        "energy": 0.0,
+        "explosive": 0.35
+      },
+      "enemy_en_resist": -0.024,
+      "enemy_defense_weakness": {
+        "kinetic": -0.06,
+        "energy": 0.024,
+        "explosive": 0.036
+      }
+    },
+    "tactical_summary": "Bipedal opponent (8900 AP, 1578 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy missile pressure — prioritize speed/EN regen to close distance."
+  },
+  {
+    "id": "arena_117",
+    "arena_id": 117,
+    "order": 18,
+    "category": "records",
+    "rank_number": 12,
+    "rank_label": "12/B",
+    "pilot_name": "V.III O'Keeffe",
+    "ac_name": "BARREN FLOWER",
+    "mission_param_id": 9408,
+    "first_reward_cash": 72000,
+    "rematch_reward_cash": 36000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "MA-J-200 RANSETSU-RF",
+      "leftArm": "VP-66LH",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "VP-60LCS",
+      "head": "VP-44D",
+      "core": "VP-40S",
+      "arms": "VP-46D",
+      "legs": "VP-424",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FC-008 TALBOT",
+      "generator": "VP-20D",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9760,
+      "attitudeStability": 2308,
+      "boostSpeed": 287.3,
+      "hoverSpeed": 350.0,
+      "weightClass": "Heavyweight",
+      "totalWeight": 89840,
+      "legType": "Tetrapod",
+      "effectiveAP": 11790,
+      "effectiveAPKinetic": 11336,
+      "effectiveAPEnergy": 12725,
+      "effectiveAPExplosive": 11309,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_tetra",
+      "is_aerial",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.31,
+        "energy": 0.55,
+        "explosive": 0.14
+      },
+      "enemy_en_resist": 0.079,
+      "enemy_defense_weakness": {
+        "kinetic": 0.039,
+        "energy": -0.079,
+        "explosive": 0.041
+      }
+    },
+    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+  },
+  {
+    "id": "arena_118",
+    "arena_id": 118,
+    "order": 19,
+    "category": "records",
+    "rank_number": 11,
+    "rank_label": "11/B",
+    "pilot_name": "\"Cinder\" Carla",
+    "ac_name": "FULL COURSE",
+    "mission_param_id": 9401,
+    "first_reward_cash": 74000,
+    "rematch_reward_cash": 37000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "WS-5000 APERITIF",
+      "leftArm": "WS-5000 APERITIF",
+      "rightBack": "WS-5001 SOUP",
+      "leftBack": "WS-5001 SOUP",
+      "head": "HS-5000 APPETIZER",
+      "core": "CS-5000 MAIN DISH",
+      "arms": "AS-5000 SALAD",
+      "legs": "2S-5000 DESSERT",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 12730,
+      "attitudeStability": 2056,
+      "boostSpeed": 262.1,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 101320,
+      "legType": "Bipedal",
+      "effectiveAP": 18151,
+      "effectiveAPKinetic": 17980,
+      "effectiveAPEnergy": 19057,
+      "effectiveAPExplosive": 17415,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "missile",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_missile_kite"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 0.0,
+        "explosive": 1.0
+      },
+      "enemy_en_resist": 0.05,
+      "enemy_defense_weakness": {
+        "kinetic": 0.009,
+        "energy": -0.05,
+        "explosive": 0.041
+      }
+    },
+    "tactical_summary": "Bipedal opponent (12730 AP, 2056 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy missile pressure — prioritize speed/EN regen to close distance."
+  },
+  {
+    "id": "arena_119",
+    "arena_id": 119,
+    "order": 20,
+    "category": "records",
+    "rank_number": 10,
+    "rank_label": "10/B",
+    "pilot_name": "Coldcall",
+    "ac_name": "DEADSLED",
+    "mission_param_id": 9405,
+    "first_reward_cash": 76000,
+    "rematch_reward_cash": 38000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "MG-014 LUDLOW",
+      "leftArm": "HML-G3/P08SPL-06",
+      "rightBack": "VP-60LCS",
+      "leftBack": "VP-61PS",
+      "head": "KASUAR/44Z",
+      "core": "EL-TC-10 FIRMEZA",
+      "arms": "DF-AR-09 TIAN-LAO",
+      "legs": "EL-TL-11 FORTALEZA",
+      "booster": null,
+      "fcs": "VE-21B",
+      "generator": "DF-GN-06 MING-TANG",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11200,
+      "attitudeStability": 1750,
+      "boostSpeed": 350.5,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 85220,
+      "legType": "Tank",
+      "effectiveAP": 12851,
+      "effectiveAPKinetic": 13709,
+      "effectiveAPEnergy": 12161,
+      "effectiveAPExplosive": 12684,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_tank",
+      "is_close_range"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.34,
+        "energy": 0.38,
+        "explosive": 0.28
+      },
+      "enemy_en_resist": -0.054,
+      "enemy_defense_weakness": {
+        "kinetic": -0.067,
+        "energy": 0.054,
+        "explosive": 0.013
+      }
+    },
+    "tactical_summary": "Tank opponent (11200 AP, 1750 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+  },
+  {
+    "id": "arena_120",
+    "arena_id": 120,
+    "order": 21,
+    "category": "records",
+    "rank_number": 9,
+    "rank_label": "09/B",
+    "pilot_name": "V.IV Rusty",
+    "ac_name": "STEEL HAZE",
+    "mission_param_id": 9416,
+    "first_reward_cash": 78000,
+    "rematch_reward_cash": 39000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "MA-E-211 SAMPU",
+      "leftArm": "Vvc-774LS",
+      "rightBack": "Vvc-703PM",
+      "leftBack": "MA-J-200 RANSETSU-RF",
+      "head": "NACHTREIHER/44E",
+      "core": "NACHTREIHER/40E",
+      "arms": "NACHTREIHER/46E",
+      "legs": "NACHTREIHER/42E",
+      "booster": "ALULA/21E",
+      "fcs": "FC-006 ABBOT",
+      "generator": "AG-E-013 YABA",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 8540,
+      "attitudeStability": 1491,
+      "boostSpeed": 379.8,
+      "hoverSpeed": null,
+      "weightClass": "Lightweight",
+      "totalWeight": 55200,
+      "legType": "Bipedal",
+      "effectiveAP": 8648,
+      "effectiveAPKinetic": 8549,
+      "effectiveAPEnergy": 9056,
+      "effectiveAPExplosive": 8340,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_aerial",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.43,
+        "energy": 0.57,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": 0.047,
+      "enemy_defense_weakness": {
+        "kinetic": 0.011,
+        "energy": -0.047,
+        "explosive": 0.036
+      }
+    },
+    "tactical_summary": "Bipedal opponent (8540 AP, 1491 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_121",
+    "arena_id": 121,
+    "order": 22,
+    "category": "records",
+    "rank_number": 8,
+    "rank_label": "08/A",
+    "pilot_name": "\"Honest\" Brute",
+    "ac_name": "MILK TOOTH",
+    "mission_param_id": 9413,
+    "first_reward_cash": 80000,
+    "rematch_reward_cash": 40000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "WB-0000 BAD COOK",
+      "leftArm": "WB-0010 DOUBLE TROUBLE",
+      "rightBack": null,
+      "leftBack": null,
+      "head": "HC-3000 WRECKER",
+      "core": "CC-3000 WRECKER",
+      "arms": "AC-3000 WRECKER",
+      "legs": "2C-3000 WRECKER",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 12320,
+      "attitudeStability": 1913,
+      "boostSpeed": 304.5,
+      "hoverSpeed": null,
+      "weightClass": "Deadweight",
+      "totalWeight": 76800,
+      "legType": "Bipedal",
+      "effectiveAP": 15941,
+      "effectiveAPKinetic": 16900,
+      "effectiveAPEnergy": 13858,
+      "effectiveAPExplosive": 17064,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.51,
+        "energy": 0.0,
+        "explosive": 0.49
+      },
+      "enemy_en_resist": -0.131,
+      "enemy_defense_weakness": {
+        "kinetic": -0.06,
+        "energy": 0.131,
+        "explosive": -0.07
+      }
+    },
+    "tactical_summary": "Bipedal opponent (12320 AP, 1913 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_122",
+    "arena_id": 122,
+    "order": 23,
+    "category": "records",
+    "rank_number": 7,
+    "rank_label": "07/A",
+    "pilot_name": "G2 Nile",
+    "ac_name": "DEEP DOWN",
+    "mission_param_id": 9405,
+    "first_reward_cash": 83000,
+    "rematch_reward_cash": 41500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "LR-036 CURTIS",
+      "leftArm": "DF-BA-06 XUAN-GE",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "SONGBIRDS",
+      "head": "HD-033M VERRILL",
+      "core": "BD-011 MELANDER",
+      "arms": "DF-AR-08 TIAN-QIANG",
+      "legs": "DF-LG-08 TIAN-QIANG",
+      "booster": "BST-G2/P04",
+      "fcs": "FC-006 ABBOT",
+      "generator": "DF-GN-06 MING-TANG",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 12540,
+      "attitudeStability": 1868,
+      "boostSpeed": 264.6,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 92860,
+      "legType": "Bipedal",
+      "effectiveAP": 16826,
+      "effectiveAPKinetic": 17914,
+      "effectiveAPEnergy": 15616,
+      "effectiveAPExplosive": 16946,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.3,
+        "energy": 0.0,
+        "explosive": 0.7
+      },
+      "enemy_en_resist": -0.072,
+      "enemy_defense_weakness": {
+        "kinetic": -0.065,
+        "energy": 0.072,
+        "explosive": -0.007
+      }
+    },
+    "tactical_summary": "Bipedal opponent (12540 AP, 1868 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_123",
+    "arena_id": 123,
+    "order": 24,
+    "category": "records",
+    "rank_number": 6,
+    "rank_label": "06/A",
+    "pilot_name": "V.II Snail",
+    "ac_name": "OPEN FAITH",
+    "mission_param_id": 9414,
+    "first_reward_cash": 85000,
+    "rematch_reward_cash": 42500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "VP-66EG",
+      "leftArm": "VE-67LLA",
+      "rightBack": "VE-60SNA",
+      "leftBack": "Vvc-70VPM",
+      "head": "VE-44A",
+      "core": "VE-40A",
+      "arms": "VE-46A",
+      "legs": "VE-42A",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "ASSAULT ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 13940,
+      "attitudeStability": 1921,
+      "boostSpeed": 263.5,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 100100,
+      "legType": "Bipedal",
+      "effectiveAP": 20224,
+      "effectiveAPKinetic": 19044,
+      "effectiveAPEnergy": 22268,
+      "effectiveAPExplosive": 19361,
+      "expansion": "ASSAULT ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.62,
+        "energy": 0.38,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": 0.101,
+      "enemy_defense_weakness": {
+        "kinetic": 0.058,
+        "energy": -0.101,
+        "explosive": 0.043
+      }
+    },
+    "tactical_summary": "Bipedal opponent (13940 AP, 1921 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_124",
+    "arena_id": 124,
+    "order": 25,
+    "category": "records",
+    "rank_number": 5,
+    "rank_label": "05/A",
+    "pilot_name": "Chartreuse",
+    "ac_name": "UMBER OX",
+    "mission_param_id": 9400,
+    "first_reward_cash": 87000,
+    "rematch_reward_cash": 43500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "DF-GA-08 HU-BEN",
+      "leftArm": "DF-GR-07 GOU-CHEN",
+      "rightBack": "VE-60LCA",
+      "leftBack": "SONGBIRDS",
+      "head": "VE-44A",
+      "core": "VE-40A",
+      "arms": "VE-46A",
+      "legs": "LG-022T BORNEMISSZA",
+      "booster": null,
+      "fcs": "FC-008 TALBOT",
+      "generator": "VP-20D",
+      "expansion": "ASSAULT ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 17280,
+      "attitudeStability": 2444,
+      "boostSpeed": 255.4,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 138881,
+      "legType": "Tank",
+      "effectiveAP": 24808,
+      "effectiveAPKinetic": 25714,
+      "effectiveAPEnergy": 24304,
+      "effectiveAPExplosive": 24407,
+      "expansion": "ASSAULT ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "is_tank"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 78,
+      "stagger": 95,
+      "damage": 95,
+      "en": 75,
+      "stability": 55
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "energy_spec",
+      "tetra_artillery"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.23,
+        "energy": 0.32,
+        "explosive": 0.45
+      },
+      "enemy_en_resist": -0.02,
+      "enemy_defense_weakness": {
+        "kinetic": -0.037,
+        "energy": 0.02,
+        "explosive": 0.016
+      }
+    },
+    "tactical_summary": "Tank opponent (17280 AP, 2444 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+  },
+  {
+    "id": "arena_125",
+    "arena_id": 125,
+    "order": 26,
+    "category": "records",
+    "rank_number": 4,
+    "rank_label": "04/S",
+    "pilot_name": "Thumb Dolmayan",
+    "ac_name": "ASTGHIK",
+    "mission_param_id": 9409,
+    "first_reward_cash": 90000,
+    "rematch_reward_cash": 45000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "MA-J-200 RANSETSU-RF",
+      "leftArm": "WB-0010 DOUBLE TROUBLE",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "BML-G1/P03VTC-08",
+      "head": "AH-J-124 BASHO",
+      "core": "AC-J-120 BASHO",
+      "arms": "AA-J-123 BASHO",
+      "legs": "AL-J-121 BASHO",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FC-006 ABBOT",
+      "generator": "AG-T-005 HOKUSHI",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11760,
+      "attitudeStability": 1720,
+      "boostSpeed": 317.2,
+      "hoverSpeed": null,
+      "weightClass": "Deadweight",
+      "totalWeight": 76880,
+      "legType": "Bipedal",
+      "effectiveAP": 14557,
+      "effectiveAPKinetic": 14627,
+      "effectiveAPEnergy": 12824,
+      "effectiveAPExplosive": 16221,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.72,
+        "energy": 0.0,
+        "explosive": 0.28
+      },
+      "enemy_en_resist": -0.119,
+      "enemy_defense_weakness": {
+        "kinetic": -0.005,
+        "energy": 0.119,
+        "explosive": -0.114
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_126",
+    "arena_id": 126,
+    "order": 27,
+    "category": "records",
+    "rank_number": 3,
+    "rank_label": "03/S",
+    "pilot_name": "King",
+    "ac_name": "ASTER CROWN",
+    "mission_param_id": 9408,
+    "first_reward_cash": 95000,
+    "rematch_reward_cash": 47500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "LR-037 HARRIS",
+      "leftArm": "RF-025 SCUDDER",
+      "rightBack": "EARSHOT",
+      "leftBack": "VP-61PS",
+      "head": "HC-3000 WRECKER",
+      "core": "BD-011 MELANDER",
+      "arms": "VP-46S",
+      "legs": "VE-42A",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "VE-21A",
+      "generator": "VP-20D",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 12950,
+      "attitudeStability": 1829,
+      "boostSpeed": 279.5,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 96295,
+      "legType": "Bipedal",
+      "effectiveAP": 16845,
+      "effectiveAPKinetic": 17244,
+      "effectiveAPEnergy": 16667,
+      "effectiveAPExplosive": 16624,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.7,
+        "energy": 0.0,
+        "explosive": 0.3
+      },
+      "enemy_en_resist": -0.011,
+      "enemy_defense_weakness": {
+        "kinetic": -0.024,
+        "energy": 0.011,
+        "explosive": 0.013
+      }
+    },
+    "tactical_summary": "Bipedal opponent (12950 AP, 1829 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+  },
+  {
+    "id": "arena_127",
+    "arena_id": 127,
+    "order": 28,
+    "category": "records",
+    "rank_number": 2,
+    "rank_label": "02/S",
+    "pilot_name": "G1 Michigan",
+    "ac_name": "LIGER TAIL",
+    "mission_param_id": 9409,
+    "first_reward_cash": 97000,
+    "rematch_reward_cash": 48500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "MG-014 LUDLOW",
+      "leftArm": "HG-003 COQUILLETT",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "DF-GR-07 GOU-CHEN",
+      "head": "HD-033M VERRILL",
+      "core": "BD-011 MELANDER",
+      "arms": "AR-011 MELANDER",
+      "legs": "LG-033M VERRILL",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G1/P01",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "ASSAULT ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 12670,
+      "attitudeStability": 2356,
+      "boostSpeed": 271.7,
+      "hoverSpeed": 340.0,
+      "weightClass": "Heavyweight",
+      "totalWeight": 86531,
+      "legType": "Tetrapod",
+      "effectiveAP": 16404,
+      "effectiveAPKinetic": 17476,
+      "effectiveAPEnergy": 14976,
+      "effectiveAPExplosive": 16759,
+      "expansion": "ASSAULT ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "is_tetra",
+      "is_aerial",
+      "is_close_range"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.59,
+        "energy": 0.0,
+        "explosive": 0.41
+      },
+      "enemy_en_resist": -0.087,
+      "enemy_defense_weakness": {
+        "kinetic": -0.065,
+        "energy": 0.087,
+        "explosive": -0.022
+      }
+    },
+    "tactical_summary": "Tetrapod opponent (12670 AP, 2356 Stability), weakest vs Energy. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+  },
+  {
+    "id": "arena_128",
+    "arena_id": 128,
+    "order": 29,
+    "category": "records",
+    "rank_number": 1,
+    "rank_label": "01/S",
+    "pilot_name": "V.I Freud",
+    "ac_name": "LOCKSMITH",
+    "mission_param_id": 9410,
+    "first_reward_cash": 100000,
+    "rematch_reward_cash": 50000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "RF-024 TURNER",
+      "leftArm": "Vvc-770LB",
+      "rightBack": "SB-033M MORLEY",
+      "leftBack": "VP-61PB",
+      "head": "HD-011 MELANDER",
+      "core": "VP-40S",
+      "arms": "VP-46S",
+      "legs": "LG-011 MELANDER",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "VE-21A",
+      "generator": "VE-20A",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10710,
+      "attitudeStability": 1719,
+      "boostSpeed": 339.8,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 69945,
+      "legType": "Bipedal",
+      "effectiveAP": 13044,
+      "effectiveAPKinetic": 13388,
+      "effectiveAPEnergy": 13321,
+      "effectiveAPExplosive": 12425,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.26,
+        "energy": 0.45,
+        "explosive": 0.29
+      },
+      "enemy_en_resist": 0.021,
+      "enemy_defense_weakness": {
+        "kinetic": -0.026,
+        "energy": -0.021,
+        "explosive": 0.048
+      }
+    },
+    "tactical_summary": "Bipedal opponent (10710 AP, 1719 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_200",
+    "arena_id": 200,
+    "order": 30,
+    "category": "analysis",
+    "rank_number": 1,
+    "rank_label": "α-1",
+    "pilot_name": "51-001 K (ALLMIND)",
+    "ac_name": "ANALYSIS α-1",
+    "mission_param_id": 9409,
+    "first_reward_cash": 60000,
+    "rematch_reward_cash": 30000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "IA-C01W1: NEBULA",
+      "leftArm": "Vvc-770LB",
+      "rightBack": "BML-G2/P03MLT-06",
+      "leftBack": "Vvc-70VPM",
+      "head": "IA-C01H: EPHEMERA",
+      "core": "IA-C01C: EPHEMERA",
+      "arms": "IA-C01A: EPHEMERA",
+      "legs": "IA-C01L: EPHEMERA",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9880,
+      "attitudeStability": 1638,
+      "boostSpeed": 338.3,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 64270,
+      "legType": "Bipedal",
+      "effectiveAP": 11223,
+      "effectiveAPKinetic": 9990,
+      "effectiveAPEnergy": 12138,
+      "effectiveAPExplosive": 11542,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 0.86,
+        "explosive": 0.14
+      },
+      "enemy_en_resist": 0.081,
+      "enemy_defense_weakness": {
+        "kinetic": 0.11,
+        "energy": -0.081,
+        "explosive": -0.028
+      }
+    },
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_201",
+    "arena_id": 201,
+    "order": 31,
+    "category": "analysis",
+    "rank_number": 2,
+    "rank_label": "α-2",
+    "pilot_name": "51-011 AL (ALLMIND)",
+    "ac_name": "TRAINER",
+    "mission_param_id": 9402,
+    "first_reward_cash": 66000,
+    "rematch_reward_cash": 33000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "RF-024 TURNER",
+      "leftArm": "HI-32: BU-TT/A",
+      "rightBack": "BML-G1/P20MLT-04",
+      "leftBack": "SI-24: SU-Q5",
+      "head": "HD-011 MELANDER",
+      "core": "BD-011 MELANDER",
+      "arms": "AR-011 MELANDER",
+      "legs": "LG-011 MELANDER",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G2/P05",
+      "generator": "DF-GN-02 LING-TAI",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11250,
+      "attitudeStability": 1747,
+      "boostSpeed": 328.1,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 64780,
+      "legType": "Bipedal",
+      "effectiveAP": 13694,
+      "effectiveAPKinetic": 14554,
+      "effectiveAPEnergy": 12570,
+      "effectiveAPExplosive": 13958,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.35,
+        "energy": 0.51,
+        "explosive": 0.14
+      },
+      "enemy_en_resist": -0.082,
+      "enemy_defense_weakness": {
+        "kinetic": -0.063,
+        "energy": 0.082,
+        "explosive": -0.019
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_202",
+    "arena_id": 202,
+    "order": 32,
+    "category": "analysis",
+    "rank_number": 3,
+    "rank_label": "α-3",
+    "pilot_name": "51-012 AL (ALLMIND)",
+    "ac_name": "TESTER",
+    "mission_param_id": 9403,
+    "first_reward_cash": 72000,
+    "rematch_reward_cash": 36000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "RF-024 TURNER",
+      "leftArm": "DF-BA-06 XUAN-GE",
+      "rightBack": "BML-G1/P20MLT-04",
+      "leftBack": "BML-G1/P31DUO-02",
+      "head": "HD-011 MELANDER",
+      "core": "BD-011 MELANDER",
+      "arms": "AR-011 MELANDER",
+      "legs": "LG-011 MELANDER",
+      "booster": "BST-G2/P04",
+      "fcs": "FCS-G1/P01",
+      "generator": "AG-J-098 JOSO",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11250,
+      "attitudeStability": 1747,
+      "boostSpeed": 321.4,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 67890,
+      "legType": "Bipedal",
+      "effectiveAP": 13694,
+      "effectiveAPKinetic": 14554,
+      "effectiveAPEnergy": 12570,
+      "effectiveAPExplosive": 13958,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.33,
+        "energy": 0.0,
+        "explosive": 0.67
+      },
+      "enemy_en_resist": -0.082,
+      "enemy_defense_weakness": {
+        "kinetic": -0.063,
+        "energy": 0.082,
+        "explosive": -0.019
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_203",
+    "arena_id": 203,
+    "order": 33,
+    "category": "analysis",
+    "rank_number": 4,
+    "rank_label": "β-1",
+    "pilot_name": "51-002 K (ALLMIND)",
+    "ac_name": "MIND ALPHA",
+    "mission_param_id": 9412,
+    "first_reward_cash": 80000,
+    "rematch_reward_cash": 40000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "VP-66LR",
+      "leftArm": "HI-32: BU-TT/A",
+      "rightBack": "Vvc-703PM",
+      "leftBack": "BML-G2/P03MLT-06",
+      "head": "20-082 MIND BETA",
+      "core": "07-061 MIND ALPHA",
+      "arms": "04-101 MIND ALPHA",
+      "legs": "06-042 MIND BETA",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FC-008 TALBOT",
+      "generator": "VP-20C",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 10360,
+      "attitudeStability": 1779,
+      "boostSpeed": 325.8,
+      "hoverSpeed": null,
+      "weightClass": "Deadweight",
+      "totalWeight": 75400,
+      "legType": "Reverse-Joint",
+      "effectiveAP": 13109,
+      "effectiveAPKinetic": 12681,
+      "effectiveAPEnergy": 13614,
+      "effectiveAPExplosive": 13031,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_aerial",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 0.85,
+        "explosive": 0.15
+      },
+      "enemy_en_resist": 0.039,
+      "enemy_defense_weakness": {
+        "kinetic": 0.033,
+        "energy": -0.039,
+        "explosive": 0.006
+      }
+    },
+    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_204",
+    "arena_id": 204,
+    "order": 34,
+    "category": "analysis",
+    "rank_number": 5,
+    "rank_label": "β-2",
+    "pilot_name": "51-013 BE (ALLMIND)",
+    "ac_name": "CORPORATION",
+    "mission_param_id": 9405,
+    "first_reward_cash": 86000,
+    "rematch_reward_cash": 43000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "VP-66LR",
+      "leftArm": "RF-025 SCUDDER",
+      "rightBack": "VP-60LCS",
+      "leftBack": "BML-G2/P03MLT-06",
+      "head": "VP-44D",
+      "core": "BD-011 MELANDER",
+      "arms": "DF-AR-08 TIAN-QIANG",
+      "legs": "VP-424",
+      "booster": "FLUEGEL/21Z",
+      "fcs": "FC-008 TALBOT",
+      "generator": "VP-20C",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11140,
+      "attitudeStability": 2336,
+      "boostSpeed": 282.6,
+      "hoverSpeed": 350.0,
+      "weightClass": "Heavyweight",
+      "totalWeight": 93710,
+      "legType": "Tetrapod",
+      "effectiveAP": 14222,
+      "effectiveAPKinetic": 14173,
+      "effectiveAPEnergy": 13873,
+      "effectiveAPExplosive": 14619,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_tetra",
+      "is_aerial",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 50,
+      "speed": 85,
+      "stagger": 88,
+      "damage": 90,
+      "en": 80,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "missile_kite"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.29,
+        "energy": 0.57,
+        "explosive": 0.14
+      },
+      "enemy_en_resist": -0.025,
+      "enemy_defense_weakness": {
+        "kinetic": 0.003,
+        "energy": 0.025,
+        "explosive": -0.028
+      }
+    },
+    "tactical_summary": "Tetrapod opponent (11140 AP, 2336 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+  },
+  {
+    "id": "arena_205",
+    "arena_id": 205,
+    "order": 35,
+    "category": "analysis",
+    "rank_number": 6,
+    "rank_label": "β-3",
+    "pilot_name": "51-014 BE (ALLMIND)",
+    "ac_name": "RUBICONIAN",
+    "mission_param_id": 9404,
+    "first_reward_cash": 92000,
+    "rematch_reward_cash": 46000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "DF-BA-06 XUAN-GE",
+      "leftArm": "WB-0000 BAD COOK",
+      "rightBack": "BML-G1/P07VTC-12",
+      "leftBack": "BML-G2/P08DUO-03",
+      "head": "AH-J-124 BASHO",
+      "core": "EL-TC-10 FIRMEZA",
+      "arms": "AC-3000 WRECKER",
+      "legs": "2C-3000 WRECKER",
+      "booster": "BST-G2/P04",
+      "fcs": "FC-006 ABBOT",
+      "generator": "DF-GN-06 MING-TANG",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11150,
+      "attitudeStability": 1807,
+      "boostSpeed": 278.1,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 80870,
+      "legType": "Bipedal",
+      "effectiveAP": 13005,
+      "effectiveAPKinetic": 13564,
+      "effectiveAPEnergy": 11566,
+      "effectiveAPExplosive": 13885,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "has_pulse_armor"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 0.0,
+        "explosive": 1.0
+      },
+      "enemy_en_resist": -0.111,
+      "enemy_defense_weakness": {
+        "kinetic": -0.043,
+        "energy": 0.111,
+        "explosive": -0.068
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11150 AP, 1807 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_206",
+    "arena_id": 206,
+    "order": 36,
+    "category": "analysis",
+    "rank_number": 7,
+    "rank_label": "γ-1",
+    "pilot_name": "51-003 K (ALLMIND)",
+    "ac_name": "MIND GAMMA",
+    "mission_param_id": 9400,
+    "first_reward_cash": 100000,
+    "rematch_reward_cash": 50000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "44-142 KRSV",
+      "leftArm": "VP-67LD",
+      "rightBack": "45-091 ORBT",
+      "leftBack": "VP-61PS",
+      "head": "20-081 MIND ALPHA",
+      "core": "07-061 MIND ALPHA",
+      "arms": "04-101 MIND ALPHA",
+      "legs": "06-041 MIND ALPHA",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11200,
+      "attitudeStability": 1811,
+      "boostSpeed": 286.9,
+      "hoverSpeed": null,
+      "weightClass": "Deadweight",
+      "totalWeight": 79970,
+      "legType": "Bipedal",
+      "effectiveAP": 14919,
+      "effectiveAPKinetic": 14602,
+      "effectiveAPEnergy": 15797,
+      "effectiveAPExplosive": 14359,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Explosive"
+    },
+    "threat_flags": [
+      "has_shield",
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 1.0,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": 0.059,
+      "enemy_defense_weakness": {
+        "kinetic": 0.021,
+        "energy": -0.059,
+        "explosive": 0.038
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_207",
+    "arena_id": 207,
+    "order": 37,
+    "category": "analysis",
+    "rank_number": 8,
+    "rank_label": "γ-2",
+    "pilot_name": "51-015 GA (ALLMIND)",
+    "ac_name": "INSTITUTE",
+    "mission_param_id": 9413,
+    "first_reward_cash": 110000,
+    "rematch_reward_cash": 55000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "IA-C01W1: NEBULA",
+      "leftArm": "IA-C01W2: MOONLIGHT",
+      "rightBack": "IA-C01W3: AURORA",
+      "leftBack": null,
+      "head": "IA-C01H: EPHEMERA",
+      "core": "IA-C01C: EPHEMERA",
+      "arms": "IA-C01A: EPHEMERA",
+      "legs": "IA-C01L: EPHEMERA",
+      "booster": "BUERZEL/21D",
+      "fcs": "FCS-G2/P10SLT",
+      "generator": "VP-20S",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9880,
+      "attitudeStability": 1638,
+      "boostSpeed": 344.9,
+      "hoverSpeed": null,
+      "weightClass": "Lightweight",
+      "totalWeight": 60370,
+      "legType": "Bipedal",
+      "effectiveAP": 11223,
+      "effectiveAPKinetic": 9990,
+      "effectiveAPEnergy": 12138,
+      "effectiveAPExplosive": 11542,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.0,
+        "energy": 1.0,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": 0.081,
+      "enemy_defense_weakness": {
+        "kinetic": 0.11,
+        "energy": -0.081,
+        "explosive": -0.028
+      }
+    },
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+  },
+  {
+    "id": "arena_208",
+    "arena_id": 208,
+    "order": 38,
+    "category": "analysis",
+    "rank_number": 9,
+    "rank_label": "γ-3",
+    "pilot_name": "51-016 GA (ALLMIND)",
+    "ac_name": "NIGHTFALL",
+    "mission_param_id": 9410,
+    "first_reward_cash": 120000,
+    "rematch_reward_cash": 60000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "RF-024 TURNER",
+      "leftArm": "HI-32: BU-TT/A",
+      "rightBack": "EARSHOT",
+      "leftBack": "Vvc-70VPM",
+      "head": "HC-2000/BC SHADE EYE",
+      "core": "CC-2000 ORBITER",
+      "arms": "AC-2000 TOOL ARM",
+      "legs": "2C-2000 CRAWLER",
+      "booster": "BST-G1/P10",
+      "fcs": "VE-21A",
+      "generator": "VE-20B",
+      "expansion": "ASSAULT ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9190,
+      "attitudeStability": 1678,
+      "boostSpeed": 309.1,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 66935,
+      "legType": "Bipedal",
+      "effectiveAP": 10067,
+      "effectiveAPKinetic": 10211,
+      "effectiveAPEnergy": 9766,
+      "effectiveAPExplosive": 10222,
+      "expansion": "ASSAULT ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "mid",
+      "weakestDefense": "Energy"
+    },
+    "threat_flags": [
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 55,
+      "speed": 75,
+      "stagger": 92,
+      "damage": 92,
+      "en": 70,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.27,
+        "energy": 0.5,
+        "explosive": 0.23
+      },
+      "enemy_en_resist": -0.03,
+      "enemy_defense_weakness": {
+        "kinetic": -0.014,
+        "energy": 0.03,
+        "explosive": -0.015
+      }
+    },
+    "tactical_summary": "Bipedal opponent (9190 AP, 1678 Stability), weakest vs Energy."
+  },
+  {
+    "id": "arena_209",
+    "arena_id": 209,
+    "order": 39,
+    "category": "analysis",
+    "rank_number": 10,
+    "rank_label": "δ-1",
+    "pilot_name": "V.IV Rusty (Analysis)",
+    "ac_name": "STEEL HAZE ORTUS",
+    "mission_param_id": 9410,
+    "first_reward_cash": 135000,
+    "rematch_reward_cash": 67500,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "EL-PW-00 VIENTO",
+      "leftArm": "Vvc-774LS",
+      "rightBack": "EL-PW-01 TRUENO",
+      "leftBack": "BO-044 HUXLEY",
+      "head": "EL-PH-00 ALBA",
+      "core": "EL-PC-00 ALBA",
+      "arms": "EL-PA-00 ALBA",
+      "legs": "EL-PL-00 ALBA",
+      "booster": "ALULA/21E",
+      "fcs": "FC-006 ABBOT",
+      "generator": "AG-E-013 YABA",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9050,
+      "attitudeStability": 1662,
+      "boostSpeed": 380.6,
+      "hoverSpeed": null,
+      "weightClass": "Lightweight",
+      "totalWeight": 54600,
+      "legType": "Bipedal",
+      "effectiveAP": 9648,
+      "effectiveAPKinetic": 9648,
+      "effectiveAPEnergy": 9648,
+      "effectiveAPExplosive": 9648,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_aerial",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.05,
+      "tank_penalty": 0.06,
+      "defense_bias": {
+        "kinetic": 0.43,
+        "energy": 0.57,
+        "explosive": 0.0
+      },
+      "enemy_en_resist": -0.0,
+      "enemy_defense_weakness": {
+        "kinetic": 0.0,
+        "energy": 0.0,
+        "explosive": 0.0
+      }
+    },
+    "tactical_summary": "Bipedal opponent (9050 AP, 1662 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_210",
+    "arena_id": 210,
+    "order": 40,
+    "category": "analysis",
+    "rank_number": 11,
+    "rank_label": "δ-2",
+    "pilot_name": "IB-C03 (Analysis)",
+    "ac_name": "HAL 826",
+    "mission_param_id": 9410,
+    "first_reward_cash": 150000,
+    "rematch_reward_cash": 75000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "param",
+    "enemy_loadout": {
+      "rightArm": "IB-C03W1: WLT 011",
+      "leftArm": "IB-C03W2: WLT 101",
+      "rightBack": "IB-C03W3: NGI 006",
+      "leftBack": "IB-C03W4: NGI 028",
+      "head": "IB-C03H: HAL 826",
+      "core": "IB-C03C: HAL 826",
+      "arms": "IB-C03A: HAL 826",
+      "legs": "IB-C03L: HAL 826",
+      "booster": "IB-C03B: NGI 001",
+      "fcs": "VE-21B",
+      "generator": "IB-C03G: NGI 000",
+      "expansion": "ASSAULT ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 11130,
+      "attitudeStability": 1761,
+      "boostSpeed": 294.5,
+      "hoverSpeed": null,
+      "weightClass": "Heavyweight",
+      "totalWeight": 85100,
+      "legType": "Bipedal",
+      "effectiveAP": 14625,
+      "effectiveAPKinetic": 13982,
+      "effectiveAPEnergy": 15437,
+      "effectiveAPExplosive": 14455,
+      "expansion": "ASSAULT ARMOR",
+      "shieldCount": 1,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_shield",
+      "is_melee_rush",
+      "is_close_range"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 55,
+      "speed": 72,
+      "stagger": 85,
+      "damage": 90,
+      "en": 72,
+      "stability": 60
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.5,
+        "explosive": 0.25
+      },
+      "enemy_en_resist": 0.056,
+      "enemy_defense_weakness": {
+        "kinetic": 0.044,
+        "energy": -0.056,
+        "explosive": 0.012
+      }
+    },
+    "tactical_summary": "Bipedal opponent (11130 AP, 1761 Stability), weakest vs Kinetic. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+  },
+  {
+    "id": "arena_211",
+    "arena_id": 211,
+    "order": 41,
+    "category": "analysis",
+    "rank_number": 12,
+    "rank_label": "δ-3",
+    "pilot_name": "Ayre (Analysis)",
+    "ac_name": "ECHO",
+    "mission_param_id": 9411,
+    "first_reward_cash": 170000,
+    "rematch_reward_cash": 85000,
+    "first_reward_os_exp": 0,
+    "rematch_reward_os_exp": 0,
+    "is_arena": true,
+    "length": "duel",
+    "loadout_source": "curated",
+    "enemy_loadout": {
+      "rightArm": "IA-C01W1: NEBULA",
+      "leftArm": "Vvc-770LB",
+      "rightBack": "IB-C03W3: NGI 006",
+      "leftBack": "IA-C01W3: AURORA",
+      "head": "IA-C01H: EPHEMERA",
+      "core": "IA-C01C: EPHEMERA",
+      "arms": "IA-C01A: EPHEMERA",
+      "legs": "IA-C01L: EPHEMERA",
+      "booster": "ALULA/21E",
+      "fcs": "FC-008 TALBOT",
+      "generator": "IB-C03G: NGI 000",
+      "expansion": "PULSE ARMOR"
+    },
+    "enemy_stats": {
+      "ap": 9880,
+      "attitudeStability": 1638,
+      "boostSpeed": 353.8,
+      "hoverSpeed": null,
+      "weightClass": "Midweight",
+      "totalWeight": 69260,
+      "legType": "Bipedal",
+      "effectiveAP": 11223,
+      "effectiveAPKinetic": 9990,
+      "effectiveAPEnergy": 12138,
+      "effectiveAPExplosive": 11542,
+      "expansion": "PULSE ARMOR",
+      "shieldCount": 0,
+      "primaryRangeBand": "close",
+      "weakestDefense": "Kinetic"
+    },
+    "threat_flags": [
+      "has_pulse_armor",
+      "is_melee_rush",
+      "is_close_range",
+      "is_energy_heavy"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 68,
+      "speed": 74,
+      "stagger": 90,
+      "damage": 90,
+      "en": 68,
+      "stability": 82
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "melee_rush",
+      "tank_juggernaut"
+    ],
+    "score_profile": {
+      "ammo_importance": "none",
+      "aoe_bonus": 0.0,
+      "shield_break_bonus": 0.06,
+      "vertical_bonus": 0.0,
+      "tank_penalty": 0.0,
+      "defense_bias": {
+        "kinetic": 0.03,
+        "energy": 0.95,
+        "explosive": 0.02
+      },
+      "enemy_en_resist": 0.081,
+      "enemy_defense_weakness": {
+        "kinetic": 0.11,
+        "energy": -0.081,
+        "explosive": -0.028
+      }
+    },
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+  }
+]

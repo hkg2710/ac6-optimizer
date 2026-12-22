@@ -11,6 +11,7 @@ from typing import Any
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+from .arena import ARENA_LIST
 from .missions import MISSION_CATALOG, MISSIONS_LIST
 from .stats import ALL_SLOTS
 
@@ -315,6 +316,8 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
 
     m_flags, m_achieve = parse_mission_sections(pt)
     mission_progress = infer_mission_progress(m_flags, m_achieve, owned_sorted)
+    raw_arena_cleared = parse_arena_section(pt)
+    arena_progress = infer_arena_progress(raw_arena_cleared)
 
     warnings: list[str] = []
     if not md5_ok:
@@ -336,6 +339,7 @@ def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> d
         "os_message": os_message,
         "os_tuning": os_tuning,
         "mission_progress": mission_progress,
+        "arena_progress": arena_progress,
         "warnings": warnings,
     }
 
@@ -371,6 +375,74 @@ def parse_mission_sections(pt: bytes) -> tuple[dict[int, int], dict[int, int]]:
             if avail < count:
                 break
     return mission_flags, mission_achieve
+
+
+def parse_arena_section(pt: bytes) -> list[int]:
+    """Safely parse the NpcArena section (<I count, then count x <I cleared ArenaParam IDs)."""
+    sec = _find_section(pt, "NpcArena", start=4)
+    if sec is None or len(sec) < 4:
+        return []
+    count = struct.unpack_from("<I", sec, 0)[0]
+    if count == 0 or count > 512:
+        return []
+    avail = min(count, (len(sec) - 4) // 4)
+    if avail <= 0:
+        return []
+    return list(struct.unpack_from(f"<{avail}I", sec, 4))
+
+
+def infer_arena_progress(cleared_arena_ids: list[int], is_demo: bool = False) -> dict[str, Any]:
+    """Compute cleared counts and next recommended Arena duel from NpcArena raw IDs."""
+    cleared_set = set(cleared_arena_ids)
+    records = [a for a in ARENA_LIST if a["category"] == "records"]
+    analysis = [a for a in ARENA_LIST if a["category"] == "analysis"]
+    cleared_entries = [a for a in ARENA_LIST if a["arena_id"] in cleared_set]
+    cleared_ids = [a["id"] for a in cleared_entries]
+    cleared_raw = [a["arena_id"] for a in cleared_entries]
+    records_cleared = sum(1 for a in records if a["arena_id"] in cleared_set)
+    analysis_cleared = sum(1 for a in analysis if a["arena_id"] in cleared_set)
+    uncleared = [a for a in ARENA_LIST if a["arena_id"] not in cleared_set]
+    all_cleared = len(uncleared) == 0
+    rec = uncleared[0] if uncleared else ARENA_LIST[-1]
+
+    candidates: list[str] = []
+    for a in (uncleared[:4] if uncleared else ARENA_LIST[-4:]):
+        if a["id"] not in candidates:
+            candidates.append(a["id"])
+    if len(candidates) < 4:
+        for a in reversed(ARENA_LIST):
+            if a["id"] not in candidates:
+                candidates.append(a["id"])
+            if len(candidates) >= 4:
+                break
+
+    if is_demo:
+        detection_mode = "demo"
+        note = "Demo/Sandbox mode — select any Arena opponent below."
+    elif cleared_entries:
+        detection_mode = "save_flags"
+        note = (
+            f"All {len(ARENA_LIST)} Arena fights cleared in AC60000.sl2!"
+            if all_cleared
+            else f"Detected {records_cleared}/{len(records)} Records & {analysis_cleared}/{len(analysis)} Analysis cleared."
+        )
+    else:
+        detection_mode = "missing"
+        note = "No cleared Arena fights detected in save yet — starting from Rank 29/F."
+
+    return {
+        "detection_mode": detection_mode,
+        "cleared_arena_ids": cleared_ids,
+        "cleared_raw_ids": cleared_raw,
+        "records_cleared": records_cleared,
+        "records_total": len(records),
+        "analysis_cleared": analysis_cleared,
+        "analysis_total": len(analysis),
+        "all_cleared": all_cleared,
+        "recommended_arena_id": rec["id"],
+        "candidate_arena_ids": candidates[:4],
+        "note": note,
+    }
 
 
 def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool]:

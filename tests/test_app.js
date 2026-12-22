@@ -250,3 +250,201 @@ test("auto-refresh keeps the selected build instead of resetting to #1", async (
   await app.runOptimize({ keepSelection: false });
   assert.equal(app.state.selectedRank, 0); // manual re-optimize still resets
 });
+
+test("switchTargetMode toggles exclusively between mission_id and arena_id payloads", async () => {
+  setupGlobals();
+  const payloads = [];
+  global.fetch = async (url, opts) => {
+    if (url === "/api/optimize") payloads.push(JSON.parse(opts.body));
+    return { ok: true, json: async () => ({ builds: [], mission: null, arena: null }) };
+  };
+  const app = require("../static/app.js");
+  app.state.meta = {
+    presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    missions: [{ id: "m1", chapter: 1, code: "M01", name: "Test", ng_cycle: "NG", preset_base: "pve_auto", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    arena: [
+      { id: "arena_100", arena_id: 100, category: "records", rank_label: "29/F", pilot_name: "Rummy", ac_name: "MAD STOMP", preset_base: "pve_boss", weights: { ap: 55, speed: 75, stagger: 90, damage: 90, en: 70, stability: 60 }, enemy_loadout: {}, enemy_stats: {}, preferred_archetypes: [] },
+      { id: "arena_101", arena_id: 101, category: "records", rank_label: "28/F", pilot_name: "Dunham", ac_name: "BURN PICKAXE", preset_base: "pve_boss", weights: { ap: 55, speed: 75, stagger: 90, damage: 90, en: 70, stability: 60 }, enemy_loadout: {}, enemy_stats: {}, preferred_archetypes: [] },
+    ],
+  };
+  app.state.saveData = { owned: {} };
+  app.state.missionId = "m1";
+  app.state.arenaId = "arena_101";
+
+  app.switchTargetMode("arena", { triggerOptimize: false });
+  assert.equal(app.state.targetMode, "arena");
+  assert.equal(app.state.upgradesDirty, true);
+  await app.runOptimize();
+  assert.equal(payloads.at(-1).arena_id, "arena_101");
+  assert.equal(payloads.at(-1).mission_id, null);
+
+  app.switchTargetMode("campaign", { triggerOptimize: false });
+  assert.equal(app.state.targetMode, "campaign");
+  await app.runOptimize();
+  assert.equal(payloads.at(-1).mission_id, "m1");
+  assert.equal(payloads.at(-1).arena_id, null);
+});
+
+test("applySaveData preserves Arena mode on auto-refresh", () => {
+  setupGlobals();
+  const app = require("../static/app.js");
+  app.state.meta = {
+    catalog: { Expansion: [], Legs: [] },
+    presets: [{ id: "pve_boss", label: "Boss", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    missions: [],
+    arena: [
+      { id: "arena_100", arena_id: 100, category: "records", rank_label: "29/F", pilot_name: "Rummy", ac_name: "MAD STOMP", preset_base: "pve_boss", weights: { ap: 55, speed: 75, stagger: 90, damage: 90, en: 70, stability: 60 }, enemy_loadout: {}, enemy_stats: {}, preferred_archetypes: [] },
+      { id: "arena_104", arena_id: 104, category: "records", rank_label: "25/E", pilot_name: "Maeterlinck", ac_name: "INFECTION", preset_base: "pve_shield", weights: { ap: 55, speed: 72, stagger: 85, damage: 90, en: 72, stability: 60 }, enemy_loadout: {}, enemy_stats: {}, preferred_archetypes: [] },
+    ],
+  };
+  app.state.targetMode = "arena";
+  app.state.arenaSelectionMode = "auto";
+  app.state.arenaId = "arena_100";
+
+  app.applySaveData({
+    source: "test.sl2",
+    md5_ok: true,
+    owned: { legs: [] },
+    owned_counts: {},
+    unique_parts_count: 0,
+    os_status: "demo",
+    arena_progress: {
+      detection_mode: "save_flags",
+      cleared_arena_ids: ["arena_100"],
+      records_cleared: 1,
+      records_total: 29,
+      analysis_cleared: 0,
+      analysis_total: 12,
+      recommended_arena_id: "arena_104",
+      candidate_arena_ids: ["arena_104"],
+      note: "1/29 cleared",
+    },
+  }, { isAutoWatch: true });
+
+  assert.equal(app.state.targetMode, "arena");
+  assert.equal(app.state.arenaId, "arena_104");
+});
+
+test("renderArenaDropdown marks cleared Arena fights", () => {
+  const { elements } = setupGlobals();
+  const app = require("../static/app.js");
+  const sel = elements.get("missionSelect") || global.document.getElementById("missionSelect");
+  sel.children = [];
+  global.document.createElement = (tag) => {
+    const el = makeMockElement(tag);
+    el.children = [];
+    el.appendChild = (c) => el.children.push(c);
+    return el;
+  };
+  sel.appendChild = (c) => sel.children.push(c);
+  app.state.meta = {
+    arena: [
+      { id: "arena_100", arena_id: 100, category: "records", rank_label: "29/F", pilot_name: "Rummy", ac_name: "MAD STOMP" },
+      { id: "arena_101", arena_id: 101, category: "records", rank_label: "28/F", pilot_name: "Dunham", ac_name: "BURN PICKAXE" },
+    ],
+  };
+  app.state.arenaProgress = { cleared_arena_ids: ["arena_100"] };
+  app.renderArenaDropdown();
+  const texts = sel.children.flatMap((g) => g.children.map((o) => o.textContent));
+  assert.ok(texts.some((t) => t.includes("29/F") && t.includes("✓")));
+  assert.ok(texts.some((t) => t.includes("28/F") && !t.includes("✓")));
+});
+
+test("renderSliders and renderPresets stay Arena-aware with stale missionId", () => {
+  const { elements } = setupGlobals();
+  global.document.createElement = (tag) => {
+    const el = makeMockElement(tag);
+    el.children = [];
+    el.appendChild = (c) => el.children.push(c);
+    el.inputs = {};
+    el.querySelector = (sel) => {
+      if (sel === "input") {
+        if (!el.inputs.in) el.inputs.in = makeMockElement("input");
+        return el.inputs.in;
+      }
+      if (!el.inputs.span) el.inputs.span = makeMockElement("span");
+      return el.inputs.span;
+    };
+    return el;
+  };
+  const app = require("../static/app.js");
+  app.state.meta = {
+    presets: [{ id: "pve_boss", label: "Boss", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    missions: [{ id: "m1", chapter: 1, code: "M01", name: "Stale", ng_cycle: "NG", preset_base: "pve_auto", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    arena: [{ id: "arena_104", arena_id: 104, category: "records", rank_label: "25/E", pilot_name: "Maeterlinck", ac_name: "INFECTION", preset_base: "pve_shield", weights: { ap: 55, speed: 72, stagger: 85, damage: 90, en: 72, stability: 60 } }],
+  };
+  app.state.targetMode = "arena";
+  app.state.missionId = "m1"; // stale Campaign selection
+  app.state.arenaId = null; // Arena Free Mode
+  app.state.arenaSelectionMode = "auto";
+  app.state.useMissionPreset = true;
+  app.state.customWeightsModified = false;
+
+  const grid = global.document.getElementById("presetGrid");
+  grid.children = [];
+  grid.appendChild = (c) => grid.children.push(c);
+  app.renderPresets();
+  grid.children[0].onclick();
+  assert.equal(app.state.useMissionPreset, true);
+  assert.equal(app.state.arenaSelectionMode, "auto");
+
+  // With an Arena opponent selected, dragging a slider updates Arena status (not Campaign)
+  app.state.arenaId = "arena_104";
+  app.state.useMissionPreset = true;
+  app.state.customWeightsModified = false;
+  app.state.arenaProgress = { detection_mode: "save_flags", records_cleared: 4, records_total: 29, analysis_cleared: 0, analysis_total: 12, note: "arena" };
+  const wrap = global.document.getElementById("weightSliders");
+  wrap.children = [];
+  wrap.appendChild = (c) => wrap.children.push(c);
+  app.renderSliders();
+  wrap.children[0].inputs.in.value = "80";
+  wrap.children[0].inputs.in.oninput();
+  assert.equal(app.state.customWeightsModified, true);
+  assert.match(elements.get("missionStatusBadge").textContent, /Arena/);
+});
+
+test("switchTargetMode clears archetype filter and hides stale brief card", () => {
+  const { elements } = setupGlobals();
+  const card = global.document.getElementById("missionBriefCard");
+  let hiddenAdded = false;
+  card.classList.add = (cls) => { if (cls === "hidden") hiddenAdded = true; };
+  const app = require("../static/app.js");
+  app.state.meta = {
+    presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    missions: [],
+    arena: [{ id: "arena_100", arena_id: 100, category: "records", rank_label: "29/F", pilot_name: "Rummy", ac_name: "MAD STOMP", preset_base: "pve_boss", weights: { ap: 55, speed: 75, stagger: 90, damage: 90, en: 70, stability: 60 }, enemy_loadout: {}, enemy_stats: {}, preferred_archetypes: [] }],
+  };
+  app.state.archetype = "pulse_breaker";
+  global.document.getElementById("archetypeSelect").value = "pulse_breaker";
+  app.switchTargetMode("arena", { triggerOptimize: false });
+  assert.equal(app.state.archetype, "");
+  assert.equal(elements.get("archetypeSelect").value, "");
+  assert.equal(hiddenAdded, true);
+});
+
+test("renderArenaBrief escapes HTML, shows curated chip, and hides zero OST chips", () => {
+  const { elements } = setupGlobals();
+  const app = require("../static/app.js");
+  app.renderArenaBrief({
+    id: "arena_109",
+    category: "records",
+    rank_label: "20/D",
+    pilot_name: "<script>bad</script>",
+    ac_name: "RECONFIG",
+    loadout_source: "curated",
+    first_reward_cash: 56000,
+    rematch_reward_cash: 28000,
+    first_reward_os_exp: 0,
+    enemy_loadout: { rightArm: "VP-66EG" },
+    enemy_stats: { ap: 9000, attitudeStability: 1600, boostSpeed: 320, legType: "Bipedal", weightClass: "Midweight", totalWeight: 68000, effectiveAPKinetic: 10000, effectiveAPEnergy: 9500, effectiveAPExplosive: 9800, weakestDefense: "Energy" },
+    tactical_summary: "Watch the shield.",
+    preferred_archetypes: ["mid_kinetic"],
+  });
+  const html = elements.get("missionBriefCard").innerHTML;
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(html.includes("Curated Loadout"));
+  assert.ok(!html.includes("OST:"));
+  assert.ok(html.includes("VP-66EG"));
+  assert.ok(html.includes("Weak vs Energy"));
+});

@@ -894,6 +894,49 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(up["mission"]["id"], "ch3_destroy_the_ice_worm")
         self.assertTrue(any("VE-60SNA" in w for w in up["mission_warnings"]))
 
+    def test_arena_api_endpoints(self) -> None:
+        from fastapi import HTTPException
+        from backend.main import OptimizeRequest, UpgradesRequest, api_get_demo, api_optimize, api_upgrades, get_meta
+
+        meta = get_meta()
+        self.assertEqual(len(meta["arena"]), 41)
+
+        demo_ch1 = api_get_demo("chapter1")
+        self.assertEqual(demo_ch1["arena_progress"]["detection_mode"], "demo")
+        self.assertEqual(demo_ch1["arena_progress"]["recommended_arena_id"], "arena_100")
+
+        opt = api_optimize(
+            OptimizeRequest(
+                owned=demo_ch1["owned"],
+                arena_id="arena_100",
+            )
+        )
+        self.assertEqual(opt["arena"]["id"], "arena_100")
+        self.assertIsNone(opt["mission"])
+        self.assertGreaterEqual(len(opt["builds"]), 1)
+
+        up = api_upgrades(
+            UpgradesRequest(
+                owned=demo_ch1["owned"],
+                arena_id="arena_100",
+            )
+        )
+        self.assertEqual(up["arena"]["id"], "arena_100")
+        self.assertIsNone(up["mission"])
+
+        with self.assertRaises(HTTPException) as ctx1:
+            api_optimize(OptimizeRequest(owned=demo_ch1["owned"], mission_id="ch1_illegal_entry", arena_id="arena_100"))
+        self.assertEqual(ctx1.exception.status_code, 400)
+
+        with self.assertRaises(HTTPException) as ctx2:
+            api_upgrades(UpgradesRequest(owned=demo_ch1["owned"], mission_id="ch1_illegal_entry", arena_id="arena_100"))
+        self.assertEqual(ctx2.exception.status_code, 400)
+
+        # Unknown arena_id warns honestly instead of silently falling back
+        unk = api_optimize(OptimizeRequest(owned=demo_ch1["owned"], arena_id="arena_999"))
+        self.assertIsNone(unk["arena"])
+        self.assertTrue(any("arena_999" in w for w in unk["arena_warnings"]))
+
 
 class TestMissionsCatalog(unittest.TestCase):
     def test_missions_catalog_schema_and_coverage(self) -> None:
@@ -2529,12 +2572,360 @@ class TestLogicAuditRegressions(unittest.TestCase):
             self.assertIsNone(bay["error"], arch)
             self.assertTrue(all(b["archetype"] == arch for b in bay["builds"]), arch)
 
+        # Shield mission: >=450 PA Pulse guns and blades used to hijack every loadout, flipping builds to
+        # pulse_breaker / melee_rush so tetra_artillery and missile_kite came back empty
+        for bay_on in (True, False):
+            for arch in ("tetra_artillery", "missile_kite", "mid_kinetic"):
+                sh = optimize_builds(
+                    DEMO_PRESETS["midgame"]["owned"], preset_id="pve_shield", mission_id="ch1_attack_the_watchpoint",
+                    archetype=arch, os_tuning={"weapon_bay": bay_on}, top_k=3,
+                )
+                self.assertIsNone(sh["error"], f"{arch} bay={bay_on}")
+                self.assertTrue(all(b["archetype"] == arch for b in sh["builds"]), f"{arch} bay={bay_on}")
+
         # Serialized catalog exposes melee descriptions for build card labels
         units = {u["name"]: u for u in CATALOG.serialize_catalog()["Unit"]}
         self.assertTrue(units["Vvc-770LB"]["isMelee"])
         self.assertEqual(units["Vvc-770LB"]["desc"], "Laser Blade")
         self.assertTrue(units["HI-32: BU-TT/A"]["isMelee"])
         self.assertEqual(units["HI-32: BU-TT/A"]["desc"], "Pulse Blade")
+
+    def test_balteus_tetrapod_melee_dual_pulse_and_weapon_bay_tip(self) -> None:
+        from backend.scoring import _resolve_mission_context, score_build
+
+        eff_preset, weights, mission = _resolve_mission_context("pve_shield", None, "ch1_attack_the_watchpoint", True)
+        base_biped = {
+            "rightArm": "HI-16: GU-Q1", "leftArm": "Vvc-770LB",
+            "rightBack": "SG-026 HALDEMAN", "leftBack": "SG-026 HALDEMAN",
+            "head": "HD-011 MELANDER", "core": "BD-011 MELANDER",
+            "arms": "VP-46S", "legs": "LG-011 MELANDER",
+            "booster": "ALULA/21E", "fcs": "FC-006 ABBOT",
+            "generator": "VP-20D", "expansion": "ASSAULT ARMOR",
+        }
+        tetra = {**base_biped, "legs": "VP-424", "core": "DF-BD-08 TIAN-QIANG", "booster": "BST-G2/P04"}
+        st_b = compute_ac_stats(base_biped)
+        st_t = compute_ac_stats(tetra)
+        self.assertGreater(
+            score_build(st_b, weights, eff_preset, "pulse_breaker", mission=mission, use_mission_preset=True),
+            score_build(st_t, weights, eff_preset, "pulse_breaker", mission=mission, use_mission_preset=True),
+        )
+
+        # Dual high-PA weapon (paWeaponCount == 2) beats single high-PA on Balteus with identical other stats
+        st_1pa = {**st_b, "paWeaponCount": 1}
+        st_2pa = {**st_b, "paWeaponCount": 2}
+        self.assertGreater(
+            score_build(st_2pa, weights, eff_preset, "pulse_breaker", mission=mission, use_mission_preset=True),
+            score_build(st_1pa, weights, eff_preset, "pulse_breaker", mission=mission, use_mission_preset=True),
+        )
+
+        # Weapon Bay tip flags hanger arm weapons sharing trigger time on back slots
+        tips = " ".join(i["text"] for i in analyze_build(base_biped, st_b, mission=mission)["issues"])
+        self.assertIn("Weapon Bay (2 sides)", tips)
+
+
+class TestArenaCatalog(unittest.TestCase):
+    def test_arena_catalog_schema_and_coverage(self) -> None:
+        from backend.arena import (
+            ARENA_CATALOG,
+            ARENA_LIST,
+            get_arena,
+            summarize_arena,
+            validate_arena_catalog,
+        )
+
+        self.assertEqual(validate_arena_catalog(), [])
+        self.assertEqual(len(ARENA_LIST), 41)
+        self.assertEqual(sum(1 for a in ARENA_LIST if a["category"] == "records"), 29)
+        self.assertEqual(sum(1 for a in ARENA_LIST if a["category"] == "analysis"), 12)
+        self.assertEqual(get_arena("arena_100")["arena_id"], 100)
+        self.assertEqual(get_arena("arena_128")["rank_label"], "01/S")
+        self.assertIsNone(get_arena("missing"))
+        for a in ARENA_LIST:
+            st = a["enemy_stats"]
+            self.assertGreater(st["ap"], 0, a["id"])
+            self.assertGreater(st["effectiveAPKinetic"], 0, a["id"])
+            self.assertGreater(st["effectiveAPEnergy"], 0, a["id"])
+            self.assertGreater(st["effectiveAPExplosive"], 0, a["id"])
+            self.assertIn(a["loadout_source"], {"param", "curated"})
+            s = summarize_arena(a)
+            self.assertIn("enemy_loadout", s)
+            self.assertIn("enemy_stats", s)
+            self.assertIn("weakestDefense", s["enemy_stats"])
+        self.assertIn("arena_100", ARENA_CATALOG)
+
+        # Reviewer fixes: all 41 loadouts unique (no 203/206 duplicate), Tank never flagged is_aerial,
+        # and shield_break_bonus stays modest (< 0.12 so non-PA punish builds remain viable)
+        sigs = {tuple(sorted(a["enemy_loadout"].items())) for a in ARENA_LIST}
+        self.assertEqual(len(sigs), 41)
+        self.assertNotIn("is_aerial", get_arena("arena_108")["threat_flags"])
+        for a in ARENA_LIST:
+            if "has_shield" in a["threat_flags"]:
+                self.assertLess(a["score_profile"]["shield_break_bonus"], 0.12, a["id"])
+        # Curated Hawkins (109) and MIND BETA (203) must be legal under patch 1.09 player limits
+        for aid in ("arena_109", "arena_203"):
+            st_chk = compute_ac_stats(get_arena(aid)["enemy_loadout"])
+            self.assertTrue(st_chk["valid"], f"{aid} should be legal: {st_chk}")
+        # is_energy_heavy must count all Energy weapons (e.g. Echo 211 / Institute 207)
+        self.assertIn("is_energy_heavy", get_arena("arena_207")["threat_flags"])
+
+
+class TestArenaSaveProgress(unittest.TestCase):
+    def test_parse_arena_section_valid(self) -> None:
+        from backend.save_parser import parse_arena_section
+
+        sl2 = TestMissionProgressParser._build_synth_sl2(
+            TestMissionProgressParser._sec("NpcArena", struct.pack("<5I", 4, 100, 101, 102, 103))
+        )
+        from backend.save_parser import _extract_user_data0
+        pt, ok = _extract_user_data0(sl2)
+        self.assertTrue(ok)
+        self.assertEqual(parse_arena_section(pt), [100, 101, 102, 103])
+
+    def test_parse_arena_section_empty_and_missing(self) -> None:
+        from backend.save_parser import _extract_user_data0, parse_arena_section
+
+        pt_missing, _ = _extract_user_data0(TestMissionProgressParser._build_synth_sl2(b""))
+        self.assertEqual(parse_arena_section(pt_missing), [])
+
+        pt_empty, _ = _extract_user_data0(
+            TestMissionProgressParser._build_synth_sl2(
+                TestMissionProgressParser._sec("NpcArena", struct.pack("<I", 0))
+            )
+        )
+        self.assertEqual(parse_arena_section(pt_empty), [])
+
+    def test_parse_arena_section_truncated_and_corrupted(self) -> None:
+        from backend.save_parser import _extract_user_data0, parse_arena_section
+
+        for bad in (b"\x01\x02", struct.pack("<I", 9999), struct.pack("<3I", 5, 100, 101)):
+            pt, _ = _extract_user_data0(
+                TestMissionProgressParser._build_synth_sl2(
+                    TestMissionProgressParser._sec("NpcArena", bad)
+                )
+            )
+            res = parse_arena_section(pt)
+            if bad == struct.pack("<3I", 5, 100, 101):
+                self.assertEqual(res, [100, 101])
+            else:
+                self.assertEqual(res, [])
+
+    def test_infer_arena_progress_partial_all_cleared_and_demo(self) -> None:
+        from backend.save_parser import infer_arena_progress
+
+        p = infer_arena_progress([100, 101, 102, 103])
+        self.assertEqual(p["detection_mode"], "save_flags")
+        self.assertEqual(p["records_cleared"], 4)
+        self.assertEqual(p["analysis_cleared"], 0)
+        self.assertFalse(p["all_cleared"])
+        self.assertEqual(p["recommended_arena_id"], "arena_104")
+        self.assertGreaterEqual(len(p["candidate_arena_ids"]), 2)
+
+        all_ids = list(range(100, 129)) + list(range(200, 212))
+        p_all = infer_arena_progress(all_ids)
+        self.assertEqual(p_all["records_cleared"], 29)
+        self.assertEqual(p_all["analysis_cleared"], 12)
+        self.assertTrue(p_all["all_cleared"])
+        self.assertEqual(p_all["recommended_arena_id"], "arena_211")
+
+        p_demo = infer_arena_progress([], is_demo=True)
+        self.assertEqual(p_demo["detection_mode"], "demo")
+        self.assertEqual(p_demo["records_cleared"], 0)
+        self.assertEqual(p_demo["recommended_arena_id"], "arena_100")
+
+        # 40/41 cleared still backfills 4 candidate pills cleanly
+        p_40 = infer_arena_progress(all_ids[:-1])
+        self.assertEqual(p_40["recommended_arena_id"], "arena_211")
+        self.assertEqual(len(p_40["candidate_arena_ids"]), 4)
+
+
+class TestArenaScoring(unittest.TestCase):
+    def test_weapon_damage_ratios(self) -> None:
+        ke_build = {
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "DF-BA-06 XUAN-GE",
+            "rightBack": None,
+            "leftBack": None,
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        }
+        st_ke = compute_ac_stats(ke_build)
+        self.assertGreater(st_ke["kineticWeaponRatio"], 0.0)
+        self.assertGreater(st_ke["explosiveWeaponRatio"], 0.0)
+        self.assertEqual(st_ke["enWeaponRatio"], 0.0)
+        self.assertLessEqual(
+            st_ke["kineticWeaponRatio"] + st_ke["explosiveWeaponRatio"] + st_ke["enWeaponRatio"],
+            1.01,
+        )
+
+        en_build = {**ke_build, "rightArm": "VP-66LR", "leftArm": "VP-66LR", "generator": "VE-20A"}
+        st_en = compute_ac_stats(en_build)
+        self.assertGreater(st_en["enWeaponRatio"], 0.9)
+        self.assertEqual(st_en["kineticWeaponRatio"], 0.0)
+        self.assertEqual(st_en["explosiveWeaponRatio"], 0.0)
+
+        # Energy melee/missile/drone weapons count in energyWeaponRatio even when not ENFirearmSpec-scaling
+        en_melee = {**ke_build, "rightArm": None, "leftArm": "Vvc-770LB", "rightBack": "Vvc-703PM", "leftBack": None}
+        st_em = compute_ac_stats(en_melee)
+        self.assertGreater(st_em["energyWeaponRatio"], 0.9)
+        self.assertEqual(st_em["enWeaponRatio"], 0.0)
+
+    def test_arena_skips_long_mission_ammo_and_aoe_penalties(self) -> None:
+        from backend.arena import get_arena
+        from backend.missions import get_mission
+        from backend.scoring import score_build
+
+        base_stats = compute_ac_stats({
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "MA-J-200 RANSETSU-RF",
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        })
+        st_low = {**base_stats, "lowAmmoCount": 2, "aoeWeaponCount": 0}
+        st_ok = {**base_stats, "lowAmmoCount": 0, "aoeWeaponCount": 0}
+        weights = {"ap": 55, "speed": 75, "stagger": 90, "damage": 90, "en": 70, "stability": 60}
+
+        arena = get_arena("arena_100")
+        long_m = get_mission("ch3_destroy_the_ice_worm") or get_mission("ch4_intercept_the_redguns")
+        # Ensure we test against an ammo_importance=high mission
+        from backend.missions import MISSIONS_LIST
+        long_m = next(m for m in MISSIONS_LIST if m["score_profile"].get("ammo_importance") == "high")
+
+        self.assertEqual(
+            score_build(st_low, weights, "pve_boss", mission=arena, use_mission_preset=True),
+            score_build(st_ok, weights, "pve_boss", mission=arena, use_mission_preset=True),
+        )
+        self.assertLess(
+            score_build(st_low, weights, "pve_mission", mission=long_m, use_mission_preset=True),
+            score_build(st_ok, weights, "pve_mission", mission=long_m, use_mission_preset=True),
+        )
+
+    def test_arena_shield_opponent_boosts_pa_weapons(self) -> None:
+        from backend.arena import get_arena
+        from backend.scoring import score_build
+
+        weights = {"ap": 55, "speed": 75, "stagger": 88, "damage": 90, "en": 72, "stability": 60}
+        st_base = compute_ac_stats({
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "ASSAULT ARMOR",
+        })
+        st_pa = {**st_base, "maxPAInterference": 500.0, "paWeaponCount": 1}
+        st_nopa = {**st_base, "maxPAInterference": 100.0, "paWeaponCount": 0}
+        shield_arena = get_arena("arena_104")  # Maeterlinck carries VP-61PS shield
+        noshield_arena = get_arena("arena_100")  # Rummy has no shield/expansion
+
+        d_shield = score_build(st_pa, weights, "pve_shield", mission=shield_arena, use_mission_preset=True) - score_build(st_nopa, weights, "pve_shield", mission=shield_arena, use_mission_preset=True)
+        d_noshield = score_build(st_pa, weights, "pve_boss", mission=noshield_arena, use_mission_preset=True) - score_build(st_nopa, weights, "pve_boss", mission=noshield_arena, use_mission_preset=True)
+        self.assertGreater(d_shield, d_noshield)
+
+    def test_arena_defense_weakness_favors_weak_damage_type(self) -> None:
+        from backend.scoring import score_build
+
+        weights = {"ap": 55, "speed": 75, "stagger": 88, "damage": 90, "en": 72, "stability": 60}
+        st_base = compute_ac_stats({
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "RF-024 TURNER",
+            "rightBack": None,
+            "leftBack": None,
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        })
+        st_kin = {**st_base, "kineticWeaponRatio": 1.0, "enWeaponRatio": 0.0, "energyWeaponRatio": 0.0, "explosiveWeaponRatio": 0.0}
+        st_en = {**st_base, "kineticWeaponRatio": 0.0, "enWeaponRatio": 1.0, "energyWeaponRatio": 1.0, "explosiveWeaponRatio": 0.0}
+
+        weak_kin = {
+            "id": "synth_k", "is_arena": True, "length": "duel", "threat_flags": [],
+            "score_profile": {
+                "ammo_importance": "none", "aoe_bonus": 0.0, "shield_break_bonus": 0.0,
+                "defense_bias": {"kinetic": 0.34, "energy": 0.33, "explosive": 0.33},
+                "enemy_defense_weakness": {"kinetic": 0.2, "energy": -0.2, "explosive": 0.0},
+            },
+        }
+        weak_en = {
+            **weak_kin,
+            "id": "synth_e",
+            "score_profile": {
+                **weak_kin["score_profile"],
+                "enemy_defense_weakness": {"kinetic": -0.2, "energy": 0.2, "explosive": 0.0},
+            },
+        }
+        self.assertGreater(
+            score_build(st_kin, weights, "pve_boss", mission=weak_kin, use_mission_preset=True),
+            score_build(st_en, weights, "pve_boss", mission=weak_kin, use_mission_preset=True),
+        )
+        self.assertGreater(
+            score_build(st_en, weights, "pve_boss", mission=weak_en, use_mission_preset=True),
+            score_build(st_kin, weights, "pve_boss", mission=weak_en, use_mission_preset=True),
+        )
+
+    def test_resolve_mission_context_rejects_both_ids(self) -> None:
+        from backend.scoring import _resolve_mission_context
+
+        with self.assertRaises(ValueError):
+            _resolve_mission_context("pve_auto", None, "ch1_illegal_entry", True, arena_id="arena_100")
+
+    def test_arena_manual_preset_avoids_double_stacking(self) -> None:
+        from backend.scoring import score_build
+
+        weights = {"ap": 55, "speed": 75, "stagger": 88, "damage": 90, "en": 72, "stability": 60}
+        st_base = compute_ac_stats({
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "RF-024 TURNER",
+            "rightBack": None,
+            "leftBack": None,
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "ASSAULT ARMOR",
+        })
+        st_pa = {**st_base, "maxPAInterference": 500.0, "paWeaponCount": 1}
+        arena_sh = {
+            "id": "synth_sh", "is_arena": True, "length": "duel", "threat_flags": ["has_shield"],
+            "score_profile": {
+                "ammo_importance": "none", "aoe_bonus": 0.0, "shield_break_bonus": 0.14,
+                "defense_bias": {"kinetic": 0.34, "energy": 0.33, "explosive": 0.33},
+                "enemy_defense_weakness": {"kinetic": 0.2, "energy": -0.2, "explosive": 0.0},
+            },
+        }
+        # Manual preset (use_mission_preset=False) gives same score as no-mission with same defense_bias
+        self.assertAlmostEqual(
+            score_build(st_pa, weights, "pve_shield", mission=arena_sh, use_mission_preset=False),
+            score_build(st_pa, weights, "pve_shield", mission=None, use_mission_preset=False),
+            places=5,
+        )
 
 
 if __name__ == "__main__":

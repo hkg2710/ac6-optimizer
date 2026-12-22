@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .arena import get_arena
 from .missions import get_mission
 from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, RECOIL_WARN_FACTOR, UNIT_SLOTS
 
@@ -153,14 +154,19 @@ def score_build(
     s_ap = (ap_ratio if ap_ratio <= 1.0 else 1.0 + 0.45 * (ap_ratio - 1.0)) + 0.08 * (stats.get("shieldScore", stats["shieldMitigation"]) / 100.0)
     s_stab = (stats["attitudeStability"] / NORM_REF["stability"]) + 0.12 * (stats["attitudeRecovery"] / 150.0)
 
-    # Mobility: Tetrapod hover speed + QB duration matter in real play; Tank upward/QB reload lag matters
+    # Mobility: Tetrapod hover speed + QB duration matter in real play (except lunging-melee builds that exit hover)
     eff_boost = stats["boostSpeed"]
     eff_qb = stats["qbSpeed"]
+    has_lunging_melee = stats.get("lungingMeleeCount", 0) >= 1
     if is_tetra and stats.get("hoverSpeed"):
-        eff_boost = 0.35 * stats["boostSpeed"] + 0.65 * stats["hoverSpeed"]
-        eff_qb = 0.35 * stats["qbSpeed"] + 0.65 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
-        if stats.get("qbJetDuration", 0.0) >= 0.38:
-            eff_qb *= 1.07
+        if has_lunging_melee:
+            eff_boost = 0.75 * stats["boostSpeed"] + 0.25 * stats["hoverSpeed"]
+            eff_qb = 0.75 * stats["qbSpeed"] + 0.25 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
+        else:
+            eff_boost = 0.35 * stats["boostSpeed"] + 0.65 * stats["hoverSpeed"]
+            eff_qb = 0.35 * stats["qbSpeed"] + 0.65 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
+            if stats.get("qbJetDuration", 0.0) >= 0.38:
+                eff_qb *= 1.07
 
     qb_rel_score = max(0.0, 1.0 - max(0.0, stats["qbReloadTime"] - 0.35) / 1.5)
     vert_score = min(1.15, stats.get("upwardSpeed", 250.0) / 360.0)
@@ -222,11 +228,17 @@ def score_build(
     elif is_en_focused and stats["dps"] >= 950.0:
         adj += 0.03
 
-    # 4. Redundant double lunging melee or Tank carrying lunging melee (Tanks lack a separate Booster)
+    # 4. Redundant double lunging melee, or sluggish/non-hover legs carrying lunging melee
     if stats.get("lungingMeleeCount", 0) >= 2:
         adj -= 0.05
-    if is_tank and stats.get("lungingMeleeCount", 0) >= 1:
+    if is_tank and has_lunging_melee:
         adj -= 0.14
+    elif is_tetra and has_lunging_melee:
+        # Melee lunges break Tetrapod hover rhythm; ground boost/QB reload lag hurts close-range fights
+        adj -= 0.06
+    if not is_tank and has_lunging_melee and archetype_id != "melee_rush" and eff_boost < 315.0:
+        # Close-range melee punishers still need agile ground speed even when classified as pulse_breaker
+        adj -= 0.08
 
     # 5. Part-synergy matches
     if is_en_focused:
@@ -315,18 +327,20 @@ def score_build(
                 adj -= 0.08 * stats["verticalKineticCount"]
 
         if use_mission_preset:
-            ammo_imp = sp.get("ammo_importance", "medium")
-            if ammo_imp == "high" or mission.get("length") == "long":
-                if stats.get("lowAmmoCount", 0) >= 2:
-                    adj -= 0.14
-                elif stats.get("lowAmmoCount", 0) == 1:
+            is_arena = bool(mission.get("is_arena"))
+            if not is_arena:
+                ammo_imp = sp.get("ammo_importance", "medium")
+                if ammo_imp == "high" or mission.get("length") == "long":
+                    if stats.get("lowAmmoCount", 0) >= 2:
+                        adj -= 0.14
+                    elif stats.get("lowAmmoCount", 0) == 1:
+                        adj -= 0.05
+                elif ammo_imp == "medium" and stats.get("lowAmmoCount", 0) >= 2:
                     adj -= 0.05
-            elif ammo_imp == "medium" and stats.get("lowAmmoCount", 0) >= 2:
-                adj -= 0.05
 
-            aoe_b = float(sp.get("aoe_bonus", 0.0))
-            if aoe_b > 0.0 and stats.get("aoeWeaponCount", 0) >= 1:
-                adj += aoe_b * min(1.5, 0.7 + 0.3 * stats["aoeWeaponCount"])
+                aoe_b = float(sp.get("aoe_bonus", 0.0))
+                if aoe_b > 0.0 and stats.get("aoeWeaponCount", 0) >= 1:
+                    adj += aoe_b * min(1.5, 0.7 + 0.3 * stats["aoeWeaponCount"])
 
             sh_b = float(sp.get("shield_break_bonus", 0.0))
             if sh_b > 0.0:
@@ -340,22 +354,39 @@ def score_build(
                     adj += sh_b * 0.35
                 elif sh_b >= 0.12:
                     adj -= 0.12
+                # A second high-PA weapon halves overheat downtime while breaking shielded bosses
+                if stats.get("paWeaponCount", 0) >= 2:
+                    adj += sh_b * 0.35
 
             vert_b = float(sp.get("vertical_bonus", 0.0))
             if vert_b > 0.0:
                 vert_delta = max(-0.5, min(1.2, (stats.get("upwardSpeed", 250.0) - 260.0) / 140.0))
                 adj += vert_b * vert_delta
-                if is_tetra and stats.get("hoverSpeed"):
+                if is_tetra and stats.get("hoverSpeed") and not has_lunging_melee:
                     adj += min(0.03, vert_b * 0.4)
 
             tank_pen = float(sp.get("tank_penalty", 0.0))
             if tank_pen > 0.0 and is_tank and eff_boost < 325.0:
                 adj -= tank_pen
 
-            en_res = float(sp.get("enemy_en_resist", 0.0))
-            if en_res != 0.0:
-                # shortcut: applies a flat fight-wide EN adjustment; does not model weak-spot or phase-shield states.
-                adj -= 0.25 * en_res * stats.get("enWeaponRatio", 0.0)
+            if is_arena:
+                wk = sp.get("enemy_defense_weakness") or {}
+                if wk:
+                    adj += 0.18 * (
+                        float(wk.get("kinetic", 0.0)) * stats.get("kineticWeaponRatio", 0.0)
+                        + float(wk.get("energy", 0.0)) * stats.get("energyWeaponRatio", stats.get("enWeaponRatio", 0.0))
+                        + float(wk.get("explosive", 0.0)) * stats.get("explosiveWeaponRatio", 0.0)
+                    )
+                threats = set(mission.get("threat_flags") or [])
+                if "is_melee_rush" in threats and stats.get("attitudeStability", 0) >= 1800:
+                    adj += 0.02
+                if "is_tank" in threats and eff_boost >= 335.0:
+                    adj += 0.02
+            else:
+                en_res = float(sp.get("enemy_en_resist", 0.0))
+                if en_res != 0.0:
+                    # shortcut: applies a flat fight-wide EN adjustment; does not model weak-spot or phase-shield states.
+                    adj -= 0.25 * en_res * stats.get("enWeaponRatio", 0.0)
 
             if archetype_id:
                 pref_archs = mission.get("preferred_archetypes") or []
@@ -399,6 +430,8 @@ def score_build(
                 adj += 0.06
             else:
                 adj -= 0.15
+            if stats.get("paWeaponCount", 0) >= 2:
+                adj += 0.07
             if archetype_id == "pulse_breaker":
                 adj += 0.05
             if archetype_id == "pulse_breaker" and stats.get("maxPAInterference", 0.0) >= 200.0:
@@ -464,23 +497,40 @@ def _explain_build(
 
     if mission:
         sp = mission.get("score_profile") or {}
-        req_w = [w for w in mission.get("required_weapons", []) if w in build.values()]
-        if req_w:
-            reasons.append(f"Equips required mission weapon: {', '.join(req_w)}")
-        boss_name = (mission.get("boss") or {}).get("name") or mission["name"]
-        if sp.get("shield_break_bonus", 0.0) >= 0.08 and stats["maxPAInterference"] >= 140:
-            reasons.append(f"Strong Pulse Shield break against {boss_name} (PA Interference {stats['maxPAInterference']:.0f})")
-        if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
-            if stats.get("lowAmmoCount", 0) == 0:
-                aoe_txt = " + AoE clear" if stats.get("aoeWeaponCount", 0) >= 1 else ""
-                reasons.append(f"Enough ammo for a long mission{aoe_txt}")
-        if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
-            reasons.append("Strong vertical/hover mobility for aerial terrain")
-        en_res = float(sp.get("enemy_en_resist", 0.0))
-        if en_res <= -0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
-            reasons.append(f"Energy weapons exploit {boss_name}'s low EN defense")
-        elif en_res >= 0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
-            reasons.append(f"Note: {boss_name} has higher EN resistance — mixing Kinetic/Explosive helps")
+        if mission.get("is_arena"):
+            opp_name = f"{mission['rank_label']} {mission['pilot_name']}"
+            if sp.get("shield_break_bonus", 0.0) >= 0.08 and stats["maxPAInterference"] >= 140:
+                pa_cnt_txt = f", {stats['paWeaponCount']}× PA weapons" if stats.get("paWeaponCount", 0) >= 2 else ""
+                reasons.append(f"Breaks {opp_name}'s shield quickly (PA Interference {stats['maxPAInterference']:.0f}{pa_cnt_txt})")
+            elif sp.get("shield_break_bonus", 0.0) >= 0.05 and stats["maxPAInterference"] >= 140:
+                reasons.append(f"Good Pulse Armor pressure vs {opp_name} (PA Interference {stats['maxPAInterference']:.0f})")
+            wk_def = (mission.get("enemy_stats") or {}).get("weakestDefense")
+            ratio_map = {
+                "Kinetic": stats.get("kineticWeaponRatio", 0.0),
+                "Energy": stats.get("energyWeaponRatio", stats.get("enWeaponRatio", 0.0)),
+                "Explosive": stats.get("explosiveWeaponRatio", 0.0),
+            }
+            if wk_def and ratio_map.get(wk_def, 0.0) >= 0.45:
+                reasons.append(f"{wk_def} weapons exploit {opp_name}'s weakest defense ({wk_def})")
+        else:
+            req_w = [w for w in mission.get("required_weapons", []) if w in build.values()]
+            if req_w:
+                reasons.append(f"Equips required mission weapon: {', '.join(req_w)}")
+            boss_name = (mission.get("boss") or {}).get("name") or mission["name"]
+            if sp.get("shield_break_bonus", 0.0) >= 0.08 and stats["maxPAInterference"] >= 140:
+                pa_cnt_txt = f", {stats['paWeaponCount']}× PA weapons" if stats.get("paWeaponCount", 0) >= 2 else ""
+                reasons.append(f"Strong Pulse Shield break against {boss_name} (PA Interference {stats['maxPAInterference']:.0f}{pa_cnt_txt})")
+            if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
+                if stats.get("lowAmmoCount", 0) == 0:
+                    aoe_txt = " + AoE clear" if stats.get("aoeWeaponCount", 0) >= 1 else ""
+                    reasons.append(f"Enough ammo for a long mission{aoe_txt}")
+            if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
+                reasons.append("Strong vertical/hover mobility for aerial terrain")
+            en_res = float(sp.get("enemy_en_resist", 0.0))
+            if en_res <= -0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+                reasons.append(f"Energy weapons exploit {boss_name}'s low EN defense")
+            elif en_res >= 0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+                reasons.append(f"Note: {boss_name} has higher EN resistance — mixing Kinetic/Explosive helps")
     elif stats["maxPAInterference"] >= 200 and preset_id == "pve_shield":
         reasons.append(f"Fast Pulse Shield break (PA Interference {stats['maxPAInterference']:.0f})")
 
@@ -615,12 +665,18 @@ def _unit_quick_score(
         if name in (mission.get("required_weapons") or []):
             score += 240.0
         if use_mission_preset:
-            if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
-                if u.get("_is_low_ammo"):
-                    score -= 85.0
-            aoe_b = float(sp.get("aoe_bonus", 0.0))
-            if aoe_b > 0.0 and u.get("_has_aoe"):
-                score += 40.0 * (1.0 + aoe_b * 5.0)
+            if mission.get("is_arena"):
+                wk = sp.get("enemy_defense_weakness") or {}
+                atk_key = (u.get("_atk_type") or "").lower()
+                if atk_key in wk:
+                    score += 120.0 * float(wk[atk_key])
+            else:
+                if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
+                    if u.get("_is_low_ammo"):
+                        score -= 85.0
+                aoe_b = float(sp.get("aoe_bonus", 0.0))
+                if aoe_b > 0.0 and u.get("_has_aoe"):
+                    score += 40.0 * (1.0 + aoe_b * 5.0)
     if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
         if u.get("_is_low_ammo"):
             score -= 65.0
@@ -716,10 +772,13 @@ def _resolve_mission_context(
     custom_weights: dict[str, Any] | None,
     mission_id: str | None,
     use_mission_preset: bool,
+    arena_id: str | None = None,
 ) -> tuple[str, dict[str, float], dict[str, Any] | None]:
+    if mission_id and arena_id:
+        raise ValueError("Cannot specify both mission_id and arena_id.")
     if preset_id not in PRESETS:
         preset_id = "pve_auto"
-    mission = get_mission(mission_id)
+    mission = get_arena(arena_id) if arena_id else get_mission(mission_id)
     if mission and use_mission_preset:
         eff_preset = mission["preset_base"]
         base_w = dict(mission["weights"])

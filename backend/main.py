@@ -11,10 +11,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from .arena import ARENA_LIST, summarize_arena
 from .missions import MISSIONS_LIST, summarize_mission
 from .optimizer import ARCHETYPES, PRESETS, optimize_builds
 from .upgrades import compute_shop_upgrades
-from .save_parser import discover_save_files, infer_mission_progress, parse_save_bytes, parse_save_file
+from .save_parser import discover_save_files, infer_arena_progress, infer_mission_progress, parse_save_bytes, parse_save_file
 from .stats import CATALOG, DEFAULT_OS_TUNING
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -143,6 +144,7 @@ class OptimizeRequest(BaseModel):
     mission_id: str | None = None
     use_mission_preset: bool = True
     archetype: str | None = None
+    arena_id: str | None = None
 
 
 class UpgradesRequest(BaseModel):
@@ -156,6 +158,7 @@ class UpgradesRequest(BaseModel):
     mission_id: str | None = None
     use_mission_preset: bool = True
     archetype: str | None = None
+    arena_id: str | None = None
     max_chapter: int | None = Field(default=None, ge=1, le=5)
     sort_by: Literal["score", "value"] = "score"
     current_build: dict[str, str | None] | None = None
@@ -171,6 +174,7 @@ def get_meta() -> dict[str, Any]:
         "catalog": CATALOG.serialize_catalog(),
         "chapters": [1, 2, 3, 4, 5],
         "missions": [summarize_mission(m) for m in MISSIONS_LIST],
+        "arena": [summarize_arena(a) for a in ARENA_LIST],
         "demo_presets": [
             {"id": d["id"], "label": d["label"]} for d in DEMO_PRESETS.values()
         ],
@@ -245,12 +249,15 @@ def api_get_demo(demo_id: str) -> dict[str, Any]:
         "os_status": "demo",
         "os_message": "Demo/Sandbox mode — you can adjust OS Tuning manually below.",
         "mission_progress": infer_mission_progress({}, {}, d["owned"]),
+        "arena_progress": infer_arena_progress([], is_demo=True),
         "warnings": [],
     }
 
 
 @app.post("/api/optimize")
 def api_optimize(req: OptimizeRequest) -> dict[str, Any]:
+    if req.mission_id and req.arena_id:
+        raise HTTPException(status_code=400, detail="Specify either mission_id or arena_id, not both.")
     return optimize_builds(
         owned=req.owned,
         preset_id=req.preset,
@@ -264,11 +271,14 @@ def api_optimize(req: OptimizeRequest) -> dict[str, Any]:
         mission_id=req.mission_id,
         use_mission_preset=req.use_mission_preset,
         archetype=req.archetype,
+        arena_id=req.arena_id,
     )
 
 
 @app.post("/api/upgrades")
 def api_upgrades(req: UpgradesRequest) -> dict[str, Any]:
+    if req.mission_id and req.arena_id:
+        raise HTTPException(status_code=400, detail="Specify either mission_id or arena_id, not both.")
     return compute_shop_upgrades(
         owned=req.owned,
         preset_id=req.preset,
@@ -283,6 +293,7 @@ def api_upgrades(req: UpgradesRequest) -> dict[str, Any]:
         max_chapter=req.max_chapter,
         sort_by=req.sort_by,
         current_build=req.current_build,
+        arena_id=req.arena_id,
     )
 
 

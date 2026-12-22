@@ -865,6 +865,9 @@ def compute_ac_stats(
     total_acc_ips = 0.0
     raw_dps_sum = 0.0
     en_spec_dps = 0.0
+    energy_dps = 0.0
+    kinetic_dps = 0.0
+    explosive_dps = 0.0
     recoil_load = 0.0
     melee_count = 0
     lunging_melee_count = 0
@@ -952,6 +955,12 @@ def compute_ac_stats(
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
             en_spec_dps += u_dps
+        if atk_t == "Energy":
+            energy_dps += u_dps
+        elif atk_t == "Kinetic":
+            kinetic_dps += u_dps
+        elif atk_t == "Explosive":
+            explosive_dps += u_dps
         if u.get("_is_coral"):
             coral_weapon_count += 1
         if u["Name"] == "DF-GA-09 SHAO-WEI":
@@ -1067,6 +1076,9 @@ def compute_ac_stats(
     arm_range_mismatch = is_arm_range_mismatch(ra, la)
 
     en_weapon_ratio = (en_spec_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
+    energy_weapon_ratio = (energy_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
+    kinetic_weapon_ratio = (kinetic_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
+    explosive_weapon_ratio = (explosive_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
 
     # Weight class breakpoints aligned with BOOST_BP & Patch 1.03.1+ curve (62.5k / 75k / 80k)
     if total_weight < 62500.0:
@@ -1196,6 +1208,9 @@ def compute_ac_stats(
         "chargeStanceCount": charge_stance_count,
         "effectiveFiringStance": effective_firing_stance,
         "enWeaponRatio": round(en_weapon_ratio, 2),
+        "energyWeaponRatio": round(energy_weapon_ratio, 2),
+        "kineticWeaponRatio": round(kinetic_weapon_ratio, 2),
+        "explosiveWeaponRatio": round(explosive_weapon_ratio, 2),
         "recoilLoad": round(recoil_load, 1),
         "primaryRangeBand": primary_band,
         "maxPAInterference": round(max_pa_interference, 0),
@@ -1632,6 +1647,20 @@ def analyze_build(
         issues.append({
             "severity": "tip",
             "text": "Multiple low-ammo weapons — great for short boss fights, but may run dry on long missions.",
+        })
+
+    bay_pairs = sum(
+        1
+        for arm_u, back_u, arm_key in ((units[0], units[2], "RightArm"), (units[1], units[3], "LeftArm"))
+        if arm_u["Name"] != "(NOTHING)" and back_u["Name"] != "(NOTHING)" and not back_u.get("_is_shield") and back_u.get(arm_key)
+    )
+    if bay_pairs >= 1:
+        issues.append({
+            "severity": "tip",
+            "text": (
+                f"Weapon Bay ({bay_pairs} side{'s' if bay_pairs > 1 else ''}): back hanger weapon shares trigger time "
+                "with its arm weapon — sheet DPS assumes simultaneous firing, so expect lower real uptime when swapping."
+            ),
         })
 
     if stats.get("armRangeMismatch"):

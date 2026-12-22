@@ -111,6 +111,10 @@ const state = {
   useMissionPreset: true,
   missionSelectionMode: "auto",
   missionProgress: null,
+  targetMode: "campaign",
+  arenaId: null,
+  arenaSelectionMode: "auto",
+  arenaProgress: null,
   preset: "pve_auto",
   archetype: "",
   customWeightsModified: false,
@@ -218,6 +222,165 @@ function syncManualExpansions() {
 function getMissionMeta(missionId) {
   if (!missionId || !state.meta || !Array.isArray(state.meta.missions)) return null;
   return state.meta.missions.find((m) => m.id === missionId) || null;
+}
+
+function getArenaMeta(arenaId) {
+  if (!arenaId || !state.meta || !Array.isArray(state.meta.arena)) return null;
+  return state.meta.arena.find((a) => a.id === arenaId) || null;
+}
+
+function renderArenaDropdown() {
+  const sel = $("missionSelect");
+  if (!sel || !state.meta) return;
+  sel.innerHTML = `<option value="">— Free Mode (No Opponent) —</option>`;
+  const clearedSet = new Set((state.arenaProgress && Array.isArray(state.arenaProgress.cleared_arena_ids)) ? state.arenaProgress.cleared_arena_ids : []);
+  const groups = [
+    { key: "records", label: "Records (29/F → 01/S)" },
+    { key: "analysis", label: "Analysis (NG+ / NG++)" },
+  ];
+  for (const g of groups) {
+    const grp = document.createElement("optgroup");
+    grp.label = g.label;
+    const items = (state.meta.arena || []).filter((a) => a.category === g.key);
+    for (const a of items) {
+      const opt = document.createElement("option");
+      opt.value = a.id;
+      const mark = clearedSet.has(a.id) ? " ✓" : "";
+      opt.textContent = `${a.rank_label}: ${a.pilot_name} — ${a.ac_name}${mark}`;
+      grp.appendChild(opt);
+    }
+    sel.appendChild(grp);
+  }
+  sel.value = state.arenaId || "";
+}
+
+function renderArenaStatus() {
+  const badge = $("missionStatusBadge");
+  const noteEl = $("missionNote");
+  const candWrap = $("missionCandidates");
+  const btnSave = $("btnUseSaveMission");
+  if (!badge || !noteEl || !candWrap || !btnSave) return;
+
+  const ap = state.arenaProgress;
+  const recId = ap && ap.recommended_arena_id;
+  if (!state.arenaId) {
+    badge.textContent = "Free Mode";
+    badge.className = "mission-badge";
+    noteEl.textContent = "Using free preset and custom weights (not tied to an Arena match).";
+  } else {
+    if (state.useMissionPreset && state.customWeightsModified) {
+      badge.textContent = "Arena profile + custom weights";
+      badge.className = "mission-badge manual";
+    } else if (!state.useMissionPreset) {
+      badge.textContent = "Arena + Custom Preset";
+      badge.className = "mission-badge manual";
+    } else if (state.arenaSelectionMode === "auto" && ap && ap.detection_mode === "save_flags") {
+      badge.textContent = `Records ${ap.records_cleared}/${ap.records_total} • Analysis ${ap.analysis_cleared}/${ap.analysis_total}`;
+      badge.className = "mission-badge high";
+    } else {
+      badge.textContent = state.arenaSelectionMode === "auto" ? "Next Arena Duel" : "Manual Selection";
+      badge.className = "mission-badge " + (state.arenaSelectionMode === "auto" ? "inferred" : "manual");
+    }
+    noteEl.textContent = (ap && ap.note) || "Select an Arena opponent for 1v1 counter optimization.";
+  }
+
+  if (state.arenaSelectionMode === "manual" && recId && recId !== state.arenaId) {
+    btnSave.classList.remove("hidden");
+  } else {
+    btnSave.classList.add("hidden");
+  }
+
+  const candIds = (ap && Array.isArray(ap.candidate_arena_ids)) ? ap.candidate_arena_ids : [];
+  if (candIds.length >= 2) {
+    candWrap.innerHTML = "";
+    for (const cid of candIds) {
+      const a = getArenaMeta(cid);
+      if (!a) continue;
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "candidate-pill" + (state.arenaId === cid ? " active" : "");
+      pill.textContent = `${a.rank_label}: ${a.ac_name}`;
+      pill.onclick = () => selectArena(cid, { mode: "manual", triggerOptimize: true });
+      candWrap.appendChild(pill);
+    }
+    candWrap.classList.remove("hidden");
+  } else {
+    candWrap.classList.add("hidden");
+    candWrap.innerHTML = "";
+  }
+}
+
+function selectArena(arenaId, { mode = "manual", triggerOptimize = true } = {}) {
+  const a = getArenaMeta(arenaId);
+  state.arenaId = a ? a.id : null;
+  state.arenaSelectionMode = mode;
+  state.useMissionPreset = true;
+  state.customWeightsModified = false;
+  if (a) {
+    state.preset = a.preset_base;
+    state.weights = { ...a.weights };
+  }
+  const sel = $("missionSelect");
+  if (sel && state.targetMode === "arena") sel.value = state.arenaId || "";
+  renderPresets();
+  renderSliders();
+  renderArenaStatus();
+  state.upgradesDirty = true;
+  if (triggerOptimize) runOptimize();
+}
+
+function switchTargetMode(mode, { triggerOptimize = true } = {}) {
+  const next = mode === "arena" ? "arena" : "campaign";
+  state.targetMode = next;
+  const titleEl = $("targetPanelTitle");
+  if (titleEl) titleEl.textContent = next === "arena" ? "Arena Opponent" : "Mission";
+  const bCamp = $("btnModeCampaign");
+  const bArena = $("btnModeArena");
+  if (bCamp) {
+    if (next === "campaign") bCamp.classList.add("active");
+    else bCamp.classList.remove("active");
+    if (typeof bCamp.setAttribute === "function") bCamp.setAttribute("aria-selected", String(next === "campaign"));
+  }
+  if (bArena) {
+    if (next === "arena") bArena.classList.add("active");
+    else bArena.classList.remove("active");
+    if (typeof bArena.setAttribute === "function") bArena.setAttribute("aria-selected", String(next === "arena"));
+  }
+  state.useMissionPreset = true;
+  state.customWeightsModified = false;
+  state.archetype = "";
+  const archSel = $("archetypeSelect");
+  if (archSel) archSel.value = "";
+  const briefCard = $("missionBriefCard");
+  if (briefCard) {
+    briefCard.classList.add("hidden");
+    briefCard.innerHTML = "";
+  }
+  state.upgradesDirty = true;
+
+  if (next === "arena") {
+    if (!state.arenaId && state.arenaProgress && getArenaMeta(state.arenaProgress.recommended_arena_id)) {
+      state.arenaId = state.arenaProgress.recommended_arena_id;
+    }
+    const a = getArenaMeta(state.arenaId);
+    if (a) {
+      state.preset = a.preset_base;
+      state.weights = { ...a.weights };
+    }
+    renderArenaDropdown();
+    renderArenaStatus();
+  } else {
+    const m = getMissionMeta(state.missionId);
+    if (m) {
+      state.preset = m.preset_base;
+      state.weights = { ...m.weights };
+    }
+    renderMissionDropdown();
+    renderMissionStatus();
+  }
+  renderPresets();
+  renderSliders();
+  if (triggerOptimize) runOptimize();
 }
 
 function renderMissionDropdown() {
@@ -344,10 +507,16 @@ function renderPresets() {
       state.preset = p.id;
       state.weights = { ...p.weights };
       state.customWeightsModified = false;
-      if (state.missionId) {
+      const hasTarget = state.targetMode === "arena" ? Boolean(state.arenaId) : Boolean(state.missionId);
+      if (hasTarget) {
         state.useMissionPreset = false;
-        state.missionSelectionMode = "manual";
-        renderMissionStatus();
+        if (state.targetMode === "arena") {
+          state.arenaSelectionMode = "manual";
+          renderArenaStatus();
+        } else {
+          state.missionSelectionMode = "manual";
+          renderMissionStatus();
+        }
       }
       renderPresets();
       renderSliders();
@@ -377,9 +546,11 @@ function renderSliders() {
     input.oninput = () => {
       state.weights[k] = Number(input.value);
       num.textContent = input.value;
-      if (state.missionId && state.useMissionPreset && !state.customWeightsModified) {
+      const hasTarget = state.targetMode === "arena" ? Boolean(state.arenaId) : Boolean(state.missionId);
+      if (hasTarget && state.useMissionPreset && !state.customWeightsModified) {
         state.customWeightsModified = true;
-        renderMissionStatus();
+        if (state.targetMode === "arena") renderArenaStatus();
+        else renderMissionStatus();
       }
       state.upgradesDirty = true;
     };
@@ -663,14 +834,33 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
   renderInventory();
 
   state.missionProgress = data.mission_progress || null;
+  state.arenaProgress = data.arena_progress || null;
   const recId = state.missionProgress && state.missionProgress.recommended_mission_id;
+  const recArenaId = state.arenaProgress && state.arenaProgress.recommended_arena_id;
+
   if (!isAutoWatch) {
     state.missionSelectionMode = "auto";
+    state.arenaSelectionMode = "auto";
     if (recId && getMissionMeta(recId)) {
-      selectMission(recId, { mode: "auto", triggerOptimize: false });
+      if (state.targetMode === "campaign") selectMission(recId, { mode: "auto", triggerOptimize: false });
+      else state.missionId = recId;
+    }
+    if (recArenaId && getArenaMeta(recArenaId)) {
+      if (state.targetMode === "arena") selectArena(recArenaId, { mode: "auto", triggerOptimize: false });
+      else state.arenaId = recArenaId;
+    }
+    if (state.targetMode === "arena") {
+      renderArenaDropdown();
+      renderArenaStatus();
     } else {
       renderMissionStatus();
     }
+  } else if (state.targetMode === "arena") {
+    if (state.arenaSelectionMode === "auto" && recArenaId && getArenaMeta(recArenaId)) {
+      selectArena(recArenaId, { mode: "auto", triggerOptimize: false });
+    }
+    renderArenaDropdown();
+    renderArenaStatus();
   } else if (state.missionSelectionMode === "auto" && recId && getMissionMeta(recId)) {
     selectMission(recId, { mode: "auto", triggerOptimize: false });
   } else {
@@ -729,7 +919,8 @@ async function runOptimize({ keepSelection = false } = {}) {
       os_tuning: state.osTuning,
       current_build: state.saveData.equipped || null,
       top_k: 5,
-      mission_id: state.missionId,
+      mission_id: state.targetMode === "campaign" ? state.missionId : null,
+      arena_id: state.targetMode === "arena" ? state.arenaId : null,
       use_mission_preset: state.useMissionPreset,
       archetype: state.archetype || null,
     };
@@ -836,6 +1027,80 @@ function renderMissionBrief(mission, warnings = []) {
   card.classList.remove("hidden");
 }
 
+function renderArenaBrief(arena, warnings = []) {
+  const card = $("missionBriefCard");
+  if (!card) return;
+  if (!arena) {
+    card.classList.add("hidden");
+    card.innerHTML = "";
+    return;
+  }
+  const st = arena.enemy_stats || {};
+  const lo = arena.enemy_loadout || {};
+  const catLabel = arena.category === "analysis" ? "Analysis (NG+ / NG++)" : "Records";
+  const speedText = st.hoverSpeed ? `${fmt(st.boostSpeed, 0)} (Hover ${fmt(st.hoverSpeed, 0)})` : fmt(st.boostSpeed, 0);
+  const rewardChips = [];
+  if (typeof arena.first_reward_cash === "number" && arena.first_reward_cash > 0) {
+    rewardChips.push(`<span class="mission-chip">1st: ${fmt(arena.first_reward_cash)} COAM</span>`);
+  }
+  if (typeof arena.rematch_reward_cash === "number" && arena.rematch_reward_cash > 0) {
+    rewardChips.push(`<span class="mission-chip">Rematch: ${fmt(arena.rematch_reward_cash)} COAM</span>`);
+  }
+  if (typeof arena.first_reward_os_exp === "number" && arena.first_reward_os_exp > 0) {
+    rewardChips.push(`<span class="mission-chip">OST: +${fmt(arena.first_reward_os_exp)}</span>`);
+  }
+  const srcChip = arena.loadout_source === "curated"
+    ? `<span class="mission-chip curated" title="Curated vanilla preset (CharaInitParam row was empty/placeholder)">Curated Loadout</span>`
+    : `<span class="mission-chip" title="Extracted directly from param/CharaInitParam.param">Param Data</span>`;
+  const archHtml = (arena.preferred_archetypes || [])
+    .map((a) => {
+      const isAct = state.archetype === a ? " active" : "";
+      const title = isAct ? "Click to clear archetype filter" : "Click to filter optimizer to this archetype";
+      return `<button type="button" class="arch-pill arch-pill-btn${isAct}" data-arch="${escapeHtml(a)}" title="${title}">${escapeHtml(ARCHETYPE_LABELS[a] || a)}</button>`;
+    })
+    .join("");
+  const loadoutHtml = ALL_SLOTS.map((s) =>
+    `<div class="arena-slot-chip"><strong>${escapeHtml(SLOT_LABELS[s] || s)}:</strong>${escapeHtml(lo[s] || "(NOTHING)")}</div>`
+  ).join("");
+  const warnHtml = (warnings && warnings.length)
+    ? warnings.map((w) => `<div class="alert alert-warn" style="margin-top:8px;margin-bottom:0">${escapeHtml(w)}</div>`).join("")
+    : "";
+
+  card.innerHTML = `
+    <div class="mission-brief-head">
+      <div class="mission-brief-title">
+        ${escapeHtml(arena.rank_label)}: ${escapeHtml(arena.pilot_name)} — ${escapeHtml(arena.ac_name)}
+      </div>
+      <div class="mission-meta-badges">
+        <span class="mission-chip boss">${escapeHtml(catLabel)}</span>
+        ${st.weakestDefense ? `<span class="mission-chip weakness">Weak vs ${escapeHtml(st.weakestDefense)}</span>` : ""}
+        ${rewardChips.join("")}
+        ${srcChip}
+      </div>
+    </div>
+    <div class="mission-brief-grid">
+      <div class="mission-brief-item"><strong>Enemy AC:</strong> ${escapeHtml(st.legType || "")} (${escapeHtml(st.weightClass || "")}, ${fmt(st.totalWeight)})</div>
+      <div class="mission-brief-item"><strong>AP / Stability:</strong> ${fmt(st.ap)} AP • ${fmt(st.attitudeStability)} Stab • Spd ${escapeHtml(speedText)}</div>
+      <div class="mission-brief-item"><strong>Eff. AP (K/E/X):</strong> ${fmt(st.effectiveAPKinetic)} / ${fmt(st.effectiveAPEnergy)} / ${fmt(st.effectiveAPExplosive)}</div>
+    </div>
+    <div class="arena-loadout-grid">${loadoutHtml}</div>
+    <div class="mission-brief-summary" style="margin-top:8px"><strong>Counter Tactics:</strong> ${escapeHtml(arena.tactical_summary || "")}</div>
+    ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes (click to filter):</span>${archHtml}</div>` : ""}
+    ${warnHtml}
+  `;
+  card.querySelectorAll(".arch-pill-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const aid = btn.dataset.arch || "";
+      state.archetype = state.archetype === aid ? "" : aid;
+      const sel = $("archetypeSelect");
+      if (sel) sel.value = state.archetype;
+      state.upgradesDirty = true;
+      runOptimize();
+    };
+  });
+  card.classList.remove("hidden");
+}
+
 function renderResults() {
   const res = state.lastResults;
   const list = $("topBuildsList");
@@ -844,7 +1109,8 @@ function renderResults() {
   list.innerHTML = "";
 
   if (!res || res.error) {
-    renderMissionBrief(res ? res.mission : null, res ? res.mission_warnings : []);
+    if (res && res.arena) renderArenaBrief(res.arena, res.arena_warnings || []);
+    else renderMissionBrief(res ? res.mission : null, res ? res.mission_warnings : []);
     errBox.textContent = (res && res.error) || "No results yet.";
     errBox.classList.remove("hidden");
     basePanel.classList.add("hidden");
@@ -852,7 +1118,8 @@ function renderResults() {
     return;
   }
   errBox.classList.add("hidden");
-  renderMissionBrief(res.mission, res.mission_warnings || []);
+  if (res.arena) renderArenaBrief(res.arena, res.arena_warnings || []);
+  else renderMissionBrief(res.mission, res.mission_warnings || []);
 
   if (res.baseline && res.baseline.analysis) {
     const bst = res.baseline.stats || {};
@@ -1111,7 +1378,8 @@ async function loadUpgrades() {
         excluded: Array.from(state.excluded),
         leg_types: Array.from(state.legTypes),
         os_tuning: state.osTuning,
-        mission_id: state.missionId,
+        mission_id: state.targetMode === "campaign" ? state.missionId : null,
+        arena_id: state.targetMode === "arena" ? state.arenaId : null,
         use_mission_preset: state.useMissionPreset,
         archetype: state.archetype || null,
         max_chapter: ($("upgradeChapterFilter") && $("upgradeChapterFilter").value) ? Number($("upgradeChapterFilter").value) : null,
@@ -1121,7 +1389,9 @@ async function loadUpgrades() {
     });
     if (seq !== state.upgradeSeq) return;
     state.upgradesDirty = false;
-    const mPrefix = res.mission ? `[Analyzing for ${res.mission.name}] ` : "";
+    const mPrefix = res.arena
+      ? `[Analyzing for Arena ${res.arena.rank_label}: ${res.arena.pilot_name}] `
+      : (res.mission ? `[Analyzing for ${res.mission.name}] ` : "");
     $("upgradeNote").textContent = mPrefix + (res.note || "");
 
     if (res.error) {
@@ -1129,7 +1399,7 @@ async function loadUpgrades() {
       return;
     }
 
-    const warnHtml = (res.mission_warnings || [])
+    const warnHtml = [...(res.mission_warnings || []), ...(res.arena_warnings || [])]
       .map((w) => `<div class="alert alert-warn">${escapeHtml(w)}</div>`)
       .join("");
 
@@ -1381,10 +1651,34 @@ async function init() {
   setupTabs();
 
   // Wire controls
-  $("missionSelect").onchange = (e) => selectMission(e.target.value || null, { mode: "manual", triggerOptimize: true });
+  const bCamp = $("btnModeCampaign");
+  const bArena = $("btnModeArena");
+  if (bCamp) bCamp.onclick = () => switchTargetMode("campaign", { triggerOptimize: true });
+  if (bArena) bArena.onclick = () => switchTargetMode("arena", { triggerOptimize: true });
+  if (bCamp && bArena) {
+    const onTabKey = (e, other, mode) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        switchTargetMode(mode, { triggerOptimize: true });
+        if (typeof other.focus === "function") other.focus();
+      }
+    };
+    bCamp.onkeydown = (e) => onTabKey(e, bArena, "arena");
+    bArena.onkeydown = (e) => onTabKey(e, bCamp, "campaign");
+  }
+  $("missionSelect").onchange = (e) => {
+    const val = e.target.value || null;
+    if (state.targetMode === "arena") selectArena(val, { mode: "manual", triggerOptimize: true });
+    else selectMission(val, { mode: "manual", triggerOptimize: true });
+  };
   $("btnUseSaveMission").onclick = () => {
-    const recId = state.missionProgress && state.missionProgress.recommended_mission_id;
-    if (recId) selectMission(recId, { mode: "auto", triggerOptimize: true });
+    if (state.targetMode === "arena") {
+      const recA = state.arenaProgress && state.arenaProgress.recommended_arena_id;
+      if (recA) selectArena(recA, { mode: "auto", triggerOptimize: true });
+    } else {
+      const recId = state.missionProgress && state.missionProgress.recommended_mission_id;
+      if (recId) selectMission(recId, { mode: "auto", triggerOptimize: true });
+    }
   };
   $("btnOptimize").onclick = () => runOptimize();
   $("btnRefreshUpgrades").onclick = () => loadUpgrades();
@@ -1469,6 +1763,12 @@ if (typeof module !== "undefined" && module.exports) {
     applySlotLock,
     excludePart,
     getSlotOptions,
+    switchTargetMode,
+    selectArena,
+    renderArenaDropdown,
+    renderArenaBrief,
+    renderPresets,
+    renderSliders,
     init,
   };
 }

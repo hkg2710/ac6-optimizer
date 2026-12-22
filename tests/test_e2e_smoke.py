@@ -85,6 +85,17 @@ def run_smoke() -> None:
                     timeout=30000,
                 )
 
+                # Switch back to Results tab and exercise Arena Mode + Arena Brief Card
+                page.click('.tab[data-tab="results"]')
+                page.click("#btnModeArena")
+                page.wait_for_function(
+                    "document.getElementById('missionBriefCard').innerText.includes('29/F')",
+                    timeout=20000,
+                )
+                page.wait_for_selector("#topBuildsList .build-card", timeout=20000)
+                page.click("#btnModeCampaign")
+                page.wait_for_selector("#topBuildsList .build-card", timeout=20000)
+
                 assert not http_errors, f"HTTP errors >= 400: {http_errors}"
                 assert not console_errors, f"Console errors: {console_errors}"
             finally:

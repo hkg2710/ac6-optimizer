@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .arena import summarize_arena
 from .missions import summarize_mission
 from .scoring import (
     ARCHETYPES,
@@ -272,15 +273,52 @@ def _generate_weapon_loadouts(
         "pulse_breaker": (lambda u: u.get("_pa_interference", 0.0) >= 200.0, 1),
     }.get(archetype_id or "")
 
+    locked_names = {locked[s] for s in UNIT_SLOTS if locked.get(s)}
+    max_missile_weight = max(
+        (
+            u["_dps"] + u["_acc_ips"]
+            for s in UNIT_SLOTS for n in cands[s]
+            for u in [CATALOG.get("Unit", n)]
+            if u.get("_is_homing")
+        ),
+        default=0.0,
+    )
+
     def breaks_identity(combo: tuple[str, ...], name: str, slot_idx: int) -> bool:
-        picked = [CATALOG.get("Unit", n) for n in combo] + [CATALOG.get("Unit", name)]
-        if archetype_id == "mid_kinetic":
-            # any lunging melee / >=450 PA weapon reclassifies the build as melee_rush / pulse_breaker
-            return any(u.get("_is_lunging_melee") or u.get("_pa_interference", 0.0) >= 450.0 for u in picked)
+        picked_names = [*combo, name]
+        picked = [CATALOG.get("Unit", n) for n in picked_names]
+        # User-locked weapons are exempt so an explicit lock can still define the build.
+        free = [CATALOG.get("Unit", n) for n in picked_names if n not in locked_names]
+        if archetype_id != "pulse_breaker":
+            # classify_archetype checks pulse_breaker first: one >=450 PA weapon or two >=200 PA weapons flips it.
+            if any(u.get("_pa_interference", 0.0) >= 450.0 for u in free):
+                return True
+            if (
+                name not in locked_names
+                and CATALOG.get("Unit", name).get("_pa_interference", 0.0) >= 200.0
+                and sum(1 for u in picked if u.get("_pa_interference", 0.0) >= 200.0) >= 2
+            ):
+                return True
+        if archetype_id in ("mid_kinetic", "tetra_artillery", "missile_kite") and any(u.get("_is_lunging_melee") for u in free):
+            # any lunging melee reclassifies these builds as melee_rush
+            return True
         if identity_rule is None:
             return False
         pred, need = identity_rule
-        return sum(1 for u in picked if pred(u)) + (3 - slot_idx) < need
+        if sum(1 for u in picked if pred(u)) + (3 - slot_idx) < need:
+            return True
+        if archetype_id == "missile_kite":
+            # classify_archetype needs missiles to be the single heaviest range band; prune combos where
+            # even filling the remaining slots with the strongest missile could not out-weigh the best gun band
+            bands = {"missile": 0.0, "close": 0.0, "mid": 0.0, "long": 0.0}
+            for u in picked:
+                if u["Name"] == "(NOTHING)" or u.get("_is_shield"):
+                    continue
+                b = u.get("_range_band", "mid")
+                bands["close" if b == "melee" else b] += u["_dps"] + u["_acc_ips"]
+            gun_best = max(bands["close"], bands["mid"], bands["long"])
+            return bands["missile"] + (3 - slot_idx) * max_missile_weight <= gun_best
+        return False
 
     beam: list[tuple[float, tuple[str, ...]]] = [(0.0, ())]
     beam_width = 40
@@ -350,6 +388,14 @@ def _generate_weapon_loadouts(
                 pa_b = eff_pa_bonus(u)
                 if pa_b > cur_max_pa_bonus:
                     s += pa_b - cur_max_pa_bonus
+                elif (
+                    archetype_id == "pulse_breaker"
+                    and cur_pulse == 1
+                    and u.get("_pa_interference", 0.0) >= 200.0
+                    and pa_b > 0.0
+                ):
+                    # Mirror score_build's 2nd high-PA weapon bonus so beam keeps dual-Pulse combos
+                    s += pa_b * 0.45
                 elif pa_b > 0.0 and archetype_id != "pulse_breaker":
                     # Avoid crowding both back slots with redundant pulse weapons when 1 already maximizes shield break
                     s -= 15.0
@@ -357,6 +403,7 @@ def _generate_weapon_loadouts(
                 if (
                     mission
                     and use_mission_preset
+                    and not mission.get("is_arena")
                     and (mission.get("score_profile") or {}).get("ammo_importance") == "medium"
                     and u.get("_is_low_ammo")
                     and cur_low_ammo >= 1
@@ -643,8 +690,8 @@ def _select_frame_inner_for_weapons(
         )
         if wp["lunging_melee"] >= 1 and l.get("LegType") == "Tank":
             sc -= 200.0
-        if archetype_id in ("melee_rush", "missile_kite", "mid_kinetic"):
-            # Bias agile archetypes toward Midweight/Lightweight legs able to stay <75k
+        if archetype_id in ("melee_rush", "missile_kite", "mid_kinetic") or wp["lunging_melee"] >= 1:
+            # Bias agile / lunging-melee archetypes toward Midweight/Lightweight legs able to stay <75k
             if l["Weight"] > 23500:
                 sc -= 90.0
             elif l["LoadLimit"] >= wp["total_weapon_weight"] + 34000:
@@ -1187,11 +1234,19 @@ def optimize_builds(
     mission_id: str | None = None,
     use_mission_preset: bool = True,
     archetype: str | None = None,
+    arena_id: str | None = None,
 ) -> dict[str, Any]:
     """Run archetype-aware PvE optimization and return Top K diverse builds + analysis."""
     top_k = max(1, min(10, top_k))
-    eff_preset, weights, mission = _resolve_mission_context(preset_id, custom_weights, mission_id, use_mission_preset)
-    mission_summary = summarize_mission(mission) if mission else None
+    eff_preset, weights, mission = _resolve_mission_context(
+        preset_id, custom_weights, mission_id, use_mission_preset, arena_id=arena_id
+    )
+    is_arena = bool(mission and mission.get("is_arena"))
+    mission_summary = None if is_arena else (summarize_mission(mission) if mission else None)
+    arena_summary = summarize_arena(mission) if is_arena else None
+    arena_warnings: list[str] = []
+    if arena_id and not is_arena:
+        arena_warnings.append(f"Unknown Arena ID '{arena_id}' — running in Free Mode.")
     os_t = normalize_os_tuning(os_tuning)
     locked_clean = {k: v for k, v in (locked or {}).items() if k in ALL_SLOTS and v}
     excluded_set = set(excluded or [])
@@ -1205,6 +1260,8 @@ def optimize_builds(
             "baseline": None,
             "mission": mission_summary,
             "mission_warnings": [],
+            "arena": arena_summary,
+            "arena_warnings": arena_warnings,
             "error": f"Unknown archetype '{archetype}'.",
         }
 
@@ -1218,6 +1275,8 @@ def optimize_builds(
             "baseline": None,
             "mission": mission_summary,
             "mission_warnings": [],
+            "arena": arena_summary,
+            "arena_warnings": arena_warnings,
             "error": str(exc),
         }
     for slot in ("head", "core", "arms", "legs", "fcs", "generator"):
@@ -1229,6 +1288,8 @@ def optimize_builds(
                 "baseline": None,
                 "mission": mission_summary,
                 "mission_warnings": [],
+                "arena": arena_summary,
+                "arena_warnings": arena_warnings,
                 "error": f"No valid part available for slot '{slot}' after applying filters/exclusions.",
             }
 
@@ -1301,6 +1362,8 @@ def optimize_builds(
             "baseline": baseline,
             "mission": mission_summary,
             "mission_warnings": mission_warnings,
+            "arena": arena_summary,
+            "arena_warnings": arena_warnings,
             "error": (
                 f"No legal build matching archetype '{ARCHETYPES[archetype_filter]['label']}' found under the current parts/constraints. "
                 "Try switching Target Archetype to Auto, unlocking parts, or allowing more leg types."
@@ -1334,6 +1397,8 @@ def optimize_builds(
         "os_tuning": os_t,
         "mission": mission_summary,
         "mission_warnings": mission_warnings,
+        "arena": arena_summary,
+        "arena_warnings": arena_warnings,
         "archetype": archetype_filter,
         "analyzed_archetypes": [ARCHETYPES[a]["label"] for a in active_archetypes],
         "error": None,

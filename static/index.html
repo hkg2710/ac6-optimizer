@@ -40,8 +40,12 @@
     <aside class="sidebar">
       <section class="panel mission-panel">
         <div class="panel-title">
-          <span>Mission</span>
+          <span id="targetPanelTitle">Mission</span>
           <button id="btnUseSaveMission" class="link-btn hidden">From Save</button>
+        </div>
+        <div class="mode-switch" role="tablist" aria-label="Optimization mode">
+          <button id="btnModeCampaign" type="button" class="mode-btn active" role="tab" aria-selected="true" aria-controls="missionSelect">Campaign</button>
+          <button id="btnModeArena" type="button" class="mode-btn" role="tab" aria-selected="false" aria-controls="missionSelect">Arena</button>
         </div>
         <div class="mission-status-row">
           <span id="missionStatusBadge" class="mission-badge">Not selected</span>

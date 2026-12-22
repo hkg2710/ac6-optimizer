@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .arena import summarize_arena
 from .missions import summarize_mission
 from .optimizer import _build_candidates, _owned_for_slot, optimize_builds
 from .scoring import (
@@ -52,10 +53,16 @@ def compute_shop_upgrades(
     max_chapter: int | None = None,
     sort_by: str = "score",
     current_build: dict[str, str | None] | None = None,
+    arena_id: str | None = None,
 ) -> dict[str, Any]:
     """Compare best owned build against single-part purchases & full-catalog dream build."""
-    eff_preset, weights, mission = _resolve_mission_context(preset_id, custom_weights, mission_id, use_mission_preset)
-    mission_summary = summarize_mission(mission) if mission else None
+    eff_preset, weights, mission = _resolve_mission_context(
+        preset_id, custom_weights, mission_id, use_mission_preset, arena_id=arena_id
+    )
+    is_arena = bool(mission and mission.get("is_arena"))
+    mission_summary = None if is_arena else (summarize_mission(mission) if mission else None)
+    arena_summary = summarize_arena(mission) if is_arena else None
+    arena_warnings: list[str] = []
     os_t = normalize_os_tuning(os_tuning)
     locked_clean = {k: v for k, v in (locked or {}).items() if k in ALL_SLOTS and v}
     excluded_set = set(excluded or [])
@@ -73,8 +80,10 @@ def compute_shop_upgrades(
         mission_id=mission_id,
         use_mission_preset=use_mission_preset,
         archetype=archetype,
+        arena_id=arena_id,
     )
     mission_warnings = list(owned_res.get("mission_warnings") or [])
+    arena_warnings = list(owned_res.get("arena_warnings") or [])
     if not owned_res["builds"]:
         return {
             "owned_best": None,
@@ -83,6 +92,8 @@ def compute_shop_upgrades(
             "dream_build": None,
             "mission": mission_summary,
             "mission_warnings": mission_warnings,
+            "arena": arena_summary,
+            "arena_warnings": arena_warnings,
             "error": owned_res.get("error") or "Could not generate a baseline build from your current inventory.",
         }
 
@@ -351,6 +362,7 @@ def compute_shop_upgrades(
             mission_id=mission_id,
             use_mission_preset=use_mission_preset,
             archetype=archetype,
+            arena_id=arena_id,
         )
         dream_build = dream_res["builds"][0] if dream_res["builds"] else None
         # Guarantee dream_build never scores strictly lower than a single-part purchase already found
@@ -455,6 +467,8 @@ def compute_shop_upgrades(
         "dream_build": dream_build,
         "mission": mission_summary,
         "mission_warnings": mission_warnings,
+        "arena": arena_summary,
+        "arena_warnings": arena_warnings,
         "note": (
             "Patch 1.09 shop COAM prices & unlock chapters from EquipmentLineupParam.param "
             "(153 shop parts show COAM & value; reward/hidden parts show —)."
