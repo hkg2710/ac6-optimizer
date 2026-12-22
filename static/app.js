@@ -102,6 +102,7 @@ const STAT_ROWS = [
 const state = {
   meta: null,
   legMeta: new Map(),
+  unitMeleeDesc: new Map(),
   saveData: null,
   savePath: null,
   saveMtime: null,
@@ -149,6 +150,11 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
+}
+
+function fmtWeapon(name) {
+  const desc = state.unitMeleeDesc.get(name);
+  return desc ? `${escapeHtml(name)} [${escapeHtml(desc)}]` : escapeHtml(name);
 }
 
 function fmt(val, dec = 0) {
@@ -672,7 +678,7 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
   }
 
   if (isAutoWatch) showToast("Detected AC60000.sl2 update — re-optimized automatically!");
-  runOptimize();
+  runOptimize({ keepSelection: isAutoWatch });
 }
 
 async function loadLocalSave(path = null, isAutoWatch = false) {
@@ -696,9 +702,17 @@ async function loadDemo(demoId) {
   }
 }
 
-async function runOptimize() {
+function buildSig(b) {
+  return b ? ALL_SLOTS.map((s) => b[s] || "").join("|") : null;
+}
+
+// keepSelection: re-select the same build after an auto-refresh instead of snapping back to #1
+async function runOptimize({ keepSelection = false } = {}) {
   if (!state.saveData) return;
   const seq = ++state.optSeq;
+  const prevSig = keepSelection
+    ? buildSig(state.lastResults?.builds?.[state.selectedRank]?.build)
+    : null;
   const btn = $("btnOptimize");
   btn.disabled = true;
   btn.textContent = "OPTIMIZING...";
@@ -726,7 +740,8 @@ async function runOptimize() {
     });
     if (seq !== state.optSeq) return;
     state.lastResults = res;
-    state.selectedRank = 0;
+    const keptIdx = prevSig ? (res.builds || []).findIndex((b) => buildSig(b.build) === prevSig) : -1;
+    state.selectedRank = keptIdx >= 0 ? keptIdx : 0;
     renderResults();
     if ($("tab-upgrades").classList.contains("active")) {
       loadUpgrades();
@@ -879,8 +894,8 @@ function renderResults() {
         <div><label>Stagger</label><strong>${fmt(st.accImpactPerSec, 0)}</strong></div>
       </div>
       <div class="card-weapons">
-        <strong>R:</strong> ${escapeHtml(b.build.rightArm)} / ${escapeHtml(b.build.rightBack)}<br/>
-        <strong>L:</strong> ${escapeHtml(b.build.leftArm)} / ${escapeHtml(b.build.leftBack)}
+        <strong>R:</strong> ${fmtWeapon(b.build.rightArm)} / ${fmtWeapon(b.build.rightBack)}<br/>
+        <strong>L:</strong> ${fmtWeapon(b.build.leftArm)} / ${fmtWeapon(b.build.leftBack)}
       </div>
       <div class="card-frame">
         ${escapeHtml(st.weightClass || "")} (${fmt(st.totalWeight)})${escapeHtml(hoverNote)}${escapeHtml(dwNote)}<br/>
@@ -1317,6 +1332,9 @@ async function init() {
   loadOsFromStorage();
   state.meta = await fetchJson("/api/meta");
   state.legMeta = new Map((state.meta.catalog.Legs || []).map((p) => [p.name, p.legType]));
+  state.unitMeleeDesc = new Map(
+    (state.meta.catalog.Unit || []).filter((p) => p.isMelee && p.desc).map((p) => [p.name, p.desc])
+  );
 
   // Populate demo dropdown
   const ds = $("demoSelect");
@@ -1447,6 +1465,7 @@ if (typeof module !== "undefined" && module.exports) {
     renderLoadBar,
     loadOsFromStorage,
     applySaveData,
+    runOptimize,
     applySlotLock,
     excludePart,
     getSlotOptions,

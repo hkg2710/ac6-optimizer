@@ -2491,6 +2491,51 @@ class TestLogicAuditRegressions(unittest.TestCase):
         self.assertEqual(len(ngi_hits), 1)
         self.assertEqual(ngi_hits[0]["severity"], "warn")
 
+    def test_pulse_breaker_archetype_classification_and_filter(self) -> None:
+        from backend.stats import classify_archetype
+
+        # High-PA Pulse Gun + melee blade is still pulse_breaker; non-PA shotgun + blade is melee_rush
+        base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "HI-16: GU-Q1", "leftArm": "Vvc-770LB",
+            "rightBack": "SG-026 HALDEMAN", "leftBack": "SG-026 HALDEMAN",
+            "legs": "LG-011 MELANDER",
+        }
+        self.assertEqual(classify_archetype(compute_ac_stats(base)), "pulse_breaker")
+        self.assertEqual(
+            classify_archetype(compute_ac_stats({**base, "rightArm": "HG-003 COQUILLETT"})),
+            "melee_rush",
+        )
+
+        # Explicit archetype filter only returns builds whose canonical archetype matches
+        for arch in ("pulse_breaker", "tank_juggernaut", "missile_kite"):
+            res = optimize_builds(None, preset_id="pve_auto", archetype=arch, top_k=5)
+            self.assertIsNone(res["error"])
+            self.assertTrue(res["builds"])
+            self.assertTrue(all(b["archetype"] == arch for b in res["builds"]), f"{arch}: {[b['archetype'] for b in res['builds']]}")
+
+        # Chapter 1 inventory lacks any Pulse Gun/Cannon -> honest empty error instead of melee_rush builds
+        ch1_pb = optimize_builds(DEMO_PRESETS["chapter1"]["owned"], preset_id="pve_shield", archetype="pulse_breaker", top_k=5)
+        self.assertEqual(ch1_pb["builds"], [])
+        self.assertIn("Pulse Shield Breaker", ch1_pb["error"] or "")
+
+        # Weapon Bay on a small inventory: filtering must still find mid_kinetic / missile_kite builds
+        # (beam used to fill with off-archetype combos that were then dropped, leaving an empty result)
+        for arch in ("mid_kinetic", "missile_kite"):
+            bay = optimize_builds(
+                DEMO_PRESETS["chapter1"]["owned"], preset_id="pve_boss", archetype=arch,
+                os_tuning={"weapon_bay": True}, top_k=3,
+            )
+            self.assertIsNone(bay["error"], arch)
+            self.assertTrue(all(b["archetype"] == arch for b in bay["builds"]), arch)
+
+        # Serialized catalog exposes melee descriptions for build card labels
+        units = {u["name"]: u for u in CATALOG.serialize_catalog()["Unit"]}
+        self.assertTrue(units["Vvc-770LB"]["isMelee"])
+        self.assertEqual(units["Vvc-770LB"]["desc"], "Laser Blade")
+        self.assertTrue(units["HI-32: BU-TT/A"]["isMelee"])
+        self.assertEqual(units["HI-32: BU-TT/A"]["desc"], "Pulse Blade")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

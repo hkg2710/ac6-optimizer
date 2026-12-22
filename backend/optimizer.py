@@ -256,6 +256,32 @@ def _generate_weapon_loadouts(
         for bs in ("rightBack", "leftBack")
     }
 
+    def eff_pa_bonus(unit: dict[str, Any]) -> float:
+        base = _pa_quick_bonus(unit, preset_id, mission, use_mission_preset)
+        pa = unit.get("_pa_interference", 0.0)
+        if archetype_id == "pulse_breaker" and pa >= 200.0:
+            return max(base, 130.0 if pa >= 450.0 else 95.0)
+        return base
+
+    # (predicate, min count) the final 4-weapon loadout must satisfy to classify as this archetype;
+    # pruned inside the beam so identity-fitting combos are not crowded out by higher-scoring off-archetype ones.
+    identity_rule: tuple[Any, int] | None = {
+        "missile_kite": (lambda u: bool(u.get("_is_homing")), 2),
+        "energy_spec": (lambda u: bool(u.get("_is_en_weapon")), 2),
+        "melee_rush": (lambda u: bool(u.get("_is_lunging_melee")), 1),
+        "pulse_breaker": (lambda u: u.get("_pa_interference", 0.0) >= 200.0, 1),
+    }.get(archetype_id or "")
+
+    def breaks_identity(combo: tuple[str, ...], name: str, slot_idx: int) -> bool:
+        picked = [CATALOG.get("Unit", n) for n in combo] + [CATALOG.get("Unit", name)]
+        if archetype_id == "mid_kinetic":
+            # any lunging melee / >=450 PA weapon reclassifies the build as melee_rush / pulse_breaker
+            return any(u.get("_is_lunging_melee") or u.get("_pa_interference", 0.0) >= 450.0 for u in picked)
+        if identity_rule is None:
+            return False
+        pred, need = identity_rule
+        return sum(1 for u in picked if pred(u)) + (3 - slot_idx) < need
+
     beam: list[tuple[float, tuple[str, ...]]] = [(0.0, ())]
     beam_width = 40
     for idx, slot in enumerate(UNIT_SLOTS):
@@ -272,7 +298,7 @@ def _generate_weapon_loadouts(
             cur_pulse = sum(1 for n in combo if CATALOG.get("Unit", n).get("_pa_interference", 0.0) >= 200.0)
             cur_low_ammo = sum(1 for n in combo if CATALOG.get("Unit", n).get("_is_low_ammo"))
             cur_max_pa_bonus = max(
-                (_pa_quick_bonus(CATALOG.get("Unit", n), preset_id, mission, use_mission_preset) for n in combo if n != "(NOTHING)"),
+                (eff_pa_bonus(CATALOG.get("Unit", n)) for n in combo if n != "(NOTHING)"),
                 default=0.0,
             )
             cur_w = sum(CATALOG.get("Unit", n).get("Weight", 0.0) for n in combo)
@@ -314,12 +340,14 @@ def _generate_weapon_loadouts(
                     # Pulse breaker wants 1-2 pulse weapons + 2 direct-hit punishers, never 4 bubble guns
                     if archetype_id == "pulse_breaker" and u.get("_pa_interference", 0.0) >= 200.0 and cur_pulse >= 2:
                         continue
+                    if breaks_identity(combo, name, idx):
+                        continue
 
                 # Score marginal PA bonus only (score_build uses maxPAInterference, not sum)
                 s = _unit_quick_score(
                     name, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset, include_pa_bonus=False
                 )
-                pa_b = _pa_quick_bonus(u, preset_id, mission, use_mission_preset)
+                pa_b = eff_pa_bonus(u)
                 if pa_b > cur_max_pa_bonus:
                     s += pa_b - cur_max_pa_bonus
                 elif pa_b > 0.0 and archetype_id != "pulse_breaker":
@@ -1249,6 +1277,8 @@ def optimize_builds(
             res_canon = []
             for _, b, st, _ in arch_res:
                 real_arch = classify_archetype(st)
+                if archetype_filter and real_arch != archetype_filter:
+                    continue
                 canon_sc = score_build(st, weights, eff_preset, archetype_id=real_arch, mission=mission, use_mission_preset=use_mission_preset)
                 canon_sc = round(canon_sc + _required_weapon_bonus(b, req_avail), 2)
                 res_canon.append((canon_sc, b, st, real_arch))
@@ -1272,8 +1302,13 @@ def optimize_builds(
             "mission": mission_summary,
             "mission_warnings": mission_warnings,
             "error": (
-                "No legal build found (without Overburdened / Arms Overburdened / EN Shortfall) "
-                "under the current constraints. Try unlocking parts or allowing more leg types."
+                f"No legal build matching archetype '{ARCHETYPES[archetype_filter]['label']}' found under the current parts/constraints. "
+                "Try switching Target Archetype to Auto, unlocking parts, or allowing more leg types."
+                if archetype_filter
+                else (
+                    "No legal build found (without Overburdened / Arms Overburdened / EN Shortfall) "
+                    "under the current constraints. Try unlocking parts or allowing more leg types."
+                )
             ),
         }
 

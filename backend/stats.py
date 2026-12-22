@@ -582,7 +582,11 @@ class PartsCatalog:
         """Minimal metadata for UI dropdowns, search, and leg-type filtering."""
         return {
             kind: [
-                {"name": p["Name"], "legType": p.get("LegType")}
+                {
+                    "name": p["Name"],
+                    "legType": p.get("LegType"),
+                    **({"desc": p.get("Description"), "isMelee": bool(p.get("_is_melee"))} if kind == "Unit" else {}),
+                }
                 for p in items
             ]
             for kind, items in self.by_kind.items()
@@ -1217,9 +1221,7 @@ def classify_archetype(stats: dict[str, Any]) -> str:
     """Single source of truth for classifying an AC build into its canonical archetype ID."""
     if stats.get("equippedUnitCount", 0) == 0:
         return "empty"
-    if stats.get("paWeaponCount", 0) >= 2 or (
-        stats.get("maxPAInterference", 0) >= 450 and stats.get("lungingMeleeCount", 0) == 0
-    ):
+    if stats.get("paWeaponCount", 0) >= 2 or stats.get("maxPAInterference", 0) >= 450:
         return "pulse_breaker"
     if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
         return "energy_spec"

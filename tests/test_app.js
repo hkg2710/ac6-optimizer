@@ -232,3 +232,21 @@ test("init falls back to demo chapter1 when has_local_save is false", async () =
   assert.equal(calls.includes("/api/saves/load"), false);
   assert.equal(calls.includes("/api/demo/chapter1"), true);
 });
+
+test("auto-refresh keeps the selected build instead of resetting to #1", async () => {
+  setupGlobals();
+  const mk = (leg) => ({ build: { legs: leg, head: "H" }, stats: {}, reasons: [] });
+  const builds = [mk("A"), mk("B"), mk("C")];
+  global.fetch = async () => ({ ok: true, json: async () => ({ builds: [builds[1], builds[2], builds[0]] }) });
+  const app = require("../static/app.js");
+  app.state.saveData = { owned: {} };
+  app.state.lastResults = { builds };
+  app.state.selectedRank = 2; // user picked build C
+
+  await app.runOptimize({ keepSelection: true });
+  assert.equal(app.state.selectedRank, 1); // C moved to index 1 in the new results
+
+  app.state.selectedRank = 1; // B is now selected
+  await app.runOptimize({ keepSelection: false });
+  assert.equal(app.state.selectedRank, 0); // manual re-optimize still resets
+});
