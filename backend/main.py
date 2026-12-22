@@ -158,6 +158,7 @@ class UpgradesRequest(BaseModel):
     archetype: str | None = None
     max_chapter: int | None = Field(default=None, ge=1, le=5)
     sort_by: Literal["score", "value"] = "score"
+    current_build: dict[str, str | None] | None = None
 
 
 @app.get("/api/meta")
@@ -280,6 +281,7 @@ def api_upgrades(req: UpgradesRequest) -> dict[str, Any]:
         archetype=req.archetype,
         max_chapter=req.max_chapter,
         sort_by=req.sort_by,
+        current_build=req.current_build,
     )
 
 

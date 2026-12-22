@@ -51,6 +51,7 @@ def compute_shop_upgrades(
     archetype: str | None = None,
     max_chapter: int | None = None,
     sort_by: str = "score",
+    current_build: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Compare best owned build against single-part purchases & full-catalog dream build."""
     eff_preset, weights, mission = _resolve_mission_context(preset_id, custom_weights, mission_id, use_mission_preset)
@@ -374,8 +375,56 @@ def compute_shop_upgrades(
                     missing_parts.append({"slot": s, "part": pname})
             dream_build["missing_parts"] = missing_parts
 
+    owned_swaps: list[dict[str, Any]] = []
+    if current_build:
+        try:
+            cur_st = compute_ac_stats(current_build, os_t, _pre_normalized_os=True)
+            cur_arch = classify_archetype(cur_st)
+            cur_score = score_build(cur_st, weights, eff_preset, archetype_id=cur_arch, mission=mission, use_mission_preset=use_mission_preset)
+            cur_score += _required_weapon_bonus(current_build, req_names)
+            if cur_st.get("valid"):
+                for s in ALL_SLOTS:
+                    if s == "expansion" or locked_clean.get(s):
+                        continue
+                    cur_part = current_build.get(s)
+                    for cand in sorted(_owned_for_slot(owned, s, os_t["weapon_bay"])):
+                        if cand == cur_part or cand in excluded_set:
+                            continue
+                        if s == "legs" and allowed_legs and CATALOG.get("Legs", cand).get("LegType") not in allowed_legs:
+                            continue
+                        trial = dict(current_build)
+                        trial[s] = None if cand == "(NOTHING)" else cand
+                        if s == "legs" and CATALOG.get("Legs", cand).get("LegType") == "Tank":
+                            trial["booster"] = None
+                        elif s == "legs" and not trial.get("booster") and owned.get("booster"):
+                            trial["booster"] = owned["booster"][0]
+                        elif s == "booster" and CATALOG.get("Legs", current_build.get("legs")).get("LegType") == "Tank":
+                            continue
+                        t_st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True)
+                        if not t_st.get("valid"):
+                            continue
+                        t_arch = classify_archetype(t_st)
+                        if archetype and t_arch != archetype:
+                            continue
+                        t_score = score_build(t_st, weights, eff_preset, archetype_id=t_arch, mission=mission, use_mission_preset=use_mission_preset)
+                        t_score += _required_weapon_bonus(trial, req_names)
+                        delta = t_score - cur_score
+                        if delta >= 1.0:
+                            owned_swaps.append({
+                                "slot": s,
+                                "from_part": cur_part or "(NOTHING)",
+                                "to_part": cand,
+                                "score_delta": round(delta, 2),
+                                "score": round(t_score, 2),
+                            })
+                owned_swaps.sort(key=lambda x: x["score_delta"], reverse=True)
+                owned_swaps = owned_swaps[:5]
+        except ValueError:
+            owned_swaps = []
+
     return {
         "owned_best": base,
+        "owned_swaps": owned_swaps,
         "single_upgrades": upgrades,
         "combo_upgrades": combo_upgrades,
         "dream_build": dream_build,

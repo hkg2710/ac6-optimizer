@@ -1978,17 +1978,20 @@ class TestLogicAuditRegressions(unittest.TestCase):
         }
         self.assertEqual(classify_archetype(compute_ac_stats(kite_b)), "missile_kite")
 
-        # 9. AURORA scales BOTH damage and reload time with Energy Firearm Spec
+        # 9. AURORA scales damage (1.25x) AND reload time (0.5x), while FCS lock time stays separate
         aurora_base = {
             **DEMO_PRESETS["full"]["equipped"],
             "rightArm": None, "leftArm": None,
             "rightBack": "IA-C01W3: AURORA", "leftBack": None,
             "generator": "VP-20C",  # spec 100
         }
-        aurora_ve20b = {**aurora_base, "generator": "VE-20B"}  # spec 150 -> 1.25 dmg / 0.5 time = 2.5x DPS
+        aurora_ve20b = {**aurora_base, "generator": "VE-20B"}
+        fcs_ml = CATALOG.get("FCS", aurora_base["fcs"])["MissileLockCorrection"]
+        ml_mult = max(0.25, 2.0 - fcs_ml / 100.0)
+        expected_ratio = 1.25 * (5.5 + 3.3 * ml_mult) / (2.75 + 3.3 * ml_mult)
         dps_100 = compute_ac_stats(aurora_base)["dps"]
         dps_150 = compute_ac_stats(aurora_ve20b)["dps"]
-        self.assertAlmostEqual(dps_150 / dps_100, 2.5, places=1)
+        self.assertAlmostEqual(dps_150 / dps_100, expected_ratio, places=2)
 
         # 10. Charge Energy Load peak calculation (never divides by zero even on shortfall)
         chg_b = {
@@ -2042,6 +2045,118 @@ class TestLogicAuditRegressions(unittest.TestCase):
         }
         shao_an = analyze_build(shao_b, compute_ac_stats(shao_b))
         self.assertIn("SHAO-WEI", " ".join(i["text"] for i in shao_an["issues"]))
+
+    def test_groups_1_and_2_deep_mechanics(self) -> None:
+        from backend.upgrades import compute_shop_upgrades
+
+        base = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": None, "leftArm": None, "rightBack": None, "leftBack": None,
+        }
+
+        # 1. MissileLockCorrection scales real HomingLockTime (Trueno: 4.2s rel + 4.2s lock + lock_delay)
+        trueno_slt = {**base, "rightBack": "EL-PW-01 TRUENO", "fcs": "FCS-G2/P10SLT"}  # corr 150 -> 0.5x lock
+        trueno_oce = {**base, "rightBack": "EL-PW-01 TRUENO", "fcs": "IA-C01F: OCELLUS"}  # corr 45 -> 1.55x lock
+        dps_slt = compute_ac_stats(trueno_slt)["dps"]
+        dps_oce = compute_ac_stats(trueno_oce)["dps"]
+        self.assertGreater(dps_slt / dps_oce, 1.45)
+
+        # 2. EN Firearm Spec scales ChargeTime for EN charge weapons (VP-66LR)
+        lr_20c = {**base, "rightArm": "VP-66LR", "generator": "VP-20C"}   # spec 100
+        lr_20b = {**base, "rightArm": "VP-66LR", "generator": "VE-20B"}   # spec 150 -> faster charge + 1.25x dmg
+        self.assertGreater(compute_ac_stats(lr_20b)["bestChargeDirectDps"], compute_ac_stats(lr_20c)["bestChargeDirectDps"] * 1.4)
+
+        # 3. 2-stage FullChg* (KRSV, WLT 011) scales FullChgTime with EN Firearm Spec on KRSV
+        krsv_20c = {**base, "rightArm": "44-142 KRSV", "generator": "VP-20C"}
+        krsv_20b = {**base, "rightArm": "44-142 KRSV", "generator": "VE-20B"}
+        st_krsv = compute_ac_stats(krsv_20b)
+        self.assertGreater(st_krsv["bestChargeDirectDps"], compute_ac_stats(krsv_20c)["bestChargeDirectDps"] * 1.4)
+        self.assertGreaterEqual(st_krsv["goodChargeCount"], 1)
+        self.assertIn("2-stage", " ".join(i["text"] for i in analyze_build(krsv_20b, st_krsv)["issues"]))
+
+        # 4. Coral defense-ignore & AdditionalEffect (Burn / Shock)
+        coral_b = {**base, "rightArm": "IA-C01W6: NB-REDSHIFT"}
+        st_cor = compute_ac_stats(coral_b)
+        self.assertEqual(st_cor["coralWeaponCount"], 1)
+        self.assertIn("coral", " ".join(analyze_build(coral_b, st_cor)["strengths"]).lower())
+
+        burn_b = {**base, "rightArm": "WB-0000 BAD COOK"}
+        self.assertTrue(compute_ac_stats(burn_b)["hasBurn"])
+        self.assertIn("burn", " ".join(analyze_build(burn_b, compute_ac_stats(burn_b))["strengths"]).lower())
+
+        shock_b = {**base, "rightArm": "VP-66EG"}
+        self.assertTrue(compute_ac_stats(shock_b)["hasShock"])
+        self.assertIn("shock", " ".join(i["text"] for i in analyze_build(shock_b, compute_ac_stats(shock_b))["issues"]).lower())
+
+        # 5. Booster traps (ALULA stretched QB reload, MULE+Tetra, GILLS light, 12345 <90k)
+        alula_heavy = {**base, "legs": "LG-011 MELANDER", "core": "VE-40A", "booster": "ALULA/21E", "rightBack": "VE-60SNA", "leftBack": "VE-60SNA"}
+        st_ah = compute_ac_stats(alula_heavy)
+        self.assertIn("ideal", " ".join(i["text"] for i in analyze_build(alula_heavy, st_ah)["issues"]).lower())
+
+        mule_tetra = {**base, "legs": "VP-424", "booster": "BC-0400 MULE"}
+        self.assertIn("mule", " ".join(i["text"] for i in analyze_build(mule_tetra, compute_ac_stats(mule_tetra))["issues"]).lower())
+
+        gills_light = {**base, "legs": "EL-TL-10 FIRMEZA", "core": "NACHTREIHER/40E", "arms": "EL-TA-10 FIRMEZA", "booster": "IA-C01B: GILLS"}
+        self.assertIn("gills", " ".join(i["text"] for i in analyze_build(gills_light, compute_ac_stats(gills_light))["issues"]).lower())
+
+        b12345 = {**base, "legs": "LG-011 MELANDER", "booster": "BC-0600 12345"}
+        self.assertIn("12345", " ".join(i["text"] for i in analyze_build(b12345, compute_ac_stats(b12345))["issues"]))
+
+        # 6. Core/Head traps (TIAN-QIANG SupplyAdj=70, ORBITER, JOSO, Scan CD >= 10s, SystemRecovery < 85)
+        tq_b = {**base, "core": "DF-BD-08 TIAN-QIANG"}
+        self.assertIn("supply adj", " ".join(i["text"] for i in analyze_build(tq_b, compute_ac_stats(tq_b))["issues"]).lower())
+
+        orb_b = {**base, "core": "CC-2000 ORBITER"}
+        self.assertIn("vp-40s", " ".join(i["text"] for i in analyze_build(orb_b, compute_ac_stats(orb_b))["issues"]).lower())
+
+        joso_b = {**base, "generator": "AG-J-098 JOSO"}
+        self.assertIn("ve-20a", " ".join(i["text"] for i in analyze_build(joso_b, compute_ac_stats(joso_b))["issues"]).lower())
+
+        scan_b = {**base, "head": "HC-3000 WRECKER", "rightBack": "EL-PW-01 TRUENO"}
+        self.assertIn("scan", " ".join(i["text"] for i in analyze_build(scan_b, compute_ac_stats(scan_b))["issues"]).lower())
+
+        # 7. Shield diagnostics (VE-61PSA QB reset, NGI 028 Quad+charge drop, standard 180°)
+        psa_b = {**base, "leftBack": "VE-61PSA"}
+        self.assertIn("4s", " ".join(i["text"] for i in analyze_build(psa_b, compute_ac_stats(psa_b))["issues"]))
+
+        ngi_quad_chg = {**base, "legs": "VP-424", "leftBack": "IB-C03W4: NGI 028", "rightArm": "VP-66LR"}
+        self.assertIn("drops during charged shots", " ".join(i["text"] for i in analyze_build(ngi_quad_chg, compute_ac_stats(ngi_quad_chg))["issues"]))
+
+        std_sh = {**base, "leftBack": "VP-61PS", "leftArm": "HI-32: BU-TT/A"}
+        self.assertIn("180°", " ".join(i["text"] for i in analyze_build(std_sh, compute_ac_stats(std_sh))["issues"]))
+
+        # 8. Missile/launcher caveats (706PM, MLT-10, Delivery Boy, P29CNT, EULE/60D)
+        for part, kw in (
+            ("Vvc-706PM", "703pm"),
+            ("BML-G2/P05MLT-10", "10th"),
+            ("WR-0999 DELIVERY BOY", "flyover"),
+            ("BML-G1/P29CNT", "manual-aim"),
+            ("EULE/60D", "blocks your own"),
+        ):
+            mb = {**base, "rightBack": part}
+            txt = " ".join(i["text"] for i in analyze_build(mb, compute_ac_stats(mb))["issues"]).lower()
+            self.assertIn(kw, txt, f"Expected '{kw}' for {part}, got: {txt}")
+
+        # 9. Deadweight exact kg delta & owned 1-part swap suggestions
+        dw_b = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightArm": "RF-024 TURNER", "leftArm": "RF-024 TURNER",
+            "rightBack": "VE-60SNA", "leftBack": "VE-60SNA",
+            "head": "HD-033M VERRILL", "core": "VP-40S",
+            "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
+            "generator": "VP-20D",
+        }
+        dw_st = compute_ac_stats(dw_b)
+        if dw_st["isDeadweight"]:
+            dw_txt = " ".join(i["text"] for i in analyze_build(dw_b, dw_st)["issues"])
+            self.assertIn("drop ", dw_txt)
+
+        subopt = {**DEMO_PRESETS["chapter1"]["equipped"], "generator": "AG-J-098 JOSO"}
+        up_res = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], current_build=subopt)
+        self.assertIn("owned_swaps", up_res)
+        self.assertGreater(len(up_res["owned_swaps"]), 0)
+        self.assertTrue(all(sw["score_delta"] >= 1.0 for sw in up_res["owned_swaps"]))
+        self.assertEqual(up_res["owned_swaps"][0]["to_part"], "BML-G1/P31DUO-02")
 
 
 if __name__ == "__main__":
