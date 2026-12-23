@@ -105,6 +105,7 @@ const state = {
   unitMeleeDesc: new Map(),
   saveData: null,
   savePath: null,
+  saveHandle: null,
   saveMtime: null,
   saveSize: null,
   missionId: null,
@@ -949,6 +950,7 @@ async function loadLocalSave(path = null, isAutoWatch = false) {
     const url = path ? `/api/saves/load?path=${encodeURIComponent(path)}` : "/api/saves/load";
     const data = await fetchJson(url);
     if (seq !== state.saveSeq) return { ok: false, error: null, stale: true };
+    state.saveHandle = null;
     $("demoSelect").value = "";
     applySaveData(data, { isAutoWatch });
     return { ok: true, error: null };
@@ -958,11 +960,35 @@ async function loadLocalSave(path = null, isAutoWatch = false) {
   }
 }
 
+async function parseUploadedFile(file, { isAutoWatch = false, keepHandle = false } = {}) {
+  const seq = ++state.saveSeq;
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const data = await fetchJson("/api/saves/upload", { method: "POST", body: fd });
+    if (seq !== state.saveSeq) return { ok: false, stale: true };
+    if (!keepHandle) state.saveHandle = null;
+    $("demoSelect").value = "";
+    applySaveData(data, { isAutoWatch });
+    if (keepHandle) {
+      state.saveMtime = file.lastModified ?? null;
+      state.saveSize = file.size ?? null;
+    }
+    if (!isAutoWatch) showToast(`Loaded ${file.name}!`);
+    return { ok: true };
+  } catch (err) {
+    if (seq !== state.saveSeq) return { ok: false, stale: true };
+    showToast("Failed to read save file: " + err.message, 4500);
+    return { ok: false, error: err.message };
+  }
+}
+
 async function loadDemo(demoId) {
   const seq = ++state.saveSeq;
   try {
     const data = await fetchJson(`/api/demo/${encodeURIComponent(demoId)}`);
     if (seq !== state.saveSeq) return;
+    state.saveHandle = null;
     applySaveData(data);
   } catch (err) {
     if (seq !== state.saveSeq) return;
@@ -1668,21 +1694,42 @@ function setupTabs() {
   });
 }
 
-function startSaveWatcher() {
-  let checking = false;
-  setInterval(async () => {
-    const checkedPath = state.savePath;
-    if (document.hidden || checking || !$("watchSave").checked || !checkedPath) return;
-    checking = true;
+let watchingSave = false;
+
+async function checkWatchedSaveOnce() {
+  const watchEl = $("watchSave");
+  if (document.hidden || watchingSave || !watchEl || !watchEl.checked) return;
+  if (state.saveHandle) {
+    const checkedHandle = state.saveHandle;
+    watchingSave = true;
     try {
-      const info = await fetchJson(`/api/saves/check?path=${encodeURIComponent(checkedPath)}`);
-      if (state.savePath !== checkedPath || !$("watchSave").checked) return;
-      if (info.exists && (info.mtime !== state.saveMtime || info.size !== state.saveSize)) {
-        await loadLocalSave(checkedPath, true);
+      const file = await checkedHandle.getFile();
+      if (state.saveHandle !== checkedHandle || !watchEl.checked) return;
+      if (file.lastModified !== state.saveMtime || file.size !== state.saveSize) {
+        await parseUploadedFile(file, { isAutoWatch: true, keepHandle: true });
       }
     } catch {} finally {
-      checking = false;
+      watchingSave = false;
     }
+    return;
+  }
+  const checkedPath = state.savePath;
+  if (!checkedPath) return;
+  watchingSave = true;
+  try {
+    const info = await fetchJson(`/api/saves/check?path=${encodeURIComponent(checkedPath)}`);
+    if (state.savePath !== checkedPath || !watchEl.checked) return;
+    if (info.exists && (info.mtime !== state.saveMtime || info.size !== state.saveSize)) {
+      await loadLocalSave(checkedPath, true);
+    }
+  } catch {} finally {
+    watchingSave = false;
+  }
+}
+
+function startSaveWatcher() {
+  setInterval(() => {
+    checkWatchedSaveOnce();
   }, 6000);
 }
 
@@ -1796,11 +1843,48 @@ async function init() {
   $("btnRefreshUpgrades").onclick = () => loadUpgrades();
   if ($("upgradeChapterFilter")) $("upgradeChapterFilter").onchange = () => loadUpgrades();
   if ($("upgradeSortSelect")) $("upgradeSortSelect").onchange = () => loadUpgrades();
-  $("btnAutoLoad").onclick = async () => {
-    const res = await loadLocalSave();
-    if (res.stale) return;
-    showToast(res.ok ? "Reloaded AC60000.sl2!" : (res.error || "Default AC60000.sl2 not found on this PC."), 4000);
-  };
+  const isStaticPages = Boolean(state.meta.is_static_pages);
+  const canPickFile = typeof window !== "undefined" && typeof window.showOpenFilePicker === "function";
+  const autoLoadBtn = $("btnAutoLoad");
+  const watchEl = $("watchSave");
+  if (isStaticPages) {
+    if (canPickFile) {
+      autoLoadBtn.textContent = "Watch .sl2";
+      autoLoadBtn.title = "Pick AC60000.sl2 to auto-refresh when the game saves (Chrome/Edge)";
+      watchEl.disabled = false;
+      watchEl.title = "Auto-detect changes in the selected AC60000.sl2 file";
+      autoLoadBtn.onclick = async () => {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{ description: "AC6 Save File", accept: { "application/octet-stream": [".sl2"] } }],
+            multiple: false,
+          });
+          if (!handle) return;
+          const file = await handle.getFile();
+          state.saveHandle = handle;
+          const res = await parseUploadedFile(file, { keepHandle: true });
+          if (!res.ok && !res.stale && state.saveHandle === handle) {
+            state.saveHandle = null;
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          showToast("Failed to open save file: " + (err.message || err), 4500);
+        }
+      };
+    } else {
+      watchEl.checked = false;
+      watchEl.disabled = true;
+      watchEl.title = "Auto-refresh requires Chrome/Edge (File System Access API). Use Upload .sl2 instead.";
+      autoLoadBtn.title = "Select AC60000.sl2 from your computer";
+      autoLoadBtn.onclick = () => $("fileUpload").click();
+    }
+  } else {
+    autoLoadBtn.onclick = async () => {
+      const res = await loadLocalSave();
+      if (res.stale) return;
+      showToast(res.ok ? "Reloaded AC60000.sl2!" : (res.error || "Default AC60000.sl2 not found on this PC."), 4000);
+    };
+  }
   $("btnClearLocks").onclick = () => {
     state.locked = {};
     renderLockSelectors();
@@ -1834,18 +1918,8 @@ async function init() {
   $("fileUpload").onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const seq = ++state.saveSeq;
-    const fd = new FormData();
-    fd.append("file", file);
     try {
-      const data = await fetchJson("/api/saves/upload", { method: "POST", body: fd });
-      if (seq !== state.saveSeq) return;
-      $("demoSelect").value = "";
-      applySaveData(data);
-      showToast(`Loaded ${file.name}!`);
-    } catch (err) {
-      if (seq !== state.saveSeq) return;
-      showToast("Failed to read save file: " + err.message, 4500);
+      await parseUploadedFile(file, { keepHandle: false });
     } finally {
       e.target.value = "";
     }
@@ -1888,6 +1962,7 @@ if (typeof module !== "undefined" && module.exports) {
     renderArenaBrief,
     renderPresets,
     renderSliders,
+    checkWatchedSaveOnce,
     init,
   };
 }

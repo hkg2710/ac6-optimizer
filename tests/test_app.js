@@ -586,3 +586,136 @@ test("audit fixes: no_swap locks, osTuning leak reset, selectArena(null) weights
   assert.equal(app.state.lastResults, null);
   assert.equal(app.state.upgradesDirty, true);
 });
+
+test("static pages mode with showOpenFilePicker reloads on lastModified/size change", async () => {
+  const { elements } = setupGlobals();
+  global.setInterval = () => 0;
+  global.setTimeout = () => 0;
+  global.clearTimeout = () => {};
+  const uploadCalls = [];
+  let fakeFile = { name: "AC60000.sl2", lastModified: 1000, size: 512 };
+  const fakeHandle = { async getFile() { return fakeFile; } };
+  global.window = {
+    showOpenFilePicker: async () => [fakeHandle],
+  };
+  global.FormData = class {
+    constructor() { this.map = new Map(); }
+    append(k, v) { this.map.set(k, v); }
+    get(k) { return this.map.get(k); }
+  };
+  global.fetch = async (url, opts) => {
+    if (url === "/api/meta") {
+      return {
+        ok: true,
+        json: async () => ({
+          has_local_save: false,
+          is_static_pages: true,
+          presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+          archetypes: [],
+          leg_types: ["Bipedal"],
+          catalog: { Legs: [{ name: "LG-011 MELANDER", legType: "Bipedal" }], Expansion: [] },
+          chapters: [1],
+          missions: [],
+          demo_presets: [{ id: "chapter1", label: "Demo" }],
+        }),
+      };
+    }
+    if (url === "/api/demo/chapter1") {
+      return {
+        ok: true,
+        json: async () => ({
+          source: "Demo", is_demo: true, md5_ok: true, unique_parts_count: 1,
+          owned: { legs: ["LG-011 MELANDER"], expansion: [] }, equipped: null,
+          os_status: "demo", os_message: "", warnings: [],
+        }),
+      };
+    }
+    if (url === "/api/saves/upload") {
+      const f = opts.body.get("file");
+      uploadCalls.push({ name: f.name, lastModified: f.lastModified, size: f.size });
+      return {
+        ok: true,
+        json: async () => ({
+          source: f.name, is_demo: false, md5_ok: true, unique_parts_count: 1,
+          owned: { legs: ["LG-011 MELANDER"], expansion: [] }, equipped: null,
+          os_status: "demo", os_message: "", warnings: [],
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ builds: [], error: "stub" }) };
+  };
+
+  delete require.cache[require.resolve("../static/app.js")];
+  const app = require("../static/app.js");
+  await app.init();
+  assert.equal(elements.get("watchSave").disabled, false);
+  elements.get("watchSave").checked = true;
+
+  await elements.get("btnAutoLoad").onclick();
+  assert.equal(app.state.saveHandle, fakeHandle);
+  assert.equal(uploadCalls.length, 1);
+
+  // Unchanged file does not trigger reload
+  await app.checkWatchedSaveOnce();
+  assert.equal(uploadCalls.length, 1);
+
+  // Hidden tab skips reload
+  fakeFile = { name: "AC60000.sl2", lastModified: 2000, size: 512 };
+  global.document.hidden = true;
+  await app.checkWatchedSaveOnce();
+  assert.equal(uploadCalls.length, 1);
+
+  // Visible tab with updated timestamp triggers reload
+  global.document.hidden = false;
+  await app.checkWatchedSaveOnce();
+  assert.equal(uploadCalls.length, 2);
+  assert.equal(uploadCalls[1].lastModified, 2000);
+});
+
+test("static pages mode without showOpenFilePicker disables watchSave cleanly", async () => {
+  const { elements } = setupGlobals();
+  global.setInterval = () => 0;
+  global.setTimeout = () => 0;
+  global.clearTimeout = () => {};
+  global.window = {};
+  global.fetch = async (url) => {
+    if (url === "/api/meta") {
+      return {
+        ok: true,
+        json: async () => ({
+          has_local_save: false,
+          is_static_pages: true,
+          presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+          archetypes: [],
+          leg_types: ["Bipedal"],
+          catalog: { Legs: [{ name: "LG-011 MELANDER", legType: "Bipedal" }], Expansion: [] },
+          chapters: [1],
+          missions: [],
+          demo_presets: [{ id: "chapter1", label: "Demo" }],
+        }),
+      };
+    }
+    if (url === "/api/demo/chapter1") {
+      return {
+        ok: true,
+        json: async () => ({
+          source: "Demo", is_demo: true, md5_ok: true, unique_parts_count: 1,
+          owned: { legs: ["LG-011 MELANDER"], expansion: [] }, equipped: null,
+          os_status: "demo", os_message: "", warnings: [],
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ builds: [], error: "stub" }) };
+  };
+
+  delete require.cache[require.resolve("../static/app.js")];
+  const app = require("../static/app.js");
+  await app.init();
+  assert.equal(elements.get("watchSave").disabled, true);
+  assert.equal(elements.get("watchSave").checked, false);
+
+  let clicked = false;
+  elements.get("fileUpload").click = () => { clicked = true; };
+  await elements.get("btnAutoLoad").onclick();
+  assert.equal(clicked, true);
+});
