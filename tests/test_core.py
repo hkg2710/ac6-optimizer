@@ -3520,6 +3520,39 @@ class TestStaticPagesSupport(unittest.TestCase):
             actual = re.findall(r'"([^"]+)"', m.group(1))
             self.assertEqual(actual, expected, f"{var_name} mismatch between build_pages.py and py-worker.js")
 
+    def test_build_nexus_package_layout(self) -> None:
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        from scripts.build_nexus_package import (
+            RUNTIME_BACKEND_FILES,
+            RUNTIME_DATA_FILES,
+            RUNTIME_ROOT_FILES,
+            RUNTIME_STATIC_FILES,
+            build_nexus_package,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = build_nexus_package(version="1.0.0", out_dir=Path(tmp))
+            self.assertTrue(zip_path.is_file())
+            self.assertEqual(zip_path.name, "ac6-build-optimizer-v1.0.0.zip")
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                self.assertIsNone(zf.testzip())
+                names = zf.namelist()
+                self.assertTrue(names)
+                for n in names:
+                    self.assertTrue(n.startswith("ac6-build-optimizer/"), f"Bad root prefix: {n}")
+                    self.assertNotIn("\\", n)
+                    for forbidden in ("regulation.bin", ".sl2", "__pycache__", "/tests/", "/docs/", "/pages/", "/scripts/", "/dist/", "/.github/"):
+                        self.assertNotIn(forbidden, n, f"Forbidden file in archive: {n}")
+                expected = (
+                    {f"ac6-build-optimizer/backend/{f}" for f in RUNTIME_BACKEND_FILES}
+                    | {f"ac6-build-optimizer/data/{f}" for f in RUNTIME_DATA_FILES}
+                    | {f"ac6-build-optimizer/static/{f}" for f in RUNTIME_STATIC_FILES}
+                    | {f"ac6-build-optimizer/{f}" for f in RUNTIME_ROOT_FILES}
+                )
+                self.assertEqual(set(names), expected)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
