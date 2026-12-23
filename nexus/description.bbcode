@@ -1,0 +1,75 @@
+[size=5][b]AC6 Build Optimizer[/b][/size]
+[size=3]Read-Only Armored Core VI PvE Build Optimizer (Patch 1.09) — Campaign, Arena & Save Parser[/size]
+
+[b]Use it right in your browser (zero install):[/b] [url=https://hkg2710.github.io/ac6-optimizer/]https://hkg2710.github.io/ac6-optimizer/[/url]
+[b]Source code & issues on GitHub:[/b] [url=https://github.com/hkg2710/ac6-optimizer]https://github.com/hkg2710/ac6-optimizer[/url]
+
+[b]AC6 Build Optimizer[/b] reads your [i]Armored Core VI: Fires of Rubicon[/i] (PC Steam) [code]AC60000.sl2[/code] save file in [b]strict read-only mode[/b], detects every part you own, recalculates AC stats using [b]patch 1.09[/b] formulas, and recommends the [b]Top 5 distinct PvE builds[/b] tailored to your current Campaign mission or Arena opponent — with a direct stat comparison against your equipped AC.
+
+[color=#66bb6a][b]EAC / Online Safety & Privacy:[/b][/color]
+[list]
+[*]Only decrypts [code]USER_DATA000[/code] in memory to read owned parts, equipped AC, OS Tuning, and progression flags.
+[*][b]Never writes to, patches, or modifies your save file or game files.[/b]
+[*]On the [url=https://hkg2710.github.io/ac6-optimizer/]GitHub Pages Web App[/url], everything runs [b]100% locally in your browser[/b] (Pyodide WebAssembly + Web Crypto). Your save file never leaves your PC.
+[*]The downloadable local app runs offline at [code]127.0.0.1:8765[/code] with no telemetry, no auto-updater, and no outbound network requests.
+[/list]
+
+[size=4][b]Key Features[/b][/size]
+[list]
+[*][b]Read-Only [code]AC60000.sl2[/code] Parser:[/b] Decrypts BND4 / AES-128-CBC and verifies MD5 checksums. Tracks Right/Left arm & back ownership separately.
+[*][b]Auto-Refresh When You Save:[/b] Local Windows version auto-scans [code]%APPDATA%\ArmoredCore6\&lt;SteamID&gt;\AC60000.sl2[/code]. The browser version supports [b]Watch .sl2[/b] auto-refresh on Chrome/Edge (via the File System Access API) and manual [b]Upload .sl2[/b] on Firefox/Safari.
+[*][b]Campaign & Arena Advisor:[/b] Covers 56 Campaign missions (NG / NG+ / NG++) with exact save flags, base COAM rewards, S-Rank thresholds, and boss EN resist profiles, plus Arena opponent profiles and recommended-archetype pills.
+[*][b]5 PvE Presets & Custom Weights:[/b] Auto PvE Analysis, Boss / S-Rank, Mission / All-Rounder, Tank / Brute-Force, and Shield Breaker (Pulse), plus custom sliders for AP, Speed, Stagger, Damage, EN, and Stability.
+[*][b]Legal Build Enforcement & Diagnostics:[/b] Prevents Overburdened, Arms Overburdened, and EN Shortfall builds. Handles Tank legs, Weapon Bay swap styles ([code]No Swap[/code] / [code]Casual[/code] / [code]Balanced[/code] / [code]Pro[/code]), slot locks, part exclusions, and leg-type filters. Flags common traps (75k–80k weight deadzone, firing-stance locks, EN charge efficiency, booster QB ideal weight, etc.).
+[*][b]OS Tuning Support:[/b] Auto-decodes [code]OsReinforce[/code] (with safe manual override fallback stored locally in your browser).
+[*][b]Worthwhile Upgrades & Dream Build:[/b] Shows already-owned 1-part quick fixes, single-slot and combo shop upgrades with patch 1.09 COAM prices, chapter unlock filters (≤ Ch.1–Ch.5), value sorting (Score / 100k COAM), and a full 231-part Dream Build target.
+[*][b]Demo / Sandbox Mode:[/b] Try it immediately without a save file using [i]Early Game (Chapter 1)[/i], [i]Mid Game (Chapter 3-4)[/i], or [i]Sandbox: Full 231 parts[/i].
+[*][b]Compare & Export:[/b] Side-by-side stat comparison against your equipped AC or any other Top 5 build, plus one-click Markdown export ([b]Copy Build[/b]).
+[/list]
+
+[size=4][b]Two Ways to Run[/b][/size]
+
+[b]Option 1 — Use Online (Recommended, No Install Needed)[/b]
+Open [url=https://hkg2710.github.io/ac6-optimizer/]https://hkg2710.github.io/ac6-optimizer/[/url] in any modern browser. Wait a few seconds on your first visit for Pyodide (Python WebAssembly) to load and cache, then pick a Demo preset or upload/watch your [code]AC60000.sl2[/code]. Your save stays 100% inside your browser.
+
+[b]Option 2 — Run Locally (From This Download, Automatic Steam Folder Scan)[/b]
+[b]Requirements:[/b] Python 3.10+ (Windows for automatic [code]%APPDATA%[/code] Steam save scanning).
+[list=1]
+[*]Extract the downloaded zip anywhere (e.g. [code]C:\Tools\ac6-build-optimizer[/code]).
+[*]Open a terminal in that folder and install dependencies once:
+[code]python -m pip install -r requirements.txt[/code]
+[*]Double-click [code]start.bat[/code] (or run [code]python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765[/code]).
+[*]Your browser will open [code]http://127.0.0.1:8765[/code] automatically.
+[/list]
+
+[size=4][b]FAQ[/b][/size]
+[b]Q: Is this safe to use with Easy Anti-Cheat (EAC)?[/b]
+A: Yes. It never injects into the game, never modifies game files, and never writes to your save file. It only reads a copy of [code]AC60000.sl2[/code] in memory.
+
+[b]Q: Why isn't this an .exe file?[/b]
+A: Shipping clean, readable Python source keeps the download ~150 KB, completely transparent, and free of unsigned executable false positives. If you prefer zero setup, use the [url=https://hkg2710.github.io/ac6-optimizer/]live web app[/url].
+
+[b]Q: Where do I report bugs or suggest features?[/b]
+A: Please open an issue on [url=https://github.com/hkg2710/ac6-optimizer/issues]GitHub Issues[/url] or comment in the Posts tab here.
+
+[size=4][b]Known Limitations[/b][/size]
+[list]
+[*]OS Tuning slots [code]energy[/code] vs. [code]explosive[/code] follow [code]OsReinforce.param[/code] ID order and have not yet been double-verified via a live save diff.
+[*]Post-1.05 shield-break HP multipliers are not in [code]parts_data.json[/code], so Pulse Breaker uses [code]PAInterference[/code] as a proxy.
+[*]Optimization uses fast beam search + coordinate ascent rather than exhaustive global search.
+[/list]
+
+[size=4][b]Changelog[/b][/size]
+[b]v1.0.0[/b]
+[list]
+[*]Initial Nexus Mods release matching GitHub [code]main[/code] (patch 1.09 stats, Campaign & Arena advisor, Weapon Bay swap styles, OS Tuning auto-decode, Worthwhile Upgrades + Dream Build, read-only BND4/AES-128-CBC/MD5 save parser).
+[*]Browser-only GitHub Pages edition powered by Pyodide + Web Crypto (linked above).
+[/list]
+
+[size=4][b]Credits & Licensing[/b][/size]
+[list]
+[*]Source code licensed under the [url=https://github.com/hkg2710/ac6-optimizer/blob/main/LICENSE]MIT License[/url].
+[*]Patch 1.09 part stats and stat formulas referenced from [url=https://github.com/matteosal/ac6-advanced-garage]matteosal/ac6-advanced-garage[/url]. [i]Note: that upstream repository does not include a LICENSE file; third-party game data is excluded from this repository's MIT License and remains subject to its original author / FromSoftware.[/i]
+[*]Internal part ID mappings referenced from [url=https://github.com/vawser/ACVI-Documentation]vawser/ACVI-Documentation[/url] (Paramdex) and [url=https://github.com/DeltaSilver/Armored-Core-6-Archipelago]DeltaSilver/Armored-Core-6-Archipelago[/url].
+[*]BND4 container / AES-128-CBC key referenced from [url=https://github.com/Nordgaren/ArmoredCore6SaveTransferTool]Nordgaren/ArmoredCore6SaveTransferTool[/url].
+[/list]
