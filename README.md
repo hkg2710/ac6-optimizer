@@ -3,6 +3,7 @@
 A web app for **Armored Core VI: Fires of Rubicon** (PC Steam) — available both **online in your browser** via GitHub Pages (Pyodide WebAssembly, zero install) and as a **local desktop web app**. It reads your `AC60000.sl2` save file in **read-only mode**, detects every part you own, recalculates AC stats using **patch 1.09** formulas, and recommends **Top 5 distinct PvE builds** (tailored to your Campaign mission or Arena opponent) with a direct comparison against your equipped AC.
 
 **Live Web App (GitHub Pages):** https://hkg2710.github.io/ac6-optimizer/
+**Nexus Mods:** https://www.nexusmods.com/armoredcore6firesofrubicon/mods/411
 
 > **EAC / Online Safety & Privacy:** The app only decrypts `USER_DATA000` in memory to read owned parts, equipped build, and progression flags. On GitHub Pages, everything runs **100% client-side in your browser** (via Pyodide + Web Crypto) — your `.sl2` file never leaves your computer. **It never writes to or modifies your save file.**
 
