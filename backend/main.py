@@ -221,6 +221,10 @@ def api_load_save(path: str | None = None) -> dict[str, Any]:
 
 @app.get("/api/saves/check")
 def api_check_save(path: str) -> dict[str, Any]:
+    if not path or not path.strip():
+        raise HTTPException(status_code=400, detail="Save path is required.")
+    if not discover_save_files():
+        return {"exists": False, "mtime": None, "size": None}
     target = Path(_validate_discovered_save(path))
     try:
         if not target.is_file():

@@ -25,6 +25,7 @@ from .stats import (
     AKIMBO_PAIR_DESCS,
     AKIMBO_PISTOL_DESCS,
     ALL_SLOTS,
+    ARCHETYPE_DISPLAY_LABELS,
     CATALOG,
     FRAME_SLOTS,
     INNER_SLOTS,
@@ -281,10 +282,15 @@ def _generate_weapon_loadouts(
         "pulse_breaker": (lambda u: u.get("_pa_interference", 0.0) >= 200.0, 1),
     }.get(archetype_id or "")
 
-    locked_names = {locked[s] for s in UNIT_SLOTS if locked.get(s)}
+    def _missile_weight_cap(u: dict[str, Any]) -> float:
+        base_w = u["_dps"] + u["_acc_ips"]
+        # AURORA reload scales with EN Firearm Spec (VE-20B) + FCS MissileLockCorrection (up to ~1.72x).
+        return base_w * (1.75 if u["Name"] == "IA-C01W3: AURORA" else 1.20)
+
+    locked_slots = {s for s in UNIT_SLOTS if locked.get(s)}
     max_missile_weight = max(
         (
-            u["_dps"] + u["_acc_ips"]
+            _missile_weight_cap(u)
             for s in UNIT_SLOTS for n in cands[s]
             for u in [CATALOG.get("Unit", n)]
             if u.get("_is_homing")
@@ -295,14 +301,14 @@ def _generate_weapon_loadouts(
     def breaks_identity(combo: tuple[str, ...], name: str, slot_idx: int) -> bool:
         picked_names = [*combo, name]
         picked = [CATALOG.get("Unit", n) for n in picked_names]
-        # User-locked weapons are exempt so an explicit lock can still define the build.
-        free = [CATALOG.get("Unit", n) for n in picked_names if n not in locked_names]
+        # User-locked slots are exempt so an explicit lock can still define the build without exempting unlocked duplicates.
+        free = [CATALOG.get("Unit", n) for i, n in enumerate(picked_names) if UNIT_SLOTS[i] not in locked_slots]
         if archetype_id != "pulse_breaker":
             # classify_archetype checks pulse_breaker first: one >=450 PA weapon or two >=200 PA weapons flips it.
             if any(u.get("_pa_interference", 0.0) >= 450.0 for u in free):
                 return True
             if (
-                name not in locked_names
+                UNIT_SLOTS[slot_idx] not in locked_slots
                 and CATALOG.get("Unit", name).get("_pa_interference", 0.0) >= 200.0
                 and sum(1 for u in picked if u.get("_pa_interference", 0.0) >= 200.0) >= 2
             ):
@@ -317,13 +323,16 @@ def _generate_weapon_loadouts(
             return True
         if archetype_id == "missile_kite":
             # classify_archetype needs missiles to be the single heaviest range band; prune combos where
-            # even filling the remaining slots with the strongest missile could not out-weigh the best gun band
+            # even filling the remaining slots with the strongest missile (with FCS/EN-spec headroom) could not out-weigh the best gun band
             bands = {"missile": 0.0, "close": 0.0, "mid": 0.0, "long": 0.0}
             for u in picked:
                 if u["Name"] == "(NOTHING)" or u.get("_is_shield"):
                     continue
                 b = u.get("_range_band", "mid")
-                bands["close" if b == "melee" else b] += u["_dps"] + u["_acc_ips"]
+                if b == "missile":
+                    bands["missile"] += _missile_weight_cap(u)
+                else:
+                    bands["close" if b == "melee" else b] += u["_dps"] + u["_acc_ips"]
             gun_best = max(bands["close"], bands["mid"], bands["long"])
             return bands["missile"] + (3 - slot_idx) * max_missile_weight <= gun_best
         return False
@@ -976,6 +985,7 @@ def _optimize_frame_for_weapons(
     use_mission_preset: bool = True,
     locked: dict[str, str | None] | None = None,
     swap_style: str = "balanced",
+    archetype_filter: str | None = None,
 ) -> list[tuple[float, dict[str, str | None], dict[str, Any], str | None]]:
     """Multi-seed coordinate-ascent optimizer pairing Generator+Core+Booster+FCS to the weapons."""
     os_t = normalize_os_tuning(os_tuning)
@@ -1030,18 +1040,20 @@ def _optimize_frame_for_weapons(
             st = compute_ac_stats(cand_build, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
         except ValueError:
             return None
-        sc = (
-            score_build(
+        if not st["valid"]:
+            sc = -1e9
+        else:
+            real_arch = classify_archetype(st)
+            sc = score_build(
                 st,
                 weights,
                 preset_id,
-                classify_archetype(st),
+                real_arch,
                 mission=mission,
                 use_mission_preset=use_mission_preset,
             )
-            if st["valid"]
-            else -1e9
-        )
+            if archetype_filter and real_arch != archetype_filter:
+                sc -= 1e6
         eval_cache[key] = (sc, st)
         return sc, st
 
@@ -1143,6 +1155,8 @@ def _optimize_frame_for_weapons(
                 if not improved:
                     break
 
+            if archetype_filter and classify_archetype(cur_stats) != archetype_filter:
+                continue
             sig = _build_signature(cur)
             if sig not in seen_local:
                 seen_local.add(sig)
@@ -1152,31 +1166,32 @@ def _optimize_frame_for_weapons(
     return results[:max_results]
 
 
+def _weapon_set_sig(b: dict[str, str | None]) -> tuple[tuple[str, str], tuple[str, str]]:
+    """Canonical weapon signature ignoring arm/back swaps and pure L/R mirror swaps."""
+    side_r = tuple(sorted((b.get("rightArm") or "(NOTHING)", b.get("rightBack") or "(NOTHING)")))
+    side_l = tuple(sorted((b.get("leftArm") or "(NOTHING)", b.get("leftBack") or "(NOTHING)")))
+    return (side_r, side_l) if side_r <= side_l else (side_l, side_r)
+
+
 def _build_signature(b: dict[str, str | None]) -> tuple[Any, ...]:
-    """Treat swapped R-Arm/R-Back and L-Arm/L-Back pairs as identical weapons."""
+    """Treat swapped R-Arm/R-Back, L-Arm/L-Back, and pure L/R mirror pairs as identical weapons."""
     return (
-        frozenset((b.get("rightArm"), b.get("rightBack"))),
-        frozenset((b.get("leftArm"), b.get("leftBack"))),
+        *_weapon_set_sig(b),
         *(b.get(s) for s in FRAME_SLOTS + INNER_SLOTS),
     )
 
 
 def _build_diff_count(a: dict[str, str | None], b: dict[str, str | None]) -> int:
-    """Count meaningful part differences ignoring weapon-bay arm/back swaps."""
+    """Count meaningful part differences ignoring weapon-bay arm/back swaps and pure L/R mirrors."""
     a_r = {a.get("rightArm"), a.get("rightBack")}
     b_r = {b.get("rightArm"), b.get("rightBack")}
     a_l = {a.get("leftArm"), a.get("leftBack")}
     b_l = {b.get("leftArm"), b.get("leftBack")}
-    diff = (len(a_r ^ b_r) + 1) // 2 + (len(a_l ^ b_l) + 1) // 2
+    diff_direct = (len(a_r ^ b_r) + 1) // 2 + (len(a_l ^ b_l) + 1) // 2
+    diff_mirror = (len(a_r ^ b_l) + 1) // 2 + (len(a_l ^ b_r) + 1) // 2
+    diff = min(diff_direct, diff_mirror)
     diff += sum(a.get(s) != b.get(s) for s in FRAME_SLOTS + INNER_SLOTS)
     return diff
-
-
-def _weapon_set_sig(b: dict[str, str | None]) -> tuple[frozenset[str | None], frozenset[str | None]]:
-    return (
-        frozenset((b.get("rightArm"), b.get("rightBack"))),
-        frozenset((b.get("leftArm"), b.get("leftBack"))),
-    )
 
 
 def _select_diverse(
@@ -1189,7 +1204,7 @@ def _select_diverse(
     chosen: list[tuple[float, dict[str, str | None], dict[str, Any], str | None]] = []
     seen_sigs: set[tuple[Any, ...]] = set()
     used_archs: set[str] = set()
-    used_weapons: set[tuple[frozenset[str | None], frozenset[str | None]]] = set()
+    used_weapons: set[tuple[tuple[str, str], tuple[str, str]]] = set()
 
     if prefer_archetype_spread and pool:
         top_score = pool[0][0]
@@ -1281,15 +1296,31 @@ def optimize_builds(
 ) -> dict[str, Any]:
     """Run archetype-aware PvE optimization and return Top K diverse builds + analysis."""
     top_k = max(1, min(10, top_k))
-    eff_preset, weights, mission = _resolve_mission_context(
-        preset_id, custom_weights, mission_id, use_mission_preset, arena_id=arena_id
-    )
+    try:
+        eff_preset, weights, mission = _resolve_mission_context(
+            preset_id, custom_weights, mission_id, use_mission_preset, arena_id=arena_id
+        )
+    except ValueError as exc:
+        return {
+            "builds": [],
+            "preset": preset_id if preset_id in PRESETS else "pve_auto",
+            "weights": resolve_weights(preset_id if preset_id in PRESETS else "pve_auto", custom_weights),
+            "baseline": None,
+            "mission": None,
+            "mission_warnings": [],
+            "arena": None,
+            "arena_warnings": [],
+            "error": str(exc),
+        }
     is_arena = bool(mission and mission.get("is_arena"))
     mission_summary = None if is_arena else (summarize_mission(mission) if mission else None)
     arena_summary = summarize_arena(mission) if is_arena else None
+    mission_warnings_init: list[str] = []
     arena_warnings: list[str] = []
     if arena_id and not is_arena:
         arena_warnings.append(f"Unknown Arena ID '{arena_id}' — running in Free Mode.")
+    if mission_id and not mission:
+        mission_warnings_init.append(f"Unknown Mission ID '{mission_id}' — running in Free Mode.")
     os_t = normalize_os_tuning(os_tuning)
     locked_clean = {k: v for k, v in (locked or {}).items() if k in ALL_SLOTS and v}
     excluded_set = set(excluded or [])
@@ -1302,7 +1333,7 @@ def optimize_builds(
             "weights": weights,
             "baseline": None,
             "mission": mission_summary,
-            "mission_warnings": [],
+            "mission_warnings": mission_warnings_init,
             "arena": arena_summary,
             "arena_warnings": arena_warnings,
             "error": f"Unknown archetype '{archetype}'.",
@@ -1318,27 +1349,34 @@ def optimize_builds(
             "weights": weights,
             "baseline": None,
             "mission": mission_summary,
-            "mission_warnings": [],
+            "mission_warnings": mission_warnings_init,
             "arena": arena_summary,
             "arena_warnings": arena_warnings,
             "error": str(exc),
         }
     for slot in ("head", "core", "arms", "legs", "fcs", "generator"):
         if not cands[slot]:
+            err_msg = f"No valid part available for slot '{slot}' after applying filters/exclusions."
+            if slot == "legs" and locked_clean.get("booster") == "(NOTHING)":
+                err_msg = "Locked booster '(NOTHING)' requires Tank legs, which are excluded by your current locks/leg filters."
+            elif slot == "legs" and locked_clean.get("booster"):
+                err_msg = f"Locked booster '{locked_clean['booster']}' cannot be used with Tank legs — unlock the booster or allow non-Tank legs."
             return {
                 "builds": [],
                 "preset": eff_preset,
                 "weights": weights,
                 "baseline": None,
                 "mission": mission_summary,
-                "mission_warnings": [],
+                "mission_warnings": mission_warnings_init,
                 "arena": arena_summary,
                 "arena_warnings": arena_warnings,
-                "error": f"No valid part available for slot '{slot}' after applying filters/exclusions.",
+                "error": err_msg,
             }
 
     req_avail, mission_warnings = _mission_required_info(mission, cands, excluded_set)
-    owned_fcs = set(cands["fcs"]) if owned is not None else None
+    if mission_warnings_init:
+        mission_warnings = mission_warnings_init + mission_warnings
+    owned_fcs = set(owned.get("fcs", [])) if owned is not None else None
     baseline = None
     baseline_stats = None
     if current_build and all(current_build.get(s) for s in ("head", "core", "arms", "legs", "fcs", "generator")):
@@ -1396,7 +1434,7 @@ def optimize_builds(
                     seen_w.add(nb)
         for w4 in w_loadouts:
             arch_res = _optimize_frame_for_weapons(
-                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean, swap_style=swap_style
+                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean, swap_style=swap_style, archetype_filter=archetype_filter
             )
             # Re-classify and re-score with canonical archetype so result scores exactly match baseline / upgrades
             res_canon = []
@@ -1446,7 +1484,7 @@ def optimize_builds(
             "rank": rank,
             "score": sc,
             "archetype": aid,
-            "archetype_label": ARCHETYPES[aid]["label"] if aid in ARCHETYPES else "",
+            "archetype_label": ARCHETYPES[aid]["label"] if aid in ARCHETYPES else ARCHETYPE_DISPLAY_LABELS.get(aid, ""),
             "build": b,
             "stats": full_st,
             "reasons": _explain_build(b, full_st, eff_preset, aid, baseline_stats, mission=mission),

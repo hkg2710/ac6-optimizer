@@ -11,6 +11,7 @@ from __future__ import annotations
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -43,14 +44,20 @@ def run_smoke() -> None:
 
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
+    log_file = tempfile.TemporaryFile()
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=str(ROOT),
-        stdout=subprocess.PIPE,
+        stdout=log_file,
         stderr=subprocess.STDOUT,
     )
     try:
-        _wait_ready(f"{base_url}/api/meta")
+        try:
+            _wait_ready(f"{base_url}/api/meta")
+        except RuntimeError as exc:
+            log_file.seek(0)
+            out = log_file.read().decode("utf-8", errors="replace")[-2000:]
+            raise RuntimeError(f"{exc}\nServer log:\n{out}") from exc
         console_errors: list[str] = []
         http_errors: list[str] = []
 
@@ -74,7 +81,8 @@ def run_smoke() -> None:
                 page.wait_for_selector("#topBuildsList .build-card", timeout=20000)
 
                 # Explicit Optimize click re-runs cleanly
-                page.click("#btnOptimize")
+                with page.expect_response(lambda r: r.url.endswith("/api/optimize") and r.status == 200, timeout=20000):
+                    page.click("#btnOptimize")
                 page.wait_for_selector("#topBuildsList .build-card", timeout=20000)
                 cards = page.locator("#topBuildsList .build-card").count()
                 assert cards >= 1, f"Expected >= 1 build card, got {cards}"
@@ -88,13 +96,15 @@ def run_smoke() -> None:
 
                 # Switch back to Results tab and exercise Arena Mode + Arena Brief Card
                 page.click('.tab[data-tab="results"]')
-                page.click("#btnModeArena")
+                with page.expect_response(lambda r: r.url.endswith("/api/optimize") and r.status == 200, timeout=20000):
+                    page.click("#btnModeArena")
                 page.wait_for_function(
                     "document.getElementById('missionBriefCard').innerText.includes('29/F')",
                     timeout=20000,
                 )
                 page.wait_for_selector("#topBuildsList .build-card", timeout=20000)
-                page.click("#btnModeCampaign")
+                with page.expect_response(lambda r: r.url.endswith("/api/optimize") and r.status == 200, timeout=20000):
+                    page.click("#btnModeCampaign")
                 page.wait_for_selector("#topBuildsList .build-card", timeout=20000)
 
                 assert not http_errors, f"HTTP errors >= 400: {http_errors}"
@@ -108,6 +118,7 @@ def run_smoke() -> None:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
+        log_file.close()
 
 
 if __name__ == "__main__":

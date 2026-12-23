@@ -1899,9 +1899,10 @@ class TestLogicAuditRegressions(unittest.TestCase):
             oh_scale = float(u["OverheatCoolingScale"])
             shots = math.ceil(1000.0 / hps)
             full_oh_reload = oh_delay + 1000.0 / (cool * oh_scale)
-            self.assertAlmostEqual(full_oh_reload, float(u["ReloadTimeOverheat"]), delta=0.25)
+            cat_rto = float(u["ReloadTimeOverheat"])
+            self.assertAlmostEqual(full_oh_reload, cat_rto, delta=0.25)
             atk = float(u["AttackPower"][0]) * float(u["AttackPower"][1]) if isinstance(u["AttackPower"], list) else float(u["AttackPower"])
-            expected_dps = (shots * atk) / (full_oh_reload + (shots - 1) / rf)
+            expected_dps = (shots * atk) / (cat_rto + (shots - 1) / rf)
             self.assertAlmostEqual(u["_dps"], expected_dps, delta=0.5)
 
         # #3 optimize_builds clamps top_k directly (and keeps fcsRangeWarning in returned stats)
@@ -3107,6 +3108,285 @@ class TestWeaponBayPenalty(unittest.TestCase):
         st_sc = compute_ac_stats(single_chg, swap_style="casual")
         st_pc = compute_ac_stats(pair_chg, swap_style="casual")
         self.assertLess(st_pc["bestChargeDirectDps"], st_sc["bestChargeDirectDps"])
+
+
+class TestAuditLoopFixes(unittest.TestCase):
+    def test_stats_fixes(self) -> None:
+        from backend.stats import CATALOG, _sim_bay_cached, _weapon_bay_cycle, compute_ac_stats, normalize_os_tuning
+
+        # Magazine burst weapon divides MagazineRounds by bullet_group in Weapon Bay cycle
+        pfau = CATALOG.get("Unit", "PFAU/66D")
+        t_act, _, _ = _weapon_bay_cycle(pfau)
+        self.assertAlmostEqual(t_act, (6 / 3 - 1) / 2.4, places=3)
+        turret = CATALOG.get("Unit", "VP-60LT")
+        t_act_t, _, _ = _weapon_bay_cycle(turret)
+        self.assertGreater(t_act_t, 0.25)
+
+        # _sim_bay_cached uses max(t + t_swap, ready[other])
+        self.assertEqual(_sim_bay_cached(0.25, 2.5, 0.25, 2.2, 0.6), (1.0, 0.891, 0.727, 0.382))
+
+        # goodChargeCount reflects live EN Firearm Spec (no stale _has_good_charge)
+        low_en_b = {
+            **DEMO_PRESETS["chapter1"]["equipped"],
+            "rightArm": "VP-66LR",
+            "leftArm": None,
+            "rightBack": None,
+            "leftBack": None,
+            "generator": "DF-GN-02 LING-TAI",
+        }
+        st_low = compute_ac_stats(low_en_b)
+        self.assertTrue(st_low["valid"])
+        self.assertEqual(st_low["goodChargeCount"], 0)
+
+        # Invalid expansion raises ValueError
+        with self.assertRaises(ValueError):
+            compute_ac_stats({**DEMO_PRESETS["chapter1"]["equipped"], "expansion": "FAKE EXPANSION"})
+
+        # String "false" for weapon_bay normalizes to False
+        self.assertFalse(normalize_os_tuning({"weapon_bay": "false"})["weapon_bay"])
+        self.assertTrue(normalize_os_tuning({"weapon_bay": "true"})["weapon_bay"])
+
+    def test_scoring_fixes(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _explain_build, _resolve_mission_context, _unit_quick_score, score_build
+        from backend.stats import compute_ac_stats
+
+        # Mission enemy_en_resist uses energyWeaponRatio (includes melee/missiles with Energy damage)
+        en_non_spec = {
+            "rightArm": None,
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "Vvc-70VPM",
+            "leftBack": "Vvc-703PM",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        }
+        st_en = compute_ac_stats(en_non_spec)
+        self.assertTrue(st_en["valid"])
+        self.assertEqual(st_en["enWeaponRatio"], 0.0)
+        self.assertEqual(st_en["energyWeaponRatio"], 1.0)
+        m_res = get_mission("ch5_destroy_the_drive_block")
+        m_neu = {**m_res, "score_profile": {**m_res["score_profile"], "enemy_en_resist": 0.0}}
+        w = {"ap": 50, "speed": 50, "stagger": 50, "damage": 50, "en": 50, "stability": 50}
+        sc_res = score_build(st_en, w, "pve_boss", mission=m_res, use_mission_preset=True)
+        sc_neu = score_build(st_en, w, "pve_boss", mission=m_neu, use_mission_preset=True)
+        self.assertLess(sc_res, sc_neu - 5.0)
+        self.assertTrue(any("EN resistance" in r for r in _explain_build(en_non_spec, st_en, "pve_boss", mission=m_res)))
+        self.assertLess(
+            _unit_quick_score("VP-66LR", w, "pve_shield", "energy_spec", mission=m_res, use_mission_preset=True),
+            _unit_quick_score("VP-66LR", w, "pve_shield", "energy_spec", mission=m_neu, use_mission_preset=True),
+        )
+
+        # hasBurn ignores mission shield_break_bonus when use_mission_preset=False
+        burn_b = {**DEMO_PRESETS["midgame"]["equipped"], "rightArm": "WB-0000 BAD COOK"}
+        st_burn = compute_ac_stats(burn_b)
+        m_sh = get_mission("ch1_attack_the_watchpoint")
+        m_nosh = {**m_sh, "score_profile": {**m_sh["score_profile"], "shield_break_bonus": 0.0}}
+        self.assertEqual(
+            score_build(st_burn, w, "pve_boss", mission=m_sh, use_mission_preset=False),
+            score_build(st_burn, w, "pve_boss", mission=m_nosh, use_mission_preset=False),
+        )
+
+        # Tank + lunging melee does not print "Booster None"
+        tank_melee = {
+            **DEMO_PRESETS["midgame"]["equipped"],
+            "legs": "LG-022T BORNEMISSZA",
+            "arms": "AA-J-123 BASHO",
+            "leftArm": "PB-033M ASHMEAD",
+            "rightArm": "RF-024 TURNER",
+            "booster": None,
+        }
+        st_tm = compute_ac_stats(tank_melee)
+        reasons_tm = " ".join(_explain_build(tank_melee, st_tm, "pve_boss"))
+        self.assertNotIn("Booster None", reasons_tm)
+
+        # Invalid/NaN custom_weights preserve mission weight
+        _, rw_nan, _ = _resolve_mission_context("pve_auto", {"stagger": float("nan")}, "ch1_attack_the_watchpoint", True)
+        self.assertEqual(rw_nan["stagger"], 85.0)
+        _, rw_bad, _ = _resolve_mission_context("pve_auto", {"stagger": "bad"}, "ch1_attack_the_watchpoint", True)
+        self.assertEqual(rw_bad["stagger"], 85.0)
+
+    def test_optimizer_and_upgrades_fixes(self) -> None:
+        from backend.optimizer import _generate_weapon_loadouts, _select_diverse, optimize_builds
+        from backend.stats import compute_ac_stats
+        from backend.upgrades import compute_shop_upgrades
+
+        # Frame optimizer respects archetype_filter so dual VE-66LRA finds legal mid_kinetic build
+        r_mk = optimize_builds(
+            owned=None,
+            archetype="mid_kinetic",
+            locked={"rightArm": "VE-66LRA", "leftArm": "VE-66LRA"},
+            os_tuning={"weapon_bay": False},
+        )
+        self.assertIsNone(r_mk["error"])
+        self.assertEqual(r_mk["builds"][0]["archetype"], "mid_kinetic")
+
+        # Empty weapons build has non-empty archetype_label
+        r_emp = optimize_builds(
+            owned=DEMO_PRESETS["chapter1"]["owned"],
+            excluded=[p for s in ("rightArm", "leftArm", "rightBack", "leftBack") for p in DEMO_PRESETS["chapter1"]["owned"][s]],
+        )
+        self.assertIsNone(r_emp["error"])
+        self.assertEqual(r_emp["builds"][0]["archetype"], "empty")
+        self.assertTrue(r_emp["builds"][0]["archetype_label"])
+
+        # Locked fcs does not hide other owned FCS from analyze_build
+        own_fcs = {
+            **DEMO_PRESETS["chapter1"]["owned"],
+            "rightArm": ["SG-027 ZIMMERMAN"],
+            "leftArm": ["SG-027 ZIMMERMAN"],
+            "fcs": ["FCS-G1/P01", "FC-006 ABBOT"],
+        }
+        r_fcs = optimize_builds(owned=own_fcs, locked={"fcs": "FCS-G1/P01"})
+        issues_txt = " ".join(i["text"] for i in r_fcs["builds"][0]["analysis"]["issues"])
+        self.assertIn("FC-006 ABBOT", issues_txt)
+
+        # Pure L/R mirror loadouts deduplicate in _select_diverse
+        base_f = {
+            "head": "HD-011 MELANDER", "core": "BD-011 MELANDER", "arms": "AR-011 MELANDER", "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04", "fcs": "FC-006 ABBOT", "generator": "VP-20C", "expansion": "PULSE ARMOR",
+        }
+        b1 = {**base_f, "rightArm": "SG-027 ZIMMERMAN", "rightBack": "SONGBIRDS", "leftArm": "MA-E-210 ETSUJIN", "leftBack": "BML-G1/P20MLT-04"}
+        b2 = {**base_f, "rightArm": "MA-E-210 ETSUJIN", "rightBack": "BML-G1/P20MLT-04", "leftArm": "SG-027 ZIMMERMAN", "leftBack": "SONGBIRDS"}
+        sel = _select_diverse([(80.0, b1, compute_ac_stats(b1), "mid_kinetic"), (79.0, b2, compute_ac_stats(b2), "mid_kinetic")], top_k=5)
+        self.assertEqual(len(sel), 1)
+
+        # Both mission_id and arena_id returns error instead of raising
+        r_both = optimize_builds(owned=DEMO_PRESETS["chapter1"]["owned"], mission_id="ch1_illegal_entry", arena_id="arena_100")
+        self.assertIn("error", r_both)
+        self.assertTrue(r_both["error"])
+
+        # Unknown mission_id emits mission_warnings
+        r_unk = optimize_builds(owned=DEMO_PRESETS["chapter1"]["owned"], mission_id="does_not_exist")
+        self.assertTrue(r_unk["mission_warnings"])
+
+        # Tank/booster lock conflict returns clear error
+        r_tb = optimize_builds(
+            owned=DEMO_PRESETS["midgame"]["owned"],
+            locked={"booster": "(NOTHING)", "legs": "LG-011 MELANDER"},
+        )
+        self.assertIn("Tank", r_tb["error"])
+
+        # breaks_identity exempts locked weapons by slot, not by name
+        cands_pa = {
+            "rightArm": ["HI-18: GU-A2"],
+            "leftArm": ["HI-18: GU-A2", "VP-66LR"],
+            "rightBack": ["VP-60LCS"],
+            "leftBack": ["VP-60LCS"],
+            "head": ["VP-44D"], "core": ["VP-40S"], "arms": ["VP-46D"], "legs": ["VP-422"],
+            "booster": ["ALULA/21E"], "fcs": ["FC-006 ABBOT"], "generator": ["VP-20C"], "expansion": ["PULSE ARMOR"],
+        }
+        w_pa = _generate_weapon_loadouts(
+            cands_pa, {"ap": 50, "speed": 50, "stagger": 50, "damage": 80, "en": 50, "stability": 50},
+            max_loadouts=4, preset_id="pve_shield", archetype_id="energy_spec",
+            locked={"rightArm": "HI-18: GU-A2"},
+        )
+        self.assertFalse(any(w4[1] == "HI-18: GU-A2" for w4 in w_pa))
+
+        # upgrades error return includes owned_swaps, arena, arena_warnings
+        u_err = compute_shop_upgrades(
+            owned=DEMO_PRESETS["chapter1"]["owned"],
+            excluded=DEMO_PRESETS["chapter1"]["owned"]["head"],
+        )
+        self.assertIn("owned_swaps", u_err)
+        self.assertIn("arena", u_err)
+        self.assertIn("arena_warnings", u_err)
+
+    def test_arena_data_fixes(self) -> None:
+        from backend.arena import get_arena, validate_arena_catalog
+
+        self.assertEqual(validate_arena_catalog(), [])
+        self.assertEqual(get_arena("arena_109")["enemy_loadout"]["leftBack"], "VP-61PS")
+        self.assertNotIn("is_energy_heavy", get_arena("arena_120")["threat_flags"])
+        self.assertEqual(get_arena("arena_203")["ac_name"], "MIND BETA")
+        # Verified against EquipParamWeapon.param: 75000000=ASSAULT ARMOR, 75010000=PULSE ARMOR
+        self.assertEqual(get_arena("arena_107")["enemy_loadout"]["expansion"], "ASSAULT ARMOR")
+        self.assertEqual(get_arena("arena_112")["enemy_loadout"]["expansion"], "PULSE ARMOR")
+        # Tactical summary mentions expansion even when opponent also has a shield
+        self.assertIn("PULSE ARMOR", get_arena("arena_210")["tactical_summary"])
+        self.assertIn("PULSE PROTECTION", get_arena("arena_104")["tactical_summary"])
+
+    def test_pass2_fixes(self) -> None:
+        from unittest.mock import patch
+        from backend.arena import ARENA_LIST, validate_arena_catalog
+        from backend.main import api_check_save
+        from backend.optimizer import _generate_weapon_loadouts
+        from backend.save_parser import infer_mission_progress
+        from backend.upgrades import compute_shop_upgrades
+        from fastapi import HTTPException
+
+        # 1. save_parser: UnlockChapter prevents false Ch.4 escalation, and NG+ beats NG by cycle rank
+        mp_ngp = infer_mission_progress({}, {6010: 1, 2025: 1}, {})
+        self.assertEqual(mp_ngp["detection_mode"], "save_flags")
+        from backend.missions import MISSION_CATALOG
+        self.assertEqual(MISSION_CATALOG[mp_ngp["recommended_mission_id"]]["ng_cycle"], "NG+")
+
+        ch2_inv = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
+        ch2_inv["rightArm"].extend(["Vvc-760PR", "DF-GA-08 HU-BEN"])
+        ch2_inv["legs"].append("EL-TL-10 FIRMEZA")
+        ch2_inv["fcs"].append("FC-008 TALBOT")
+        ch2_inv["booster"].append("ALULA/21E")
+        mp_ch2_open = infer_mission_progress({2050: 1, 2120: 0}, {}, ch2_inv)
+        self.assertEqual(mp_ch2_open["detection_mode"], "save_flags")
+        self.assertEqual(mp_ch2_open["recommended_mission_id"], "ch2_infiltrate_grid_086")
+
+        # 2. upgrades: both mission_id and arena_id returns error instead of raising
+        u_both = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], mission_id="ch1_illegal_entry", arena_id="arena_100")
+        self.assertTrue(u_both["error"])
+
+        # 3. upgrades: owned_swaps enforces can_fit_slot and survives a bad owned part
+        bad_own = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
+        bad_own["leftBack"].append("PB-033M ASHMEAD")
+        bad_own["rightBack"].append("SG-027 ZIMMERMAN")
+        bad_own["head"].append("NONEXISTENT_HEAD")
+        u_sw = compute_shop_upgrades(
+            bad_own,
+            os_tuning={"weapon_bay": False},
+            swap_style="no_swap",
+            current_build=DEMO_PRESETS["chapter1"]["equipped"],
+        )
+        for sw in u_sw["owned_swaps"]:
+            self.assertNotIn(sw["to_part"], ("PB-033M ASHMEAD", "SG-027 ZIMMERMAN"))
+
+        # 4. main.api_check_save rejects empty path and returns exists=False when no saves exist
+        with self.assertRaises(HTTPException) as ctx:
+            api_check_save("")
+        self.assertEqual(ctx.exception.status_code, 400)
+        with patch("backend.main.discover_save_files", return_value=[]):
+            self.assertEqual(api_check_save("C:\\missing\\AC60000.sl2"), {"exists": False, "mtime": None, "size": None})
+
+        # 5. optimizer: AURORA missile_kite not falsely pruned under VE-20B + P12SML
+        cands_au = {
+            "rightArm": ["RF-024 TURNER", "(NOTHING)"],
+            "leftArm": ["(NOTHING)"],
+            "rightBack": ["IA-C01W3: AURORA"],
+            "leftBack": ["IA-C01W3: AURORA"],
+            "head": ["VP-44D"], "core": ["VP-40S"], "arms": ["VP-46D"], "legs": ["VP-422"],
+            "booster": ["ALULA/21E"], "fcs": ["FCS-G2/P12SML"], "generator": ["VE-20B"], "expansion": ["PULSE ARMOR"],
+        }
+        w_au = _generate_weapon_loadouts(
+            cands_au, {"ap": 50, "speed": 50, "stagger": 50, "damage": 80, "en": 50, "stability": 50},
+            max_loadouts=4, preset_id="pve_auto", archetype_id="missile_kite", swap_style="no_swap",
+        )
+        self.assertIn(("RF-024 TURNER", "(NOTHING)", "IA-C01W3: AURORA", "IA-C01W3: AURORA"), w_au)
+
+        # 6. arena: curated entries match CharaInitParam expansion IDs (75000000 = ASSAULT ARMOR)
+        self.assertEqual(validate_arena_catalog(), [])
+        for aid in ("arena_101", "arena_109", "arena_114", "arena_126", "arena_200", "arena_211"):
+            a = next(x for x in ARENA_LIST if x["id"] == aid)
+            self.assertEqual(a["enemy_loadout"]["expansion"], "ASSAULT ARMOR", aid)
+        # Non-Unit name in weapon slot returns validation error instead of AttributeError
+        orig_lb = ARENA_LIST[0]["enemy_loadout"]["leftBack"]
+        try:
+            ARENA_LIST[0]["enemy_loadout"]["leftBack"] = "HD-011 MELANDER"
+            self.assertTrue(validate_arena_catalog())
+        finally:
+            ARENA_LIST[0]["enemy_loadout"]["leftBack"] = orig_lb
 
 
 if __name__ == "__main__":

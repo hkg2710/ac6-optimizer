@@ -99,6 +99,7 @@ def _weapon_bay_cycle(u: dict[str, Any]) -> tuple[float, float, str] | None:
         rf = float(u.get("RapidFire") or 1.0)
         if u["Name"] in SINGLE_BULLET_RAPID_FIRE_UNITS and bg > 1.0:
             rf = rf / bg
+        if u.get("Description") != "Laser Turret" and bg > 1.0:
             mag = mag / bg
         t_act = max(0.25, (max(1.0, mag) - 1.0) / max(0.1, rf))
         t_down = max(0.3, float(u.get("ReloadTime") or 1.5))
@@ -145,7 +146,7 @@ def _sim_bay_cached(ta: float, da: float, tb: float, db: float, t_swap: float, h
             t += t_act
             ready[cur] = t + t_down
             shots[cur] += 1
-            if max(t, ready[other]) + t_swap <= ready[cur]:
+            if max(t + t_swap, ready[other]) <= ready[cur]:
                 t += t_swap
                 swaps += 1
                 cur = other
@@ -153,7 +154,7 @@ def _sim_bay_cached(ta: float, da: float, tb: float, db: float, t_swap: float, h
                     waits += ready[cur] - t
                     t = ready[cur]
         else:
-            if max(t, ready[other]) + t_swap < ready[cur]:
+            if max(t + t_swap, ready[other]) < ready[cur]:
                 t += t_swap
                 swaps += 1
                 cur = other
@@ -315,13 +316,15 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
                 oh_delay = float(u.get("OverheatCoolingDelay") or cool_delay)
                 oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
                 mag_size = max(bullet_group, math.ceil(1000.0 / heat_per_shot) * bullet_group)
-                reload_time = oh_delay + 1000.0 / (cool * oh_scale)
+                cat_rto_line = float(u.get("ReloadTimeOverheat") or 0.0)
+                reload_time = cat_rto_line if cat_rto_line > 0.0 else (oh_delay + 1000.0 / (cool * oh_scale))
             elif heat <= 0.0:
                 # Orbits (ORBT, HUXLEY) omit ATKHeatBuildup in EquipParamWeapon; Chrightt verified 6 salvos per overheat cycle.
                 oh_delay = float(u.get("OverheatCoolingDelay") or cool_delay)
                 oh_scale = float(u.get("OverheatCoolingScale") or 1.0)
                 mag_size = ORBIT_SALVOS_PER_OVERHEAT * bullet_group
-                reload_time = oh_delay + 1000.0 / (cool * oh_scale)
+                cat_rto_line = float(u.get("ReloadTimeOverheat") or 0.0)
+                reload_time = cat_rto_line if cat_rto_line > 0.0 else (oh_delay + 1000.0 / (cool * oh_scale))
 
     dps = 0.0
     ips = 0.0
@@ -724,7 +727,8 @@ def normalize_os_tuning(raw: dict[str, Any] | None) -> dict[str, Any]:
         except (TypeError, ValueError, OverflowError):
             v = 0
         out[k] = max(0, min(max_lvl, v))
-    out["weapon_bay"] = bool(raw.get("weapon_bay", False))
+    wb = raw.get("weapon_bay", False)
+    out["weapon_bay"] = wb.strip().lower() in ("1", "true", "yes", "on") if isinstance(wb, str) else bool(wb)
     return out
 
 
@@ -858,7 +862,10 @@ def compute_ac_stats(
     booster = CATALOG.none_booster if is_tank else CATALOG.get("Booster", build.get("booster"))
     fcs = CATALOG.get("FCS", build.get("fcs"))
     gen = CATALOG.get("Generator", build.get("generator"))
-    exp = CATALOG.get("Expansion", build.get("expansion")) or CATALOG.none_expansion
+    exp_name = build.get("expansion")
+    if exp_name and exp_name != "(NOTHING)" and ("Expansion", exp_name) not in CATALOG.by_kind_name:
+        raise ValueError(f"Invalid expansion: {exp_name}")
+    exp = CATALOG.get("Expansion", exp_name) or CATALOG.none_expansion
     if not (fcs and gen) or (not is_tank and (not booster or booster.get("Name") == "(NOTHING)")):
         raise ValueError("Missing valid Inner part (Booster/FCS/Generator).")
 
@@ -1189,7 +1196,7 @@ def compute_ac_stats(
             aoe_count += 1
         if u.get("_is_low_ammo"):
             low_ammo_count += 1
-        if u.get("_has_good_charge") or (u_chg_direct > u_direct_dps * dmg_mult * dh_os_mult * 1.15) or (u_chg_acc > u_acc * 1.15):
+        if (u_chg_direct > u_direct_dps * dmg_mult * dh_os_mult * 1.15) or (u_chg_acc > u_acc * 1.15):
             good_charge_count += 1
         if u.get("_has_hard_stance"):
             hard_stance_count += 1

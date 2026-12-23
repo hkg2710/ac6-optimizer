@@ -139,6 +139,7 @@ const state = {
   upgradesDirty: true,
   optSeq: 0,
   upgradeSeq: 0,
+  saveSeq: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -215,6 +216,9 @@ function saveOsToStorage() {
 }
 
 function loadOsFromStorage() {
+  for (const k of Object.keys(OS_LABELS)) state.osTuning[k] = 0;
+  state.osTuning.weapon_bay = false;
+  state.osTuning.expansions = [];
   try {
     const raw = localStorage.getItem("ac6_opt_os");
     if (!raw) return;
@@ -235,12 +239,35 @@ function loadOsFromStorage() {
   } catch {}
 }
 
+function updatePartCountUi() {
+  if (!state.saveData) return;
+  const count = state.saveData.unique_parts_count || 0;
+  const badge = $("invCountBadge");
+  if (badge) badge.textContent = String(count);
+  const pill = $("saveStatus");
+  if (!pill) return;
+  if (state.saveData.is_demo) {
+    pill.textContent = `${state.saveData.source} • ${count} parts`;
+    pill.className = "status-pill warn";
+  } else {
+    const okTxt = state.saveData.md5_ok ? "MD5 OK" : "MD5 warning";
+    pill.textContent = `Save loaded (${count} parts • ${okTxt})`;
+    pill.className = "status-pill " + (state.saveData.md5_ok ? "ok" : "warn");
+  }
+}
+
 function syncManualExpansions() {
   if (!state.saveData || state.saveData.is_demo) return;
   const validExp = new Set((state.meta.catalog.Expansion || []).map((p) => p.name));
   const picked = (state.osTuning.expansions || []).filter((n) => validExp.has(n));
   state.saveData.owned.expansion = picked;
   if (state.saveData.owned_counts) state.saveData.owned_counts.expansion = picked.length;
+  const uniq = new Set();
+  for (const list of Object.values(state.saveData.owned)) {
+    for (const n of list || []) uniq.add(n);
+  }
+  state.saveData.unique_parts_count = uniq.size;
+  updatePartCountUi();
 }
 
 function getMissionMeta(missionId) {
@@ -343,6 +370,12 @@ function selectArena(arenaId, { mode = "manual", triggerOptimize = true } = {}) 
   if (a) {
     state.preset = a.preset_base;
     state.weights = { ...a.weights };
+  } else {
+    const p = (state.meta.presets || []).find((x) => x.id === state.preset) || state.meta.presets[0];
+    if (p) {
+      state.preset = p.id;
+      state.weights = { ...p.weights };
+    }
   }
   const sel = $("missionSelect");
   if (sel && state.targetMode === "arena") sel.value = state.arenaId || "";
@@ -390,6 +423,12 @@ function switchTargetMode(mode, { triggerOptimize = true } = {}) {
     if (a) {
       state.preset = a.preset_base;
       state.weights = { ...a.weights };
+    } else {
+      const p = (state.meta.presets || []).find((x) => x.id === state.preset) || state.meta.presets[0];
+      if (p) {
+        state.preset = p.id;
+        state.weights = { ...p.weights };
+      }
     }
     renderArenaDropdown();
     renderArenaStatus();
@@ -398,6 +437,12 @@ function switchTargetMode(mode, { triggerOptimize = true } = {}) {
     if (m) {
       state.preset = m.preset_base;
       state.weights = { ...m.weights };
+    } else {
+      const p = (state.meta.presets || []).find((x) => x.id === state.preset) || state.meta.presets[0];
+      if (p) {
+        state.preset = p.id;
+        state.weights = { ...p.weights };
+      }
     }
     renderMissionDropdown();
     renderMissionStatus();
@@ -684,7 +729,7 @@ function pruneInvalidLocks() {
 function getSlotOptions(slot) {
   if (!state.saveData) return [];
   const owned = new Set(state.saveData.owned[slot] || []);
-  if (state.osTuning.weapon_bay) {
+  if (state.osTuning.weapon_bay && state.swapStyle !== "no_swap") {
     if (slot === "rightBack") (state.saveData.owned.rightArm || []).forEach((n) => owned.add(n));
     if (slot === "leftBack") (state.saveData.owned.leftArm || []).forEach((n) => owned.add(n));
   }
@@ -818,18 +863,7 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     renderLegTypes();
   }
 
-  const pill = $("saveStatus");
-  const count = data.unique_parts_count || 0;
-  if (data.is_demo) {
-    pill.textContent = `${data.source} • ${count} parts`;
-    pill.className = "status-pill warn";
-  } else {
-    const okTxt = data.md5_ok ? "MD5 OK" : "MD5 warning";
-    pill.textContent = `Save loaded (${count} parts • ${okTxt})`;
-    pill.className = "status-pill " + (data.md5_ok ? "ok" : "warn");
-  }
-
-  $("invCountBadge").textContent = String(count);
+  updatePartCountUi();
   $("osMessage").textContent = data.os_message || "";
   if (data.os_status === "empty") {
     // Reset in-memory view only so peeking at a fresh save does not wipe stored endgame OS settings
@@ -868,10 +902,16 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
     if (recId && getMissionMeta(recId)) {
       if (state.targetMode === "campaign") selectMission(recId, { mode: "auto", triggerOptimize: false });
       else state.missionId = recId;
+    } else {
+      if (state.targetMode === "campaign") selectMission(null, { mode: "auto", triggerOptimize: false });
+      else state.missionId = null;
     }
     if (recArenaId && getArenaMeta(recArenaId)) {
       if (state.targetMode === "arena") selectArena(recArenaId, { mode: "auto", triggerOptimize: false });
       else state.arenaId = recArenaId;
+    } else {
+      if (state.targetMode === "arena") selectArena(null, { mode: "auto", triggerOptimize: false });
+      else state.arenaId = null;
     }
     if (state.targetMode === "arena") {
       renderArenaDropdown();
@@ -880,15 +920,23 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
       renderMissionStatus();
     }
   } else if (state.targetMode === "arena") {
-    if (state.arenaSelectionMode === "auto" && recArenaId && getArenaMeta(recArenaId)) {
+    if (state.arenaSelectionMode === "auto" && !state.customWeightsModified && recArenaId && getArenaMeta(recArenaId)) {
       selectArena(recArenaId, { mode: "auto", triggerOptimize: false });
+    }
+    if (state.missionSelectionMode === "auto" && recId && getMissionMeta(recId)) {
+      state.missionId = recId;
     }
     renderArenaDropdown();
     renderArenaStatus();
-  } else if (state.missionSelectionMode === "auto" && recId && getMissionMeta(recId)) {
-    selectMission(recId, { mode: "auto", triggerOptimize: false });
   } else {
-    renderMissionStatus();
+    if (state.missionSelectionMode === "auto" && !state.customWeightsModified && recId && getMissionMeta(recId)) {
+      selectMission(recId, { mode: "auto", triggerOptimize: false });
+    } else {
+      renderMissionStatus();
+    }
+    if (state.arenaSelectionMode === "auto" && recArenaId && getArenaMeta(recArenaId)) {
+      state.arenaId = recArenaId;
+    }
   }
 
   if (isAutoWatch) showToast("Detected AC60000.sl2 update — re-optimized automatically!");
@@ -896,22 +944,28 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
 }
 
 async function loadLocalSave(path = null, isAutoWatch = false) {
+  const seq = ++state.saveSeq;
   try {
     const url = path ? `/api/saves/load?path=${encodeURIComponent(path)}` : "/api/saves/load";
     const data = await fetchJson(url);
+    if (seq !== state.saveSeq) return { ok: false, error: null, stale: true };
     $("demoSelect").value = "";
     applySaveData(data, { isAutoWatch });
     return { ok: true, error: null };
   } catch (err) {
+    if (seq !== state.saveSeq) return { ok: false, error: null, stale: true };
     return { ok: false, error: err.message || "Failed to load AC60000.sl2." };
   }
 }
 
 async function loadDemo(demoId) {
+  const seq = ++state.saveSeq;
   try {
     const data = await fetchJson(`/api/demo/${encodeURIComponent(demoId)}`);
+    if (seq !== state.saveSeq) return;
     applySaveData(data);
   } catch (err) {
+    if (seq !== state.saveSeq) return;
     showToast("Failed to load demo: " + err.message);
   }
 }
@@ -964,6 +1018,12 @@ async function runOptimize({ keepSelection = false } = {}) {
     }
   } catch (err) {
     if (seq !== state.optSeq) return;
+    state.upgradeSeq++;
+    state.upgradesDirty = true;
+    state.lastResults = null;
+    $("topBuildsList").innerHTML = "";
+    $("baselineAnalysis").classList.add("hidden");
+    $("compareSection").classList.add("hidden");
     $("optimizeError").textContent = "Optimization error: " + err.message;
     $("optimizeError").classList.remove("hidden");
   } finally {
@@ -1351,7 +1411,7 @@ function renderCompareDetail() {
   const rows = STAT_ROWS.map(([key, label, higherBetter, dec]) => {
     const newVal = st[key];
     const oldVal = baseStats ? baseStats[key] : null;
-    const deltaHtml = (oldVal !== null && oldVal !== undefined)
+    const deltaHtml = (oldVal !== null && oldVal !== undefined && newVal !== null && newVal !== undefined)
       ? fmtDeltaCell(newVal - oldVal, dec, higherBetter)
       : `<td class="num">—</td>`;
     return `
@@ -1611,12 +1671,14 @@ function setupTabs() {
 function startSaveWatcher() {
   let checking = false;
   setInterval(async () => {
-    if (document.hidden || checking || !$("watchSave").checked || !state.savePath) return;
+    const checkedPath = state.savePath;
+    if (document.hidden || checking || !$("watchSave").checked || !checkedPath) return;
     checking = true;
     try {
-      const info = await fetchJson(`/api/saves/check?path=${encodeURIComponent(state.savePath)}`);
+      const info = await fetchJson(`/api/saves/check?path=${encodeURIComponent(checkedPath)}`);
+      if (state.savePath !== checkedPath || !$("watchSave").checked) return;
       if (info.exists && (info.mtime !== state.saveMtime || info.size !== state.saveSize)) {
-        await loadLocalSave(state.savePath, true);
+        await loadLocalSave(checkedPath, true);
       }
     } catch {} finally {
       checking = false;
@@ -1678,6 +1740,8 @@ async function init() {
     swapSel.onchange = () => {
       state.swapStyle = VALID_SWAP_STYLES.has(swapSel.value) ? swapSel.value : "balanced";
       saveSwapStyleToStorage();
+      pruneInvalidLocks();
+      renderLockSelectors();
       state.upgradesDirty = true;
       runOptimize();
     };
@@ -1734,6 +1798,7 @@ async function init() {
   if ($("upgradeSortSelect")) $("upgradeSortSelect").onchange = () => loadUpgrades();
   $("btnAutoLoad").onclick = async () => {
     const res = await loadLocalSave();
+    if (res.stale) return;
     showToast(res.ok ? "Reloaded AC60000.sl2!" : (res.error || "Default AC60000.sl2 not found on this PC."), 4000);
   };
   $("btnClearLocks").onclick = () => {
@@ -1769,14 +1834,17 @@ async function init() {
   $("fileUpload").onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const seq = ++state.saveSeq;
     const fd = new FormData();
     fd.append("file", file);
     try {
       const data = await fetchJson("/api/saves/upload", { method: "POST", body: fd });
+      if (seq !== state.saveSeq) return;
       $("demoSelect").value = "";
       applySaveData(data);
       showToast(`Loaded ${file.name}!`);
     } catch (err) {
+      if (seq !== state.saveSeq) return;
       showToast("Failed to read save file: " + err.message, 4500);
     } finally {
       e.target.value = "";
@@ -1812,7 +1880,9 @@ if (typeof module !== "undefined" && module.exports) {
     applySlotLock,
     excludePart,
     getSlotOptions,
+    syncManualExpansions,
     switchTargetMode,
+    selectMission,
     selectArena,
     renderArenaDropdown,
     renderArenaBrief,

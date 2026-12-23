@@ -57,9 +57,23 @@ def compute_shop_upgrades(
     swap_style: str = "balanced",
 ) -> dict[str, Any]:
     """Compare best owned build against single-part purchases & full-catalog dream build."""
-    eff_preset, weights, mission = _resolve_mission_context(
-        preset_id, custom_weights, mission_id, use_mission_preset, arena_id=arena_id
-    )
+    try:
+        eff_preset, weights, mission = _resolve_mission_context(
+            preset_id, custom_weights, mission_id, use_mission_preset, arena_id=arena_id
+        )
+    except ValueError as exc:
+        return {
+            "owned_best": None,
+            "owned_swaps": [],
+            "single_upgrades": [],
+            "combo_upgrades": [],
+            "dream_build": None,
+            "mission": None,
+            "mission_warnings": [],
+            "arena": None,
+            "arena_warnings": [],
+            "error": str(exc),
+        }
     is_arena = bool(mission and mission.get("is_arena"))
     mission_summary = None if is_arena else (summarize_mission(mission) if mission else None)
     arena_summary = summarize_arena(mission) if is_arena else None
@@ -89,6 +103,7 @@ def compute_shop_upgrades(
     if not owned_res["builds"]:
         return {
             "owned_best": None,
+            "owned_swaps": [],
             "single_upgrades": [],
             "combo_upgrades": [],
             "dream_build": None,
@@ -113,11 +128,14 @@ def compute_shop_upgrades(
     except ValueError as exc:
         return {
             "owned_best": base,
+            "owned_swaps": [],
             "single_upgrades": [],
             "combo_upgrades": [],
             "dream_build": None,
             "mission": mission_summary,
             "mission_warnings": mission_warnings,
+            "arena": arena_summary,
+            "arena_warnings": arena_warnings,
             "error": str(exc),
         }
     upgrades_list: list[dict[str, Any]] = []
@@ -193,6 +211,8 @@ def compute_shop_upgrades(
                 if not st["valid"]:
                     continue
                 trial_arch = classify_archetype(st)
+                if archetype and trial_arch != archetype:
+                    continue
                 sc = score_build(st, weights, eff_preset, archetype_id=trial_arch, mission=mission, use_mission_preset=use_mission_preset)
                 sc += _required_weapon_bonus(trial, req_names)
                 if sc > best_sc:
@@ -303,6 +323,8 @@ def compute_shop_upgrades(
         if not st["valid"]:
             continue
         trial_arch = classify_archetype(st)
+        if archetype and trial_arch != archetype:
+            continue
         sc = score_build(st, weights, eff_preset, archetype_id=trial_arch, mission=mission, use_mission_preset=use_mission_preset)
         sc += _required_weapon_bonus(trial, req_names)
         delta = round(sc - base_score, 2)
@@ -411,6 +433,11 @@ def compute_shop_upgrades(
                     for cand in sorted(_owned_for_slot(owned, s, eff_bay)):
                         if cand == cur_part or cand in excluded_set:
                             continue
+                        if cand == "(NOTHING)" and s not in ("rightArm", "leftArm", "rightBack", "leftBack"):
+                            continue
+                        if s in ("rightArm", "leftArm", "rightBack", "leftBack") and cand != "(NOTHING)":
+                            if ("Unit", cand) not in CATALOG.by_kind_name or not CATALOG.can_fit_slot(CATALOG.get("Unit", cand), s, eff_bay):
+                                continue
                         if s == "rightBack" and cand != "(NOTHING)" and cand == current_build.get("rightArm"):
                             continue
                         if s == "leftBack" and cand != "(NOTHING)" and cand == current_build.get("leftArm"):
@@ -425,6 +452,7 @@ def compute_shop_upgrades(
                             continue
                         trial = dict(current_build)
                         trial[s] = None if cand == "(NOTHING)" else cand
+                        trial_list: list[dict[str, str | None]] = [trial]
                         if s == "legs":
                             cand_is_tank = CATALOG.get("Legs", cand).get("LegType") == "Tank"
                             locked_b = locked_clean.get("booster")
@@ -438,26 +466,34 @@ def compute_shop_upgrades(
                                 if locked_b:
                                     trial["booster"] = locked_b
                                 elif avail_boosters:
-                                    trial["booster"] = avail_boosters[0]
+                                    trial_list = [{**trial, "booster": b_name} for b_name in avail_boosters]
                                 else:
                                     continue
-                        t_st = compute_ac_stats(trial, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
-                        if not t_st.get("valid"):
-                            continue
-                        t_arch = classify_archetype(t_st)
-                        if archetype and t_arch != archetype:
-                            continue
-                        t_score = score_build(t_st, weights, eff_preset, archetype_id=t_arch, mission=mission, use_mission_preset=use_mission_preset)
-                        t_score += _required_weapon_bonus(trial, req_names)
-                        delta = t_score - cur_score
-                        if delta >= 1.0:
-                            owned_swaps.append({
-                                "slot": s,
-                                "from_part": cur_part or "(NOTHING)",
-                                "to_part": cand,
-                                "score_delta": round(delta, 2),
-                                "score": round(t_score, 2),
-                            })
+                        best_swap_score = -1e9
+                        for tr in trial_list:
+                            try:
+                                t_st = compute_ac_stats(tr, os_t, _pre_normalized_os=True, _skip_warnings=True, swap_style=swap_style)
+                            except ValueError:
+                                continue
+                            if not t_st.get("valid"):
+                                continue
+                            t_arch = classify_archetype(t_st)
+                            if archetype and t_arch != archetype:
+                                continue
+                            t_sc = score_build(t_st, weights, eff_preset, archetype_id=t_arch, mission=mission, use_mission_preset=use_mission_preset)
+                            t_sc += _required_weapon_bonus(tr, req_names)
+                            if t_sc > best_swap_score:
+                                best_swap_score = t_sc
+                        if best_swap_score > -1e8:
+                            delta = best_swap_score - cur_score
+                            if delta >= 1.0:
+                                owned_swaps.append({
+                                    "slot": s,
+                                    "from_part": cur_part or "(NOTHING)",
+                                    "to_part": cand,
+                                    "score_delta": round(delta, 2),
+                                    "score": round(best_swap_score, 2),
+                                })
                 owned_swaps.sort(key=lambda x: x["score_delta"], reverse=True)
                 owned_swaps = owned_swaps[:5]
         except ValueError:

@@ -306,7 +306,7 @@ def score_build(
         elif chg_eff < 1500:
             adj -= 0.02
     if stats.get("hasBurn"):
-        sh_b_now = float(((mission or {}).get("score_profile") or {}).get("shield_break_bonus", 0.0))
+        sh_b_now = float(((mission or {}).get("score_profile") or {}).get("shield_break_bonus", 0.0)) if use_mission_preset else 0.0
         adj += 0.025 if (preset_id == "pve_shield" or sh_b_now >= 0.08) else 0.015
     if stats.get("goodChargeCount", 0) >= 1 and stats.get("bestChargeDirectDps", 0.0) >= 900.0:
         adj += min(0.03, 0.015 * stats["goodChargeCount"])
@@ -399,7 +399,7 @@ def score_build(
                 en_res = float(sp.get("enemy_en_resist", 0.0))
                 if en_res != 0.0:
                     # shortcut: applies a flat fight-wide EN adjustment; does not model weak-spot or phase-shield states.
-                    adj -= 0.25 * en_res * stats.get("enWeaponRatio", 0.0)
+                    adj -= 0.25 * en_res * stats.get("energyWeaponRatio", stats.get("enWeaponRatio", 0.0))
 
             if archetype_id:
                 pref_archs = mission.get("preferred_archetypes") or []
@@ -540,9 +540,10 @@ def _explain_build(
             if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
                 reasons.append("Strong vertical/hover mobility for aerial terrain")
             en_res = float(sp.get("enemy_en_resist", 0.0))
-            if en_res <= -0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+            en_ratio = stats.get("energyWeaponRatio", stats.get("enWeaponRatio", 0.0))
+            if en_res <= -0.15 and en_ratio >= 0.45:
                 reasons.append(f"Energy weapons exploit {boss_name}'s low EN defense")
-            elif en_res >= 0.15 and stats.get("enWeaponRatio", 0.0) >= 0.45:
+            elif en_res >= 0.15 and en_ratio >= 0.45:
                 reasons.append(f"Note: {boss_name} has higher EN resistance — mixing Kinetic/Explosive helps")
     elif stats["maxPAInterference"] >= 200 and preset_id == "pve_shield":
         reasons.append(f"Fast Pulse Shield break (PA Interference {stats['maxPAInterference']:.0f})")
@@ -554,7 +555,11 @@ def _explain_build(
         reasons.append(f"Coral Gen {build.get('generator')} + Core Supply Adj {stats['coreSupplyAdj']} for fast redline recovery")
 
     if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("armsMeleeSpec", 100) >= 125:
-        reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) + Booster {build.get('booster')} amplify melee strikes")
+        booster_name = build.get("booster")
+        if stats.get("legType") != "Tank" and booster_name and booster_name != "(NOTHING)":
+            reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) + Booster {booster_name} amplify melee strikes")
+        else:
+            reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) amplify melee strikes")
 
     if stats["accImpactPerSec"] >= 420 and stats["directDps"] >= 1900:
         reasons.append(f"Strong Stagger → Punish (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
@@ -690,6 +695,9 @@ def _unit_quick_score(
                 aoe_b = float(sp.get("aoe_bonus", 0.0))
                 if aoe_b > 0.0 and u.get("_has_aoe"):
                     score += 40.0 * (1.0 + aoe_b * 5.0)
+                en_res = float(sp.get("enemy_en_resist", 0.0))
+                if en_res != 0.0 and u.get("_atk_type") == "Energy":
+                    score -= 120.0 * en_res
     if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
         if u.get("_is_low_ammo"):
             score -= 65.0
@@ -796,7 +804,15 @@ def _resolve_mission_context(
         eff_preset = mission["preset_base"]
         base_w = dict(mission["weights"])
         if custom_weights:
-            base_w.update({k: v for k, v in custom_weights.items() if v is not None})
+            for k, v in custom_weights.items():
+                if v is None:
+                    continue
+                try:
+                    fv = float(v)
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(fv):
+                    base_w[k] = fv
         weights = resolve_weights(eff_preset, base_w)
     else:
         eff_preset = preset_id

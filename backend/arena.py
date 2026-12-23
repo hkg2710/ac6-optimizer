@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .stats import ALL_SLOTS, CATALOG
+from .stats import ALL_SLOTS, CATALOG, SLOT_TO_KIND
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 ARENA_PATH = DATA_DIR / "arena.json"
@@ -64,7 +64,6 @@ def validate_arena_catalog() -> list[str]:
     seen_ids: set[str] = set()
     seen_orders: set[int] = set()
     seen_raw_ids: set[int] = set()
-    valid_parts = {p["Name"] for items in CATALOG.by_kind.values() for p in items}
 
     for a in ARENA_LIST:
         aid = a.get("id", "<missing>")
@@ -96,8 +95,12 @@ def validate_arena_catalog() -> list[str]:
         if set(loadout.keys()) != set(ALL_SLOTS):
             errors.append(f"Invalid enemy_loadout keys on {aid}")
         for slot, pname in loadout.items():
-            if pname and pname != "(NOTHING)" and pname not in valid_parts:
-                errors.append(f"Unknown part '{pname}' in {aid}.{slot}")
+            if pname and pname != "(NOTHING)":
+                kind = SLOT_TO_KIND.get(slot)
+                if not kind or (kind, pname) not in CATALOG.by_kind_name:
+                    errors.append(f"Unknown part '{pname}' for kind '{kind}' in {aid}.{slot}")
+                elif kind == "Unit" and not CATALOG.can_fit_slot(CATALOG.get("Unit", pname), slot, weapon_bay=True):
+                    errors.append(f"Part '{pname}' cannot equip in {aid}.{slot}")
 
         sp = a.get("score_profile") or {}
         if sp.get("ammo_importance") != "none":

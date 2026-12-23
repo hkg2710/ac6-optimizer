@@ -17,23 +17,23 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.stats import ALL_SLOTS, CATALOG, compute_ac_stats  # noqa: E402
+from backend.stats import ALL_SLOTS, CATALOG, SLOT_TO_KIND, compute_ac_stats  # noqa: E402
 
 PARAM_DIR = ROOT / "param"
 XML_DIR = ROOT / "xml"
 DATA_DIR = ROOT / "data"
 OUT_PATH = DATA_DIR / "arena.json"
 
-# Verified against known vanilla Arena Core Expansions in CharaInitParam.param:
-#   75000000 -> PULSE ARMOR (30 fights incl. Freud 128, Rusty 120, Iguazu 110, Carla 118)
-#   75010000 -> ASSAULT ARMOR (5 fights: Volta 112, Snail 123, Michigan 127, Nightfall 208, HAL 826 210)
-#   75020000 -> PULSE PROTECTION (1 fight: V.VI Maeterlinck 104)
-#   75030000 -> TERMINAL ARMOR (1 fight: Nosaac 103)
+# Verified against param/EquipParamWeapon.param and param/BehaviorParam_PC.param:
+#   75000000 -> EXPANSION - ASSAULT ARMOR
+#   75010000 -> EXPANSION - PULSE ARMOR
+#   75020000 -> EXPANSION - PULSE PROTECTION
+#   75030000 -> EXPANSION - TERMINAL ARMOR
 EXPANSION_ID_MAP: dict[int, str | None] = {
     -1: None,
     0: None,
-    75000000: "PULSE ARMOR",
-    75010000: "ASSAULT ARMOR",
+    75000000: "ASSAULT ARMOR",
+    75010000: "PULSE ARMOR",
     75020000: "PULSE PROTECTION",
     75030000: "TERMINAL ARMOR",
 }
@@ -74,7 +74,7 @@ ARENA_METADATA: dict[int, tuple[str, str, str]] = {
     200: ("α-1", "51-001 K (ALLMIND)", "ANALYSIS α-1"),
     201: ("α-2", "51-011 AL (ALLMIND)", "TRAINER"),
     202: ("α-3", "51-012 AL (ALLMIND)", "TESTER"),
-    203: ("β-1", "51-002 K (ALLMIND)", "MIND ALPHA"),
+    203: ("β-1", "51-002 K (ALLMIND)", "MIND BETA"),
     204: ("β-2", "51-013 BE (ALLMIND)", "CORPORATION"),
     205: ("β-3", "51-014 BE (ALLMIND)", "RUBICONIAN"),
     206: ("γ-1", "51-003 K (ALLMIND)", "MIND GAMMA"),
@@ -101,7 +101,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "BST-G1/P10",
         "fcs": "FCS-G2/P05",
         "generator": "AG-J-098 JOSO",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     102: {  # G6 Red — HERMIT (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "RF-024 TURNER",
@@ -115,7 +115,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "BST-G2/P04",
         "fcs": "FCS-G2/P05",
         "generator": "DF-GN-02 LING-TAI",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     105: {  # Little Ziyi — YUE YU (CharaInitParam had BASHO+VIENTO placeholder)
         "rightArm": "DF-BA-06 XUAN-GE",
@@ -129,7 +129,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "BST-G2/P04",
         "fcs": "FCS-G2/P05",
         "generator": "DF-GN-06 MING-TANG",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     106: {  # V.VII Swinburne — GUIDANCE (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "VP-66LR",
@@ -143,7 +143,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "FCS-G2/P05",
         "generator": "VP-20C",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     108: {  # Ring Freddie — CANDLE RING (CharaInitParam had empty backs)
         "rightArm": "DF-BA-06 XUAN-GE",
@@ -157,13 +157,13 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": None,
         "fcs": "FC-006 ABBOT",
         "generator": "AG-E-013 YABA",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     109: {  # V.V Hawkins — RECONFIG (CharaInitParam leftArm=5006600 unmapped NPC ID)
         "rightArm": "VP-66EG",
         "leftArm": "VP-67EB",
-        "rightBack": "VP-61PS",
-        "leftBack": "BML-G3/P05ACT-02",
+        "rightBack": "BML-G3/P05ACT-02",
+        "leftBack": "VP-61PS",
         "head": "VP-44S",
         "core": "VP-40S",
         "arms": "VP-46S",
@@ -171,7 +171,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "FCS-G1/P01",
         "generator": "VP-20C",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     114: {  # Sulla — ENTANGLE (CharaInitParam only had JVLN ALPHA)
         "rightArm": "44-141 JVLN ALPHA",
@@ -185,7 +185,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "BUERZEL/21D",
         "fcs": "FCS-G2/P10SLT",
         "generator": "VP-20S",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     116: {  # Middle Flatwell — TSUBASA (CharaInitParam had VIENTO+empty backs placeholder)
         "rightArm": "MA-E-210 ETSUJIN",
@@ -199,7 +199,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "ALULA/21E",
         "fcs": "FC-006 ABBOT",
         "generator": "AG-E-013 YABA",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     117: {  # V.III O'Keeffe — BARREN FLOWER (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "MA-J-200 RANSETSU-RF",
@@ -213,7 +213,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "FC-008 TALBOT",
         "generator": "VP-20D",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     122: {  # G2 Nile — DEEP DOWN (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "LR-036 CURTIS",
@@ -227,7 +227,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "BST-G2/P04",
         "fcs": "FC-006 ABBOT",
         "generator": "DF-GN-06 MING-TANG",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     124: {  # Chartreuse — UMBER OX (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "DF-GA-08 HU-BEN",
@@ -255,7 +255,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "FC-006 ABBOT",
         "generator": "AG-T-005 HOKUSHI",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     126: {  # King — ASTER CROWN (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "LR-037 HARRIS",
@@ -269,7 +269,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "VE-21A",
         "generator": "VP-20D",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     200: {  # Analysis α-1 (CharaInitParam had EPHEMERA+VIENTO empty backs)
         "rightArm": "IA-C01W1: NEBULA",
@@ -283,7 +283,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "BUERZEL/21D",
         "fcs": "FCS-G2/P10SLT",
         "generator": "VP-20S",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     201: {  # Analysis α-2 — TRAINER (CharaInitParam all -1)
         "rightArm": "RF-024 TURNER",
@@ -325,7 +325,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "FC-008 TALBOT",
         "generator": "VP-20C",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     204: {  # Analysis β-2 — CORPORATION (CharaInitParam had ALBA+VIENTO placeholder)
         "rightArm": "VP-66LR",
@@ -339,7 +339,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "FLUEGEL/21Z",
         "fcs": "FC-008 TALBOT",
         "generator": "VP-20C",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
     205: {  # Analysis β-3 — RUBICONIAN (CharaInitParam duplicated Rummy 100)
         "rightArm": "DF-BA-06 XUAN-GE",
@@ -367,7 +367,7 @@ CURATED_LOADOUT_OVERRIDES: dict[int, dict[str, str | None]] = {
         "booster": "ALULA/21E",
         "fcs": "FC-008 TALBOT",
         "generator": "IB-C03G: NGI 000",
-        "expansion": "PULSE ARMOR",
+        "expansion": "ASSAULT ARMOR",
     },
 }
 
@@ -542,7 +542,7 @@ def _derive_profile(loadout: dict[str, str | None], st: dict[str, Any]) -> tuple
     notes: list[str] = [f"{st['legType']} opponent ({st['ap']} AP, {st['attitudeStability']} Stability), weakest vs {weakest}."]
     if has_shield:
         notes.append("Equips a shield — Pulse / high PA Interference weapons break guard quickly.")
-    elif has_pa:
+    if has_pa:
         notes.append(f"Runs {loadout.get('expansion')} — burst stagger punish before/after armor activation.")
     if "is_tank" in threats:
         notes.append("Heavy tank chassis — out-maneuver vertically and pressure ACS stagger.")
@@ -575,7 +575,6 @@ def build_arena_catalog() -> list[dict[str, Any]]:
 
     id_map = json.loads((DATA_DIR / "id_map.json").read_text(encoding="utf-8"))
     all_ids = {int(k): v for d in id_map.values() for k, v in d.items()}
-    valid_parts = {p["Name"] for items in CATALOG.by_kind.values() for p in items}
 
     entries: list[dict[str, Any]] = []
     order = 0
@@ -599,8 +598,12 @@ def build_arena_catalog() -> list[dict[str, Any]]:
         # Validate every slot against data/parts_data.json
         for slot in ALL_SLOTS:
             pname = loadout.get(slot)
-            if pname and pname != "(NOTHING)" and pname not in valid_parts:
-                raise ValueError(f"Arena {rid} slot {slot} references unknown part: {pname}")
+            if pname and pname != "(NOTHING)":
+                kind = SLOT_TO_KIND[slot]
+                if (kind, pname) not in CATALOG.by_kind_name:
+                    raise ValueError(f"Arena {rid} slot {slot} references invalid {kind} part: {pname}")
+                if kind == "Unit" and not CATALOG.can_fit_slot(CATALOG.get("Unit", pname), slot, weapon_bay=True):
+                    raise ValueError(f"Arena {rid} slot {slot} cannot legally equip part: {pname}")
 
         # Compute full stats even if an NPC AC slightly exceeds player patch-1.09 weight/EN limits
         st = compute_ac_stats(loadout, os_tuning=None)

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .arena import ARENA_LIST
 from .missions import MISSION_CATALOG, MISSIONS_LIST
-from .stats import ALL_SLOTS
+from .stats import ALL_SLOTS, CATALOG
 
 SL2_AES_KEY = bytes([
     0xB1, 0x56, 0x87, 0x9F, 0x13, 0x48, 0x97, 0x98,
@@ -445,10 +445,11 @@ def infer_arena_progress(cleared_arena_ids: list[int], is_demo: bool = False) ->
     }
 
 
-def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool]:
+def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, bool, int]:
     owned_all = {p for ps in owned.values() for p in ps}
-    # Starter weapons should not escalate chapter inference
-    starter_ignore = {"HI-32: BU-TT/A", "HC-2000 FINDER EYE", "RF-024 TURNER"}
+    # Starter / Chapter 1 training parts should not escalate chapter inference
+    starter_ignore = {"HI-32: BU-TT/A", "HC-2000 FINDER EYE", "RF-024 TURNER", "ALULA/21E"}
+    part_meta = {p["Name"]: p for items in CATALOG.by_kind.values() for p in items}
     part_earliest_ch: dict[str, int] = {}
     for m in MISSIONS_LIST:
         if m.get("ng_cycle") != "NG":
@@ -456,8 +457,11 @@ def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, boo
         for c in m.get("clue_parts") or []:
             if c in starter_ignore:
                 continue
-            if c not in part_earliest_ch or m["chapter"] < part_earliest_ch[c]:
-                part_earliest_ch[c] = m["chapter"]
+            pm = part_meta.get(c)
+            uch = pm.get("UnlockChapter") if pm else None
+            clue_ch = min(m["chapter"], uch) if isinstance(uch, int) else m["chapter"]
+            if c not in part_earliest_ch or clue_ch < part_earliest_ch[c]:
+                part_earliest_ch[c] = clue_ch
 
     highest_clue_ch = 0
     for part, ch in part_earliest_ch.items():
@@ -478,7 +482,7 @@ def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, boo
 
     has_clues = highest_clue_ch > 0
     inferred_ch = max(highest_clue_ch, count_ch) if has_clues else count_ch
-    return inferred_ch, has_clues
+    return inferred_ch, has_clues, highest_clue_ch
 
 
 def infer_mission_progress(
@@ -509,7 +513,7 @@ def infer_mission_progress(
             open_list.append(m)
             seen_open.add(m["id"])
 
-    inferred_ch, has_clues = _infer_chapter_from_inventory(owned)
+    inferred_ch, has_clues, highest_clue_ch = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
 
     # Use Tier 1 save_flags when flags match inventory chapter, or when NG+ / NG Ch.5 completion is present
@@ -517,15 +521,17 @@ def infer_mission_progress(
     max_open_ch = max((m["chapter"] for m in open_list), default=0)
     has_ngp_flags = any(m["ng_cycle"] != "NG" for m in cleared_list) or any(m["ng_cycle"] != "NG" for m in open_list)
     has_ng_ch5_cleared = any(m["ng_cycle"] == "NG" and m["chapter"] == 5 for m in cleared_list)
-    open_matches_inv = bool(open_list) and (inferred_ch <= max_open_ch or has_ngp_flags or has_ng_ch5_cleared)
+    clues_match_open = has_clues and highest_clue_ch <= max_open_ch
+    open_matches_inv = bool(open_list) and (inferred_ch <= max_open_ch or has_ngp_flags or has_ng_ch5_cleared or clues_match_open)
     cleared_matches_inv = bool(cleared_list) and not open_list and (inferred_ch <= max_cleared_ch or has_ngp_flags)
     if open_matches_inv or cleared_matches_inv:
-        open_sorted = sorted(open_list, key=lambda x: x["order"])
-        cleared_sorted = sorted(cleared_list, key=lambda x: x["order"])
+        cycle_rank = {"NG": 0, "NG+": 1, "NG++": 2}
+        open_sorted = sorted(open_list, key=lambda x: (-cycle_rank.get(x["ng_cycle"], 0), x["order"]))
+        cleared_sorted = sorted(cleared_list, key=lambda x: (cycle_rank.get(x["ng_cycle"], 0), x["order"]))
         if open_sorted:
             rec = open_sorted[0]
         else:
-            last_cleared = max(cleared_sorted, key=lambda m: m["order"])
+            last_cleared = cleared_sorted[-1]
             target_cycle = last_cleared["ng_cycle"]
             same_cycle_after = [
                 m for m in MISSIONS_LIST

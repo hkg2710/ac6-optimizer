@@ -474,3 +474,115 @@ test("swapStyle persists across auto-refresh and is sent in optimize payload", a
   await app.runOptimize();
   assert.equal(payloads.at(-1).swap_style, "no_swap");
 });
+
+test("audit fixes: no_swap locks, osTuning leak reset, selectArena(null) weights, auto-watch custom weights, expansion count, missing rec IDs", async () => {
+  const { elements, store } = setupGlobals();
+  const app = require("../static/app.js");
+  app.state.meta = {
+    presets: [
+      { id: "pve_auto", label: "Auto", description: "", weights: { ap: 60, speed: 65, stagger: 85, damage: 90, en: 70, stability: 60 } },
+      { id: "pve_boss", label: "Boss", description: "", weights: { ap: 40, speed: 75, stagger: 95, damage: 95, en: 65, stability: 50 } },
+    ],
+    archetypes: [],
+    swap_styles: [{ id: "no_swap", label: "No Swap" }, { id: "balanced", label: "Balanced" }],
+    leg_types: ["Bipedal", "Tetrapod"],
+    catalog: { Expansion: [{ name: "PULSE ARMOR" }, { name: "ASSAULT ARMOR" }] },
+    missions: [{ id: "m1", order: 1, chapter: 1, code: "M1", name: "M1", ng_cycle: "NG", preset_base: "pve_auto", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+    arena: [{ id: "a1", order: 1, category: "records", rank_label: "29/F", pilot_name: "P", ac_name: "A", preset_base: "pve_boss", weights: { ap: 10, speed: 20, stagger: 30, damage: 40, en: 50, stability: 60 }, enemy_loadout: {}, enemy_stats: {}, threat_flags: [], tactical_summary: "" }],
+  };
+  app.state.legTypes = new Set(["Bipedal", "Tetrapod"]);
+  app.state.preset = "pve_auto";
+  app.state.weights = { ...app.state.meta.presets[0].weights };
+  app.state.legMeta = new Map([["LG-011", "Bipedal"]]);
+  app.state.unitMeleeDesc = new Map();
+  app.state.targetMode = "campaign";
+  global.fetch = async () => ({ ok: true, json: async () => ({ builds: [] }) });
+
+  // 1. osTuning does not leak from parsed save into demo when localStorage is empty
+  store.clear();
+  app.applySaveData({
+    source: "real.sl2",
+    is_demo: false,
+    md5_ok: true,
+    owned: { rightArm: ["ZIM"], leftArm: [], rightBack: [], leftBack: [], head: [], core: [], arms: [], legs: ["LG-011"], booster: ["P04"], fcs: [], generator: [], expansion: [] },
+    owned_counts: {},
+    unique_parts_count: 3,
+    os_status: "parsed",
+    os_tuning: { kinetic: 5, weapon_bay: true, expansions: ["ASSAULT ARMOR"] },
+    mission_progress: { recommended_mission_id: "m1" },
+    arena_progress: { recommended_arena_id: "a1" },
+  });
+  assert.equal(app.state.osTuning.kinetic, 5);
+  assert.equal(app.state.osTuning.weapon_bay, true);
+
+  // 2. no_swap hides arm weapons on back slots
+  app.state.swapStyle = "no_swap";
+  assert.equal(app.getSlotOptions("rightBack").includes("ZIM"), false);
+  app.state.swapStyle = "balanced";
+  assert.equal(app.getSlotOptions("rightBack").includes("ZIM"), true);
+
+  // 3. syncManualExpansions updates unique_parts_count and #invCountBadge
+  app.state.osTuning.expansions = ["PULSE ARMOR"];
+  app.syncManualExpansions();
+  assert.equal(app.state.saveData.unique_parts_count, 4);
+  assert.equal(elements.get("invCountBadge").textContent, "4");
+
+  // 4. Switching to Demo with empty localStorage resets osTuning to defaults
+  app.applySaveData({
+    source: "Demo",
+    is_demo: true,
+    md5_ok: true,
+    owned: { rightArm: ["ZIM"], leftArm: [], rightBack: [], leftBack: [], head: [], core: [], arms: [], legs: ["LG-011"], booster: ["P04"], fcs: [], generator: [], expansion: ["PULSE ARMOR"] },
+    owned_counts: {},
+    unique_parts_count: 4,
+    os_status: "demo",
+    mission_progress: null,
+    arena_progress: null,
+  });
+  assert.equal(app.state.osTuning.kinetic, 0);
+  assert.equal(app.state.osTuning.weapon_bay, false);
+  assert.deepEqual(app.state.osTuning.expansions, []);
+  // 5. Missing recommended IDs clear stale missionId / arenaId
+  assert.equal(app.state.missionId, null);
+  assert.equal(app.state.arenaId, null);
+
+  // 6. selectArena(null) resets weights back to preset_base defaults
+  app.selectArena("a1", { triggerOptimize: false });
+  assert.equal(app.state.weights.ap, 10);
+  app.selectArena(null, { triggerOptimize: false });
+  assert.equal(app.state.weights.ap, 40);
+
+  // 7. Auto-watch preserves customWeightsModified edits
+  app.selectMission("m1", { mode: "auto", triggerOptimize: false });
+  app.state.customWeightsModified = true;
+  app.state.weights.ap = 95;
+  app.applySaveData({
+    source: "real.sl2",
+    is_demo: false,
+    md5_ok: true,
+    owned: { rightArm: [], leftArm: [], rightBack: [], leftBack: [], head: [], core: [], arms: [], legs: ["LG-011"], booster: ["P04"], fcs: [], generator: [], expansion: [] },
+    owned_counts: {},
+    unique_parts_count: 2,
+    os_status: "demo",
+    mission_progress: { recommended_mission_id: "m1" },
+    arena_progress: { recommended_arena_id: "a1" },
+  }, { isAutoWatch: true });
+  assert.equal(app.state.weights.ap, 95);
+  assert.equal(app.state.customWeightsModified, true);
+
+  // 8. switchTargetMode to target-less mode resets weights back to preset defaults
+  app.state.missionId = null;
+  app.state.arenaId = "a1";
+  app.state.targetMode = "arena";
+  app.state.weights.ap = 10;
+  app.state.preset = "pve_boss";
+  app.switchTargetMode("campaign", { triggerOptimize: false });
+  assert.equal(app.state.weights.ap, 40);
+
+  // 9. runOptimize network error clears stale lastResults
+  app.state.lastResults = { builds: [{ rank: 1, build: {} }] };
+  global.fetch = async () => { throw new Error("boom"); };
+  await app.runOptimize();
+  assert.equal(app.state.lastResults, null);
+  assert.equal(app.state.upgradesDirty, true);
+});

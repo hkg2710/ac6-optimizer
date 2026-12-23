@@ -114,7 +114,7 @@
       "booster": "BST-G1/P10",
       "fcs": "FCS-G2/P05",
       "generator": "AG-J-098 JOSO",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11760,
@@ -128,14 +128,12 @@
       "effectiveAPKinetic": 14627,
       "effectiveAPEnergy": 12824,
       "effectiveAPExplosive": 16221,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
-    "threat_flags": [
-      "has_pulse_armor"
-    ],
+    "threat_flags": [],
     "preset_base": "pve_boss",
     "weights": {
       "ap": 55,
@@ -153,7 +151,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -168,7 +166,7 @@
         "explosive": -0.114
       }
     },
-    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy."
   },
   {
     "id": "arena_102",
@@ -199,7 +197,7 @@
       "booster": "BST-G2/P04",
       "fcs": "FCS-G2/P05",
       "generator": "DF-GN-02 LING-TAI",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11250,
@@ -213,14 +211,12 @@
       "effectiveAPKinetic": 14554,
       "effectiveAPEnergy": 12570,
       "effectiveAPExplosive": 13958,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
-    "threat_flags": [
-      "has_pulse_armor"
-    ],
+    "threat_flags": [],
     "preset_base": "pve_boss",
     "weights": {
       "ap": 55,
@@ -238,7 +234,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -253,7 +249,7 @@
         "explosive": -0.019
       }
     },
-    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy."
   },
   {
     "id": "arena_103",
@@ -427,7 +423,7 @@
         "explosive": 0.067
       }
     },
-    "tactical_summary": "Bipedal opponent (9700 AP, 1739 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Bipedal opponent (9700 AP, 1739 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE PROTECTION — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
   },
   {
     "id": "arena_105",
@@ -458,7 +454,7 @@
       "booster": "BST-G2/P04",
       "fcs": "FCS-G2/P05",
       "generator": "DF-GN-06 MING-TANG",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11760,
@@ -472,14 +468,12 @@
       "effectiveAPKinetic": 14627,
       "effectiveAPEnergy": 12824,
       "effectiveAPExplosive": 16221,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
-    "threat_flags": [
-      "has_pulse_armor"
-    ],
+    "threat_flags": [],
     "preset_base": "pve_boss",
     "weights": {
       "ap": 55,
@@ -497,7 +491,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -512,7 +506,7 @@
         "explosive": -0.114
       }
     },
-    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy."
   },
   {
     "id": "arena_106",
@@ -543,7 +537,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FCS-G2/P05",
       "generator": "VP-20C",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 10340,
@@ -557,14 +551,13 @@
       "effectiveAPKinetic": 12610,
       "effectiveAPEnergy": 13587,
       "effectiveAPExplosive": 11605,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "mid",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_shield",
-      "has_pulse_armor"
+      "has_shield"
     ],
     "preset_base": "pve_shield",
     "weights": {
@@ -629,7 +622,7 @@
       "booster": "BST-G2/P04",
       "fcs": "FCS-G2/P12SML",
       "generator": "DF-GN-02 LING-TAI",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 12430,
@@ -643,14 +636,13 @@
       "effectiveAPKinetic": 16889,
       "effectiveAPEnergy": 14922,
       "effectiveAPExplosive": 17556,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "missile",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
       "has_shield",
-      "has_pulse_armor",
       "is_tetra",
       "is_aerial",
       "is_missile_kite"
@@ -718,7 +710,7 @@
       "booster": null,
       "fcs": "FC-006 ABBOT",
       "generator": "AG-E-013 YABA",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 10400,
@@ -732,13 +724,12 @@
       "effectiveAPKinetic": 11492,
       "effectiveAPEnergy": 10867,
       "effectiveAPExplosive": 10722,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_tank"
     ],
     "preset_base": "pve_boss",
@@ -758,7 +749,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -773,7 +764,7 @@
         "explosive": 0.028
       }
     },
-    "tactical_summary": "Tank opponent (10400 AP, 1683 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (10400 AP, 1683 Stability), weakest vs Explosive. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
   },
   {
     "id": "arena_109",
@@ -795,8 +786,8 @@
     "enemy_loadout": {
       "rightArm": "VP-66EG",
       "leftArm": "VP-67EB",
-      "rightBack": "VP-61PS",
-      "leftBack": "BML-G3/P05ACT-02",
+      "rightBack": "BML-G3/P05ACT-02",
+      "leftBack": "VP-61PS",
       "head": "VP-44S",
       "core": "VP-40S",
       "arms": "VP-46S",
@@ -804,7 +795,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FCS-G1/P01",
       "generator": "VP-20C",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 10340,
@@ -818,14 +809,13 @@
       "effectiveAPKinetic": 12610,
       "effectiveAPEnergy": 13587,
       "effectiveAPExplosive": 11605,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "close",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
       "has_shield",
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range"
     ],
@@ -892,7 +882,7 @@
       "booster": "BST-G2/P04",
       "fcs": "FCS-G1/P01",
       "generator": "DF-GN-02 LING-TAI",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11250,
@@ -906,14 +896,13 @@
       "effectiveAPKinetic": 14554,
       "effectiveAPEnergy": 12570,
       "effectiveAPExplosive": 13958,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "close",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
       "has_shield",
-      "has_pulse_armor",
       "is_close_range"
     ],
     "preset_base": "pve_shield",
@@ -979,7 +968,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11200,
@@ -993,13 +982,12 @@
       "effectiveAPKinetic": 14602,
       "effectiveAPEnergy": 15797,
       "effectiveAPExplosive": 14359,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range"
     ],
@@ -1020,7 +1008,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -1035,7 +1023,7 @@
         "explosive": 0.038
       }
     },
-    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_112",
@@ -1066,7 +1054,7 @@
       "booster": null,
       "fcs": "FCS-G1/P01",
       "generator": "DF-GN-02 LING-TAI",
-      "expansion": "ASSAULT ARMOR"
+      "expansion": "PULSE ARMOR"
     },
     "enemy_stats": {
       "ap": 16240,
@@ -1080,12 +1068,13 @@
       "effectiveAPKinetic": 23708,
       "effectiveAPEnergy": 19426,
       "effectiveAPExplosive": 23605,
-      "expansion": "ASSAULT ARMOR",
+      "expansion": "PULSE ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
+      "has_pulse_armor",
       "is_tank"
     ],
     "preset_base": "pve_boss",
@@ -1105,7 +1094,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.0,
+      "shield_break_bonus": 0.06,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -1120,7 +1109,7 @@
         "explosive": -0.061
       }
     },
-    "tactical_summary": "Tank opponent (16240 AP, 2396 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (16240 AP, 2396 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
   },
   {
     "id": "arena_113",
@@ -1151,7 +1140,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FCS-G1/P01",
       "generator": "DF-GN-02 LING-TAI",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 9760,
@@ -1165,13 +1154,12 @@
       "effectiveAPKinetic": 11336,
       "effectiveAPEnergy": 12725,
       "effectiveAPExplosive": 11309,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_tetra",
       "is_aerial"
     ],
@@ -1192,13 +1180,13 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
-        "kinetic": 0.24,
-        "energy": 0.33,
-        "explosive": 0.43
+        "kinetic": 0.25,
+        "energy": 0.34,
+        "explosive": 0.41
       },
       "enemy_en_resist": 0.079,
       "enemy_defense_weakness": {
@@ -1207,7 +1195,7 @@
         "explosive": 0.041
       }
     },
-    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
   },
   {
     "id": "arena_114",
@@ -1238,7 +1226,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 10360,
@@ -1252,13 +1240,12 @@
       "effectiveAPKinetic": 12681,
       "effectiveAPEnergy": 13614,
       "effectiveAPExplosive": 13031,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_aerial"
     ],
     "preset_base": "pve_boss",
@@ -1278,13 +1265,13 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
         "kinetic": 0.0,
-        "energy": 0.3,
-        "explosive": 0.7
+        "energy": 0.31,
+        "explosive": 0.69
       },
       "enemy_en_resist": 0.039,
       "enemy_defense_weakness": {
@@ -1293,7 +1280,7 @@
         "explosive": 0.006
       }
     },
-    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
   },
   {
     "id": "arena_115",
@@ -1324,7 +1311,7 @@
       "booster": null,
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 16790,
@@ -1338,13 +1325,12 @@
       "effectiveAPKinetic": 26566,
       "effectiveAPEnergy": 20728,
       "effectiveAPExplosive": 23917,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_tank"
     ],
     "preset_base": "pve_boss",
@@ -1364,7 +1350,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -1379,7 +1365,7 @@
         "explosive": -0.008
       }
     },
-    "tactical_summary": "Tank opponent (16790 AP, 2410 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (16790 AP, 2410 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
   },
   {
     "id": "arena_116",
@@ -1410,7 +1396,7 @@
       "booster": "ALULA/21E",
       "fcs": "FC-006 ABBOT",
       "generator": "AG-E-013 YABA",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 8900,
@@ -1424,13 +1410,12 @@
       "effectiveAPKinetic": 9653,
       "effectiveAPEnergy": 8882,
       "effectiveAPExplosive": 8777,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "missile",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_aerial",
       "is_missile_kite"
     ],
@@ -1451,7 +1436,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
@@ -1466,7 +1451,7 @@
         "explosive": 0.036
       }
     },
-    "tactical_summary": "Bipedal opponent (8900 AP, 1578 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy missile pressure — prioritize speed/EN regen to close distance."
+    "tactical_summary": "Bipedal opponent (8900 AP, 1578 Stability), weakest vs Explosive. Heavy missile pressure — prioritize speed/EN regen to close distance."
   },
   {
     "id": "arena_117",
@@ -1497,7 +1482,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FC-008 TALBOT",
       "generator": "VP-20D",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 9760,
@@ -1511,13 +1496,12 @@
       "effectiveAPKinetic": 11336,
       "effectiveAPEnergy": 12725,
       "effectiveAPExplosive": 11309,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_tetra",
       "is_aerial",
       "is_energy_heavy"
@@ -1539,13 +1523,13 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
-        "kinetic": 0.31,
+        "kinetic": 0.3,
         "energy": 0.55,
-        "explosive": 0.14
+        "explosive": 0.15
       },
       "enemy_en_resist": 0.079,
       "enemy_defense_weakness": {
@@ -1554,7 +1538,7 @@
         "explosive": 0.041
       }
     },
-    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
   },
   {
     "id": "arena_118",
@@ -1585,7 +1569,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 12730,
@@ -1599,13 +1583,12 @@
       "effectiveAPKinetic": 17980,
       "effectiveAPEnergy": 19057,
       "effectiveAPExplosive": 17415,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "missile",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_missile_kite"
     ],
     "preset_base": "pve_boss",
@@ -1625,7 +1608,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.06,
       "defense_bias": {
@@ -1640,7 +1623,7 @@
         "explosive": 0.041
       }
     },
-    "tactical_summary": "Bipedal opponent (12730 AP, 2056 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy missile pressure — prioritize speed/EN regen to close distance."
+    "tactical_summary": "Bipedal opponent (12730 AP, 2056 Stability), weakest vs Explosive. Heavy missile pressure — prioritize speed/EN regen to close distance."
   },
   {
     "id": "arena_119",
@@ -1671,7 +1654,7 @@
       "booster": null,
       "fcs": "VE-21B",
       "generator": "DF-GN-06 MING-TANG",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11200,
@@ -1685,14 +1668,13 @@
       "effectiveAPKinetic": 13709,
       "effectiveAPEnergy": 12161,
       "effectiveAPExplosive": 12684,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "close",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
       "has_shield",
-      "has_pulse_armor",
       "is_tank",
       "is_close_range"
     ],
@@ -1718,8 +1700,8 @@
       "tank_penalty": 0.0,
       "defense_bias": {
         "kinetic": 0.34,
-        "energy": 0.38,
-        "explosive": 0.28
+        "energy": 0.39,
+        "explosive": 0.27
       },
       "enemy_en_resist": -0.054,
       "enemy_defense_weakness": {
@@ -1759,7 +1741,7 @@
       "booster": "ALULA/21E",
       "fcs": "FC-006 ABBOT",
       "generator": "AG-E-013 YABA",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 8540,
@@ -1773,17 +1755,15 @@
       "effectiveAPKinetic": 8549,
       "effectiveAPEnergy": 9056,
       "effectiveAPExplosive": 8340,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_aerial",
       "is_melee_rush",
-      "is_close_range",
-      "is_energy_heavy"
+      "is_close_range"
     ],
     "preset_base": "pve_boss",
     "weights": {
@@ -1802,7 +1782,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
@@ -1817,7 +1797,7 @@
         "explosive": 0.036
       }
     },
-    "tactical_summary": "Bipedal opponent (8540 AP, 1491 Stability), weakest vs Explosive. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (8540 AP, 1491 Stability), weakest vs Explosive. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_121",
@@ -1848,7 +1828,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 12320,
@@ -1862,13 +1842,12 @@
       "effectiveAPKinetic": 16900,
       "effectiveAPEnergy": 13858,
       "effectiveAPExplosive": 17064,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range"
     ],
@@ -1889,7 +1868,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -1904,7 +1883,7 @@
         "explosive": -0.07
       }
     },
-    "tactical_summary": "Bipedal opponent (12320 AP, 1913 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (12320 AP, 1913 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_122",
@@ -1935,7 +1914,7 @@
       "booster": "BST-G2/P04",
       "fcs": "FC-006 ABBOT",
       "generator": "DF-GN-06 MING-TANG",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 12540,
@@ -1949,14 +1928,12 @@
       "effectiveAPKinetic": 17914,
       "effectiveAPEnergy": 15616,
       "effectiveAPExplosive": 16946,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
-    "threat_flags": [
-      "has_pulse_armor"
-    ],
+    "threat_flags": [],
     "preset_base": "pve_boss",
     "weights": {
       "ap": 55,
@@ -1974,7 +1951,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -1989,7 +1966,7 @@
         "explosive": -0.007
       }
     },
-    "tactical_summary": "Bipedal opponent (12540 AP, 1868 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (12540 AP, 1868 Stability), weakest vs Energy."
   },
   {
     "id": "arena_123",
@@ -2020,7 +1997,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "ASSAULT ARMOR"
+      "expansion": "PULSE ARMOR"
     },
     "enemy_stats": {
       "ap": 13940,
@@ -2034,12 +2011,13 @@
       "effectiveAPKinetic": 19044,
       "effectiveAPEnergy": 22268,
       "effectiveAPExplosive": 19361,
-      "expansion": "ASSAULT ARMOR",
+      "expansion": "PULSE ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
+      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range"
     ],
@@ -2060,7 +2038,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.0,
+      "shield_break_bonus": 0.06,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -2075,7 +2053,7 @@
         "explosive": 0.043
       }
     },
-    "tactical_summary": "Bipedal opponent (13940 AP, 1921 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (13940 AP, 1921 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_124",
@@ -2191,7 +2169,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FC-006 ABBOT",
       "generator": "AG-T-005 HOKUSHI",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11760,
@@ -2205,13 +2183,12 @@
       "effectiveAPKinetic": 14627,
       "effectiveAPEnergy": 12824,
       "effectiveAPExplosive": 16221,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range"
     ],
@@ -2232,7 +2209,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -2247,7 +2224,7 @@
         "explosive": -0.114
       }
     },
-    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_126",
@@ -2278,7 +2255,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "VE-21A",
       "generator": "VP-20D",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 12950,
@@ -2292,14 +2269,13 @@
       "effectiveAPKinetic": 17244,
       "effectiveAPEnergy": 16667,
       "effectiveAPExplosive": 16624,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "mid",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
-      "has_shield",
-      "has_pulse_armor"
+      "has_shield"
     ],
     "preset_base": "pve_shield",
     "weights": {
@@ -2364,7 +2340,7 @@
       "booster": "BST-G2/P04",
       "fcs": "FCS-G1/P01",
       "generator": "DF-GN-02 LING-TAI",
-      "expansion": "ASSAULT ARMOR"
+      "expansion": "PULSE ARMOR"
     },
     "enemy_stats": {
       "ap": 12670,
@@ -2378,12 +2354,13 @@
       "effectiveAPKinetic": 17476,
       "effectiveAPEnergy": 14976,
       "effectiveAPExplosive": 16759,
-      "expansion": "ASSAULT ARMOR",
+      "expansion": "PULSE ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
+      "has_pulse_armor",
       "is_tetra",
       "is_aerial",
       "is_close_range"
@@ -2405,7 +2382,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.0,
+      "shield_break_bonus": 0.06,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
@@ -2420,7 +2397,7 @@
         "explosive": -0.022
       }
     },
-    "tactical_summary": "Tetrapod opponent (12670 AP, 2356 Stability), weakest vs Energy. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (12670 AP, 2356 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
   },
   {
     "id": "arena_128",
@@ -2451,7 +2428,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "VE-21A",
       "generator": "VE-20A",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 10710,
@@ -2465,14 +2442,13 @@
       "effectiveAPKinetic": 13388,
       "effectiveAPEnergy": 13321,
       "effectiveAPExplosive": 12425,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "close",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
       "has_shield",
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range",
       "is_energy_heavy"
@@ -2540,7 +2516,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 9880,
@@ -2554,13 +2530,12 @@
       "effectiveAPKinetic": 9990,
       "effectiveAPEnergy": 12138,
       "effectiveAPExplosive": 11542,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range",
       "is_energy_heavy"
@@ -2582,7 +2557,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -2597,7 +2572,7 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_201",
@@ -2686,7 +2661,7 @@
         "explosive": -0.019
       }
     },
-    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_202",
@@ -2781,7 +2756,7 @@
     "rank_number": 4,
     "rank_label": "β-1",
     "pilot_name": "51-002 K (ALLMIND)",
-    "ac_name": "MIND ALPHA",
+    "ac_name": "MIND BETA",
     "mission_param_id": 9412,
     "first_reward_cash": 80000,
     "rematch_reward_cash": 40000,
@@ -2802,7 +2777,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FC-008 TALBOT",
       "generator": "VP-20C",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 10360,
@@ -2816,13 +2791,12 @@
       "effectiveAPKinetic": 12681,
       "effectiveAPEnergy": 13614,
       "effectiveAPExplosive": 13031,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_aerial",
       "is_melee_rush",
       "is_close_range",
@@ -2845,7 +2819,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
@@ -2860,7 +2834,7 @@
         "explosive": 0.006
       }
     },
-    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_204",
@@ -2891,7 +2865,7 @@
       "booster": "FLUEGEL/21Z",
       "fcs": "FC-008 TALBOT",
       "generator": "VP-20C",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11140,
@@ -2905,13 +2879,12 @@
       "effectiveAPKinetic": 14173,
       "effectiveAPEnergy": 13873,
       "effectiveAPExplosive": 14619,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_tetra",
       "is_aerial",
       "is_energy_heavy"
@@ -2933,13 +2906,13 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
-        "kinetic": 0.29,
+        "kinetic": 0.28,
         "energy": 0.57,
-        "explosive": 0.14
+        "explosive": 0.15
       },
       "enemy_en_resist": -0.025,
       "enemy_defense_weakness": {
@@ -2948,7 +2921,7 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Tetrapod opponent (11140 AP, 2336 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (11140 AP, 2336 Stability), weakest vs Energy. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
   },
   {
     "id": "arena_205",
@@ -3064,7 +3037,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 11200,
@@ -3078,14 +3051,13 @@
       "effectiveAPKinetic": 14602,
       "effectiveAPEnergy": 15797,
       "effectiveAPExplosive": 14359,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "close",
       "weakestDefense": "Explosive"
     },
     "threat_flags": [
       "has_shield",
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range",
       "is_energy_heavy"
@@ -3153,7 +3125,7 @@
       "booster": "BUERZEL/21D",
       "fcs": "FCS-G2/P10SLT",
       "generator": "VP-20S",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 9880,
@@ -3167,13 +3139,12 @@
       "effectiveAPKinetic": 9990,
       "effectiveAPEnergy": 12138,
       "effectiveAPExplosive": 11542,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_energy_heavy"
     ],
     "preset_base": "pve_boss",
@@ -3193,7 +3164,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -3208,7 +3179,7 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic."
   },
   {
     "id": "arena_208",
@@ -3239,7 +3210,7 @@
       "booster": "BST-G1/P10",
       "fcs": "VE-21A",
       "generator": "VE-20B",
-      "expansion": "ASSAULT ARMOR"
+      "expansion": "PULSE ARMOR"
     },
     "enemy_stats": {
       "ap": 9190,
@@ -3253,12 +3224,13 @@
       "effectiveAPKinetic": 10211,
       "effectiveAPEnergy": 9766,
       "effectiveAPExplosive": 10222,
-      "expansion": "ASSAULT ARMOR",
+      "expansion": "PULSE ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "mid",
       "weakestDefense": "Energy"
     },
     "threat_flags": [
+      "has_pulse_armor",
       "is_energy_heavy"
     ],
     "preset_base": "pve_boss",
@@ -3278,7 +3250,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.0,
+      "shield_break_bonus": 0.06,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -3293,7 +3265,7 @@
         "explosive": -0.015
       }
     },
-    "tactical_summary": "Bipedal opponent (9190 AP, 1678 Stability), weakest vs Energy."
+    "tactical_summary": "Bipedal opponent (9190 AP, 1678 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
   },
   {
     "id": "arena_209",
@@ -3324,7 +3296,7 @@
       "booster": "ALULA/21E",
       "fcs": "FC-006 ABBOT",
       "generator": "AG-E-013 YABA",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 9050,
@@ -3338,13 +3310,12 @@
       "effectiveAPKinetic": 9648,
       "effectiveAPEnergy": 9648,
       "effectiveAPExplosive": 9648,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_aerial",
       "is_melee_rush",
       "is_close_range",
@@ -3367,7 +3338,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
       "tank_penalty": 0.06,
       "defense_bias": {
@@ -3382,7 +3353,7 @@
         "explosive": 0.0
       }
     },
-    "tactical_summary": "Bipedal opponent (9050 AP, 1662 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (9050 AP, 1662 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_210",
@@ -3413,7 +3384,7 @@
       "booster": "IB-C03B: NGI 001",
       "fcs": "VE-21B",
       "generator": "IB-C03G: NGI 000",
-      "expansion": "ASSAULT ARMOR"
+      "expansion": "PULSE ARMOR"
     },
     "enemy_stats": {
       "ap": 11130,
@@ -3427,13 +3398,14 @@
       "effectiveAPKinetic": 13982,
       "effectiveAPEnergy": 15437,
       "effectiveAPExplosive": 14455,
-      "expansion": "ASSAULT ARMOR",
+      "expansion": "PULSE ARMOR",
       "shieldCount": 1,
       "primaryRangeBand": "close",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
       "has_shield",
+      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range"
     ],
@@ -3469,7 +3441,7 @@
         "explosive": 0.012
       }
     },
-    "tactical_summary": "Bipedal opponent (11130 AP, 1761 Stability), weakest vs Kinetic. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11130 AP, 1761 Stability), weakest vs Kinetic. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
   },
   {
     "id": "arena_211",
@@ -3500,7 +3472,7 @@
       "booster": "ALULA/21E",
       "fcs": "FC-008 TALBOT",
       "generator": "IB-C03G: NGI 000",
-      "expansion": "PULSE ARMOR"
+      "expansion": "ASSAULT ARMOR"
     },
     "enemy_stats": {
       "ap": 9880,
@@ -3514,13 +3486,12 @@
       "effectiveAPKinetic": 9990,
       "effectiveAPEnergy": 12138,
       "effectiveAPExplosive": 11542,
-      "expansion": "PULSE ARMOR",
+      "expansion": "ASSAULT ARMOR",
       "shieldCount": 0,
       "primaryRangeBand": "close",
       "weakestDefense": "Kinetic"
     },
     "threat_flags": [
-      "has_pulse_armor",
       "is_melee_rush",
       "is_close_range",
       "is_energy_heavy"
@@ -3542,7 +3513,7 @@
     "score_profile": {
       "ammo_importance": "none",
       "aoe_bonus": 0.0,
-      "shield_break_bonus": 0.06,
+      "shield_break_bonus": 0.0,
       "vertical_bonus": 0.0,
       "tank_penalty": 0.0,
       "defense_bias": {
@@ -3557,6 +3528,6 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
   }
 ]
