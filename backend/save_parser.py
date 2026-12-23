@@ -7,9 +7,7 @@ import json
 import os
 import struct
 from pathlib import Path
-from typing import Any
-
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from typing import Any, Callable
 
 from .arena import ARENA_LIST
 from .missions import MISSION_CATALOG, MISSIONS_LIST
@@ -174,11 +172,15 @@ def _decrypt_entry(raw: bytes) -> bytes:
     ct = raw[IV_SIZE:]
     if len(ct) % 16 != 0:
         raise ValueError("Invalid encrypted payload size (not a multiple of 16 bytes).")
+    try:
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    except ImportError as exc:
+        raise RuntimeError("cryptography is required when decrypt_fn is not provided.") from exc
     dec = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).decryptor()
     return dec.update(ct) + dec.finalize()
 
 
-def _extract_user_data0(buf: bytes) -> tuple[bytes, bool]:
+def _extract_user_data0(buf: bytes, decrypt_fn: Callable[[bytes], bytes] | None = None) -> tuple[bytes, bool]:
     """Read BND4 container and decrypt USER_DATA000 (read-only)."""
     if buf[:4] != b"BND4":
         raise ValueError("Not a valid AC6 save file (missing BND4 header).")
@@ -193,7 +195,9 @@ def _extract_user_data0(buf: bytes) -> tuple[bytes, bool]:
     if size <= 0 or data_off < 0x60 or data_off + size > len(buf):
         raise ValueError("USER_DATA000 offset/size exceeds file bounds.")
     raw = buf[data_off : data_off + size]
-    pt = _decrypt_entry(raw)
+    pt = decrypt_fn(raw) if decrypt_fn is not None else _decrypt_entry(raw)
+    if len(pt) < CHECKSUM_TAIL + 16:
+        raise ValueError("Decrypted USER_DATA payload is too short or corrupted.")
 
     checksum_end = len(pt) - CHECKSUM_TAIL
     expected_md5 = pt[checksum_end : checksum_end + 16]
@@ -233,16 +237,24 @@ def _unit_slot_for_id(unit_id: int) -> str | None:
     }.get(prefix)
 
 
-def parse_save_bytes(buf: bytes, source_label: str = "uploaded.sl2") -> dict[str, Any]:
+def parse_save_bytes(
+    buf: bytes,
+    source_label: str = "uploaded.sl2",
+    decrypt_fn: Callable[[bytes], bytes] | None = None,
+) -> dict[str, Any]:
     """Parse an AC60000.sl2 byte buffer without modifying anything."""
     try:
-        return _parse_save_bytes_inner(buf, source_label=source_label)
+        return _parse_save_bytes_inner(buf, source_label=source_label, decrypt_fn=decrypt_fn)
     except struct.error as exc:
         raise ValueError("Corrupted or malformed AC6 save data.") from exc
 
 
-def _parse_save_bytes_inner(buf: bytes, source_label: str = "uploaded.sl2") -> dict[str, Any]:
-    pt, md5_ok = _extract_user_data0(buf)
+def _parse_save_bytes_inner(
+    buf: bytes,
+    source_label: str = "uploaded.sl2",
+    decrypt_fn: Callable[[bytes], bytes] | None = None,
+) -> dict[str, Any]:
+    pt, md5_ok = _extract_user_data0(buf, decrypt_fn=decrypt_fn)
     gdm = _find_section(pt, "GameDataMan", start=4)
     if gdm is None:
         raise ValueError("GameDataMan section not found in USER_DATA000.")

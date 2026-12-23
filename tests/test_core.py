@@ -3389,5 +3389,100 @@ class TestAuditLoopFixes(unittest.TestCase):
             ARENA_LIST[0]["enemy_loadout"]["leftBack"] = orig_lb
 
 
+class TestStaticPagesSupport(unittest.TestCase):
+    def test_core_api_imports_without_cryptography(self) -> None:
+        import subprocess
+        import sys
+
+        code = (
+            "import sys\n"
+            "class BlockCrypto:\n"
+            "    def find_spec(self, fullname, path, target=None):\n"
+            "        if fullname == 'cryptography' or fullname.startswith('cryptography.'):\n"
+            "            raise ImportError('cryptography blocked for test')\n"
+            "        return None\n"
+            "sys.meta_path.insert(0, BlockCrypto())\n"
+            "from backend.core_api import make_meta_payload\n"
+            "meta = make_meta_payload(has_local_save=False, is_static_pages=True)\n"
+            "assert meta['is_static_pages'] is True\n"
+            "assert meta['has_local_save'] is False\n"
+            "print('OK')\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+        self.assertIn("OK", proc.stdout)
+
+    def test_save_parser_decrypt_fn_and_missing_crypto_error(self) -> None:
+        import hashlib
+        import subprocess
+        import sys
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.save_parser import CHECKSUM_TAIL, SL2_AES_KEY, _decrypt_entry
+
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        eq = bytearray(0x2E0)
+        struct.pack_into("<I", eq, 0xF0, 10010100)
+        struct.pack_into("<I", eq, 0x134, 50000000)
+        struct.pack_into("<IIII", eq, 0x290, 0x08000001, 10010100, 1, 1)
+        gdm_payload = sec("EquipData", bytes(eq))
+        pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", gdm_payload))
+        pad = (-len(pt) - CHECKSUM_TAIL) % 16
+        pt.extend(b"\x00" * pad)
+        md5 = hashlib.md5(pt[4:]).digest()
+        pt.extend(md5 + b"\x00" * 0x0C)
+        iv = b"\x02" * 16
+        enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+        blob = iv + enc.update(bytes(pt)) + enc.finalize()
+        hdr = bytearray(0x60)
+        hdr[:4] = b"BND4"
+        struct.pack_into("<i", hdr, 0x0C, 1)
+        struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+        sl2_buf = bytes(hdr) + blob
+
+        expected = parse_save_bytes(sl2_buf, source_label="synth.sl2")
+        got = parse_save_bytes(sl2_buf, source_label="synth.sl2", decrypt_fn=_decrypt_entry)
+        self.assertTrue(got["md5_ok"])
+        self.assertEqual(got["owned"], expected["owned"])
+        self.assertEqual(got["equipped"], expected["equipped"])
+
+        # Without cryptography installed, calling _decrypt_entry must fail loudly
+        code = (
+            "import sys\n"
+            "class BlockCrypto:\n"
+            "    def find_spec(self, fullname, path, target=None):\n"
+            "        if fullname == 'cryptography' or fullname.startswith('cryptography.'):\n"
+            "            raise ImportError('cryptography blocked')\n"
+            "        return None\n"
+            "sys.meta_path.insert(0, BlockCrypto())\n"
+            "from backend.save_parser import _decrypt_entry\n"
+            "try:\n"
+            "    _decrypt_entry(b'\\x00' * 64)\n"
+            "except RuntimeError as e:\n"
+            "    assert 'cryptography' in str(e).lower() or 'decrypt_fn' in str(e).lower(), str(e)\n"
+            "    print('OK')\n"
+            "else:\n"
+            "    raise SystemExit('Expected RuntimeError')\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+        self.assertIn("OK", proc.stdout)
+
+    def test_core_api_validation_errors(self) -> None:
+        from backend.core_api import make_demo_payload, run_optimize_payload, run_upgrades_payload
+
+        with self.assertRaises(ValueError):
+            run_optimize_payload({"mission_id": "a", "arena_id": "b"})
+        with self.assertRaises(ValueError):
+            run_optimize_payload({"swap_style": "bad"})
+        with self.assertRaises(ValueError):
+            run_upgrades_payload({"owned": {}, "max_chapter": 9})
+        with self.assertRaises(ValueError):
+            run_upgrades_payload({"owned": {}, "sort_by": "bad"})
+        with self.assertRaises(KeyError):
+            make_demo_payload("nope")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
