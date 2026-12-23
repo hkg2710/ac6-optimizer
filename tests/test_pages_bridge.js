@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 
-const { decryptRawAesCbc } = require("../pages/py-worker.js");
+const { decryptRawAesCbc, decryptUserData0 } = require("../pages/py-worker.js");
 const { createApiBridge } = require("../pages/pyodide-bridge.js");
 
 const SL2_KEY = new Uint8Array([
@@ -38,8 +38,8 @@ function makeFakeWorker() {
   return worker;
 }
 
-test("decryptRawAesCbc matches Node raw AES-128-CBC (short and multi-block)", async () => {
-  for (const ptLen of [64, 4096]) {
+test("decryptRawAesCbc matches Node raw AES-128-CBC (min 48B, 64B, and multi-block)", async () => {
+  for (const ptLen of [48, 64, 4096]) {
     const iv = crypto.randomBytes(16);
     const pt = crypto.randomBytes(ptLen);
     const ct = encryptRaw(SL2_KEY, iv, pt);
@@ -48,6 +48,20 @@ test("decryptRawAesCbc matches Node raw AES-128-CBC (short and multi-block)", as
     const got = await decryptRawAesCbc(raw, SL2_KEY, crypto.webcrypto.subtle);
     assert.deepEqual(Buffer.from(got), pt, `Mismatch for ptLen=${ptLen}`);
   }
+});
+
+test("decryptUserData0 extracts and decrypts USER_DATA000 from BND4 container", async () => {
+  const iv = crypto.randomBytes(16);
+  const pt = crypto.randomBytes(80);
+  const ct = encryptRaw(SL2_KEY, iv, pt);
+  const blob = Buffer.concat([iv, ct]);
+  const hdr = Buffer.alloc(0x60);
+  hdr.write("BND4", 0, "ascii");
+  hdr.writeInt32LE(1, 0x0C);
+  hdr.writeBigInt64LE(BigInt(blob.length), 0x48);
+  hdr.writeUInt32LE(0x60, 0x50);
+  const got = await decryptUserData0(new Uint8Array(Buffer.concat([hdr, blob])), crypto.webcrypto.subtle);
+  assert.deepEqual(Buffer.from(got), pt);
 });
 
 test("decryptRawAesCbc rejects short and unaligned payloads", async () => {
@@ -138,5 +152,10 @@ test("createApiBridge maps local-only endpoints and enforces 100 MB upload limit
   const upRes = await bridgeFetch("/api/saves/upload", { method: "POST", body: fakeFd });
   assert.equal(upRes.status, 400);
   assert.match((await upRes.json()).detail, /100 MB/i);
+  assert.equal(worker.sent.length, 0);
+
+  const badFd = { get: (n) => (n === "file" ? "not-a-blob" : null) };
+  const badRes = await bridgeFetch("/api/saves/upload", { method: "POST", body: badFd });
+  assert.equal(badRes.status, 400);
   assert.equal(worker.sent.length, 0);
 });

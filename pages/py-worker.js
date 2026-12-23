@@ -76,6 +76,7 @@ async function decryptUserData0(buf, subtle) {
 }
 
 let pyodideReady = null;
+let pyodideInitError = null;
 let pyDispatch = null;
 
 async function initPyodideRuntime() {
@@ -145,7 +146,10 @@ _dispatch
 if (typeof self !== "undefined" && typeof module === "undefined") {
   pyodideReady = initPyodideRuntime()
     .then(() => self.postMessage({ type: "ready" }))
-    .catch((err) => self.postMessage({ type: "error", detail: String(err && err.message ? err.message : err) }));
+    .catch((err) => {
+      pyodideInitError = err instanceof Error ? err : new Error(String(err));
+      self.postMessage({ type: "error", detail: pyodideInitError.message });
+    });
 
   self.addEventListener("message", async (ev) => {
     const msg = ev.data || {};
@@ -153,6 +157,7 @@ if (typeof self !== "undefined" && typeof module === "undefined") {
     if (id === undefined) return;
     try {
       await pyodideReady;
+      if (pyodideInitError) throw pyodideInitError;
       let rawJson;
       if (action === "upload_save") {
         const bytes = payload && payload.bytes instanceof Uint8Array

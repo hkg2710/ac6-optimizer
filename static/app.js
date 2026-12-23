@@ -1868,9 +1868,12 @@ async function init() {
         }
       };
     } else {
+      const tip = "Auto-refresh requires Chrome/Edge (File System Access API). Use Upload .sl2 instead.";
       watchEl.checked = false;
       watchEl.disabled = true;
-      watchEl.title = "Auto-refresh requires Chrome/Edge (File System Access API). Use Upload .sl2 instead.";
+      watchEl.title = tip;
+      if (watchEl.parentElement) watchEl.parentElement.title = tip;
+      autoLoadBtn.textContent = "Pick .sl2";
       autoLoadBtn.title = "Select AC60000.sl2 from your computer";
       autoLoadBtn.onclick = () => $("fileUpload").click();
     }

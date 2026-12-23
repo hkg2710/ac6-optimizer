@@ -3508,6 +3508,18 @@ class TestStaticPagesSupport(unittest.TestCase):
                 self.assertTrue((dist / "py" / "data" / fname).is_file(), f"Missing data/{fname}")
             self.assertFalse((dist / "py" / "data" / "regulation.bin").exists())
 
+        # Ensure pages/py-worker.js allowlists stay in sync with scripts/build_pages.py
+        import re
+        worker_src = (Path(__file__).resolve().parent.parent / "pages" / "py-worker.js").read_text(encoding="utf-8")
+        for var_name, expected in (
+            ("RUNTIME_BACKEND_FILES", list(RUNTIME_BACKEND_FILES)),
+            ("RUNTIME_DATA_FILES", list(RUNTIME_DATA_FILES)),
+        ):
+            m = re.search(rf"const\s+{var_name}\s*=\s*\[(.*?)\];", worker_src, re.S)
+            self.assertIsNotNone(m, f"Missing {var_name} in pages/py-worker.js")
+            actual = re.findall(r'"([^"]+)"', m.group(1))
+            self.assertEqual(actual, expected, f"{var_name} mismatch between build_pages.py and py-worker.js")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

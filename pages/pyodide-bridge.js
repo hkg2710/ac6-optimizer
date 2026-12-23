@@ -103,7 +103,9 @@
         if (method === "POST" && pathname === "/api/saves/upload") {
           const fd = opts.body;
           const file = fd && typeof fd.get === "function" ? fd.get("file") : null;
-          if (!file) return jsonResponse({ detail: "No save file provided." }, 400);
+          if (!file || typeof file.arrayBuffer !== "function") {
+            return jsonResponse({ detail: "No save file provided." }, 400);
+          }
           if (file.size > MAX_UPLOAD_BYTES) return jsonResponse({ detail: "File too large (> 100 MB)." }, 400);
           const bytes = new Uint8Array(await file.arrayBuffer());
           const r = await callWorker("upload_save", { filename: file.name || "uploaded.sl2", bytes });
@@ -148,7 +150,12 @@
       onStatus: (msg, cls) => {
         const el = document.getElementById("saveStatus");
         if (!el) return;
-        if (el.textContent === "Loading..." || msg.startsWith("Loading") || msg.startsWith("Engine error")) {
+        if (
+          el.textContent === "Loading..." ||
+          el.textContent === "Loading Python engine..." ||
+          msg.startsWith("Loading") ||
+          msg.startsWith("Engine error")
+        ) {
           el.textContent = msg;
           el.className = cls === "warn" ? "status-pill warn" : "status-pill";
         }

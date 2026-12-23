@@ -670,6 +670,27 @@ test("static pages mode with showOpenFilePicker reloads on lastModified/size cha
   await app.checkWatchedSaveOnce();
   assert.equal(uploadCalls.length, 2);
   assert.equal(uploadCalls[1].lastModified, 2000);
+
+  // Size-only change triggers reload
+  fakeFile = { name: "AC60000.sl2", lastModified: 2000, size: 768 };
+  await app.checkWatchedSaveOnce();
+  assert.equal(uploadCalls.length, 3);
+  assert.equal(uploadCalls[2].size, 768);
+
+  // Concurrent checkWatchedSaveOnce calls do not overlap getFile()
+  let getFileCalls = 0;
+  let releaseGetFile = null;
+  fakeHandle.getFile = () => {
+    getFileCalls++;
+    return new Promise((r) => {
+      releaseGetFile = () => r({ name: "AC60000.sl2", lastModified: 2000, size: 768 });
+    });
+  };
+  const p1 = app.checkWatchedSaveOnce();
+  const p2 = app.checkWatchedSaveOnce();
+  assert.equal(getFileCalls, 1);
+  releaseGetFile();
+  await Promise.all([p1, p2]);
 });
 
 test("static pages mode without showOpenFilePicker disables watchSave cleanly", async () => {
@@ -710,9 +731,14 @@ test("static pages mode without showOpenFilePicker disables watchSave cleanly", 
 
   delete require.cache[require.resolve("../static/app.js")];
   const app = require("../static/app.js");
+  const watchLabel = makeMockElement("watchLabel");
+  elements.get("watchSave");
+  global.document.getElementById("watchSave").parentElement = watchLabel;
   await app.init();
   assert.equal(elements.get("watchSave").disabled, true);
   assert.equal(elements.get("watchSave").checked, false);
+  assert.match(watchLabel.title, /Chrome\/Edge/);
+  assert.equal(elements.get("btnAutoLoad").textContent, "Pick .sl2");
 
   let clicked = false;
   elements.get("fileUpload").click = () => { clicked = true; };
