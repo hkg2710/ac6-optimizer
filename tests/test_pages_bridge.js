@@ -1,0 +1,142 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+
+const { decryptRawAesCbc } = require("../pages/py-worker.js");
+const { createApiBridge } = require("../pages/pyodide-bridge.js");
+
+const SL2_KEY = new Uint8Array([
+  0xB1, 0x56, 0x87, 0x9F, 0x13, 0x48, 0x97, 0x98,
+  0x70, 0x05, 0xC4, 0x87, 0x00, 0xAE, 0xF8, 0x79,
+]);
+
+function encryptRaw(keyBytes, ivBytes, plaintextBytes) {
+  const cipher = crypto.createCipheriv("aes-128-cbc", keyBytes, ivBytes);
+  cipher.setAutoPadding(false);
+  return Buffer.concat([cipher.update(plaintextBytes), cipher.final()]);
+}
+
+function makeFakeWorker() {
+  const listeners = new Map();
+  const sent = [];
+  const worker = {
+    sent,
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    postMessage(msg) {
+      sent.push(msg);
+    },
+    emit(data) {
+      for (const fn of listeners.get("message") || []) fn({ data });
+    },
+    emitError(err) {
+      for (const fn of listeners.get("error") || []) fn(err);
+    },
+  };
+  return worker;
+}
+
+test("decryptRawAesCbc matches Node raw AES-128-CBC (short and multi-block)", async () => {
+  for (const ptLen of [64, 4096]) {
+    const iv = crypto.randomBytes(16);
+    const pt = crypto.randomBytes(ptLen);
+    const ct = encryptRaw(SL2_KEY, iv, pt);
+    const raw = new Uint8Array(Buffer.concat([iv, ct]));
+
+    const got = await decryptRawAesCbc(raw, SL2_KEY, crypto.webcrypto.subtle);
+    assert.deepEqual(Buffer.from(got), pt, `Mismatch for ptLen=${ptLen}`);
+  }
+});
+
+test("decryptRawAesCbc rejects short and unaligned payloads", async () => {
+  await assert.rejects(
+    () => decryptRawAesCbc(new Uint8Array(48), SL2_KEY, crypto.webcrypto.subtle),
+    /too short/i
+  );
+  await assert.rejects(
+    () => decryptRawAesCbc(new Uint8Array(16 + 65), SL2_KEY, crypto.webcrypto.subtle),
+    /multiple of 16/i
+  );
+});
+
+test("createApiBridge intercepts only same-origin /api/* and passes others through", async () => {
+  const worker = makeFakeWorker();
+  const passthroughCalls = [];
+  const origFetch = async (url) => {
+    passthroughCalls.push(String(url));
+    return new Response("external", { status: 200 });
+  };
+
+  const bridgeFetch = createApiBridge({
+    workerFactory: () => worker,
+    origFetch,
+    origin: "https://hkg2710.github.io",
+  });
+
+  await bridgeFetch("https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js");
+  await bridgeFetch("./py/data/parts_data.json");
+  assert.deepEqual(passthroughCalls, [
+    "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js",
+    "./py/data/parts_data.json",
+  ]);
+  assert.equal(worker.sent.length, 0);
+});
+
+test("createApiBridge queues /api/meta until worker sends ready", async () => {
+  const worker = makeFakeWorker();
+  const statuses = [];
+  const bridgeFetch = createApiBridge({
+    workerFactory: () => worker,
+    origFetch: async () => new Response("unexpected", { status: 500 }),
+    origin: "https://hkg2710.github.io",
+    onStatus: (msg, cls) => statuses.push({ msg, cls }),
+  });
+
+  const pending = bridgeFetch("/api/meta");
+  assert.equal(worker.sent.length, 0);
+  assert.ok(statuses.length >= 1);
+
+  worker.emit({ type: "ready" });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(worker.sent.length, 1);
+  assert.equal(worker.sent[0].action, "meta");
+
+  worker.emit({ id: worker.sent[0].id, ok: true, status: 200, data: { is_static_pages: true } });
+  const res = await pending;
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { is_static_pages: true });
+});
+
+test("createApiBridge maps local-only endpoints and enforces 100 MB upload limit", async () => {
+  const worker = makeFakeWorker();
+  const bridgeFetch = createApiBridge({
+    workerFactory: () => worker,
+    origFetch: async () => new Response("unexpected", { status: 500 }),
+    origin: "https://hkg2710.github.io",
+  });
+  worker.emit({ type: "ready" });
+
+  const loadRes = await bridgeFetch("/api/saves/load");
+  assert.equal(loadRes.status, 404);
+  const loadJson = await loadRes.json();
+  assert.match(loadJson.detail, /upload/i);
+
+  const checkRes = await bridgeFetch("/api/saves/check?path=C%3A%5CAC60000.sl2");
+  assert.equal(checkRes.status, 200);
+  assert.deepEqual(await checkRes.json(), { exists: false, mtime: null, size: null });
+
+  const fakeFd = {
+    get(name) {
+      if (name === "file") {
+        return { name: "huge.sl2", size: 100 * 1024 * 1024 + 1, arrayBuffer: async () => new ArrayBuffer(0) };
+      }
+      return null;
+    },
+  };
+  const upRes = await bridgeFetch("/api/saves/upload", { method: "POST", body: fakeFd });
+  assert.equal(upRes.status, 400);
+  assert.match((await upRes.json()).detail, /100 MB/i);
+  assert.equal(worker.sent.length, 0);
+});
