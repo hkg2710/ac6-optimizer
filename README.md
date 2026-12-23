@@ -1,20 +1,22 @@
 # AC6 Build Optimizer
 
-A local web app for **Armored Core VI: Fires of Rubicon** (PC Steam). It reads your `AC60000.sl2` save file in **read-only mode**, detects every part you own, recalculates AC stats using **patch 1.09** formulas, and recommends **Top 5 distinct PvE builds** (optionally tailored to your current mission) with a direct comparison against your equipped AC.
+A web app for **Armored Core VI: Fires of Rubicon** (PC Steam) — available both **online in your browser** via GitHub Pages (Pyodide WebAssembly, zero install) and as a **local desktop web app**. It reads your `AC60000.sl2` save file in **read-only mode**, detects every part you own, recalculates AC stats using **patch 1.09** formulas, and recommends **Top 5 distinct PvE builds** (tailored to your Campaign mission or Arena opponent) with a direct comparison against your equipped AC.
 
-> **EAC / Online Safety:** The app only decrypts `USER_DATA000` in memory to read owned parts, equipped build, and mission progression flags. **It never writes to or modifies your save file.**
+**Live Web App (GitHub Pages):** https://hkg2710.github.io/ac6-optimizer/
+
+> **EAC / Online Safety & Privacy:** The app only decrypts `USER_DATA000` in memory to read owned parts, equipped build, and progression flags. On GitHub Pages, everything runs **100% client-side in your browser** (via Pyodide + Web Crypto) — your `.sl2` file never leaves your computer. **It never writes to or modifies your save file.**
 
 ---
 
 ## Features
 
 - **Read-Only `AC60000.sl2` Save Parser**
-  - Scans the default Steam folder `%APPDATA%\ArmoredCore6\<SteamID>\AC60000.sl2`.
-  - Supports manual `.sl2` upload via browser and optional auto-watch to re-optimize when the game saves.
+  - **Browser (GitHub Pages):** Upload `.sl2` client-side via Pyodide + Web Crypto (`AES-128-CBC` + `MD5`, zero network upload). On Chrome/Edge, click **Watch .sl2** to auto-refresh via the File System Access API when the game saves (Firefox/Safari fall back to **Pick .sl2** / **Upload .sl2**).
+  - **Local (Windows):** Auto-scans `%APPDATA%\ArmoredCore6\<SteamID>\AC60000.sl2` and watches for changes automatically.
   - Decrypts `BND4` / AES-128-CBC and verifies the MD5 checksum; tracks Right/Left hand ownership separately (`R-Arm`, `L-Arm`, `R-Back`, `L-Back`).
-  - Locked down for local use: binds to `127.0.0.1:8765`, no permissive CORS, and only allows reading auto-discovered paths inside the default AC6 Steam directory.
+  - Local server binds to `127.0.0.1:8765`, with no permissive CORS, and only reads auto-discovered paths inside the default AC6 Steam directory.
 - **Demo / Sandbox Mode**: Try the tool without a save file using 3 inventory presets: `Early Game (Chapter 1)`, `Mid Game (Chapter 3-4)`, and `Full 231 Parts`.
-- **Mission-Aware Build Advisor**: Covers 56 campaign missions (NG, NG+, and NG++) with exact `MissionParam` save IDs, base COAM rewards, S-Rank thresholds, 40/40 boss `enemy_en_resist` profiles (with weak-spot/phase caveat), and clickable recommended-archetype filter pills.
+- **Campaign & Arena Build Advisor**: Covers 56 campaign missions (NG, NG+, and NG++) with exact `MissionParam` save IDs, base COAM rewards, S-Rank thresholds, 40/40 boss `enemy_en_resist` profiles (with weak-spot/phase caveat), plus Arena opponent profiles and clickable recommended-archetype filter pills.
 - **Current Build Diagnosis**: Identifies your current archetype, synergy strengths, owned FCS parts, and common build pitfalls (75k–80k deadweight zone with exact kg delta, Firing Stance locks with Tetrapod hover caveat, `MissileLockCorrection` & `ChargeTime`/`FullChg*` scaling, `enChargeSupplyEff` trap, Coral defense-ignore & `Burn`/`Shock` status effects, 7-shield mechanics, booster `QBReloadIdealWeight` traps, Core/Head `SupplyAdj`/`Scan`/`SystemRecovery` traps, etc.).
 - **Direct-Fire Pairing & Top 5 Diversity**: Weights direct-fire guns above auto-locking missiles for FCS synergy, rewards akimbo handguns/shotguns/MGs, flags mismatched primary arm ranges, and diversifies Top 5 builds across both archetypes and weapon sets.
 - **5 PvE Presets**:
@@ -36,18 +38,23 @@ A local web app for **Armored Core VI: Fires of Rubicon** (PC Steam). It reads y
 
 ## Installation & Running
 
-### Requirements
+### Option A: Use Online (No Install)
+Open **https://hkg2710.github.io/ac6-optimizer/** directly in your browser. Wait a few seconds on the first visit for Pyodide (Python WebAssembly) to load and cache, then pick a Demo preset, click **Upload .sl2**, or use **Watch .sl2** (Chrome/Edge) for auto-refresh.
+
+### Option B: Run Locally (Adds Automatic `%APPDATA%` Save Scanning)
+
+#### Requirements
 - Windows for automatic Steam save detection (manual `.sl2` upload and Demo mode work cross-platform).
 - Python **3.10+** (tested on Python 3.12+ / 3.14).
 
-### Install Dependencies
+#### Install Dependencies
 ```bash
 git clone https://github.com/hkg2710/ac6-optimizer.git
 cd ac6-optimizer
 python -m pip install -r requirements.txt
 ```
 
-### Start the App
+#### Start the App
 - **Quick start (Windows):** double-click [`start.bat`](start.bat) (waits for port `8765` before opening your browser; if port `8765` is busy, run manually with a different `--port`).
 - **Manual:**
   ```bash
@@ -55,14 +62,25 @@ python -m pip install -r requirements.txt
   ```
   Then open `http://127.0.0.1:8765` in your browser.
 
+### Building the Static GitHub Pages Bundle
+```bash
+python scripts/build_pages.py
+```
+This outputs a self-contained static bundle to `dist/` (deployed automatically by `.github/workflows/pages.yml` on push to `main`).
+
 ---
 
 ## Project Structure
 
 ```text
 ac6-optimizer/
+├── .github/workflows/
+│   ├── pages.yml        # GitHub Pages build & deploy workflow
+│   └── test.yml         # CI unit tests & Playwright E2E smoke test
 ├── backend/
-│   ├── main.py          # FastAPI server, API routes, Demo/Sandbox presets
+│   ├── arena.py         # Arena opponent catalog loader and validation
+│   ├── core_api.py      # Stdlib-only API layer shared by FastAPI & Pyodide
+│   ├── main.py          # FastAPI local server & HTTP routes
 │   ├── missions.py      # Mission tactical catalog loader and validation
 │   ├── optimizer.py     # Beam search (weapons) + coordinate ascent (frame/inner)
 │   ├── save_parser.py   # Read-only AC60000.sl2 parser (BND4 + AES-128-CBC + MD5)
@@ -70,17 +88,26 @@ ac6-optimizer/
 │   ├── stats.py         # 231-part catalog & patch 1.09 AC stat/diagnosis formulas
 │   └── upgrades.py      # Single-slot/combo shop upgrades & Dream Build analysis
 ├── data/
+│   ├── arena.json       # Arena opponent profiles
 │   ├── id_map.json      # Internal part ID -> part name mapping (227/227 non-expansion parts)
 │   ├── missions.json    # 56-mission tactical profiles (NG / NG+ / NG++)
 │   └── parts_data.json  # Patch 1.09 stats for 231 parts
+├── pages/
+│   ├── py-worker.js     # Pyodide Web Worker + Web Crypto raw AES-128-CBC decryptor
+│   └── pyodide-bridge.js # Same-origin /api/* fetch interceptor for GitHub Pages
+├── scripts/
+│   ├── build_arena_data.py # Extracts arena.json from game regulation data
+│   └── build_pages.py   # Assembles static dist/ bundle for GitHub Pages
 ├── static/
 │   ├── app.js           # Client state, API calls, save auto-watch, build comparison UI
 │   ├── index.html       # Web UI layout
 │   └── style.css        # Dark-slate theme
 ├── tests/
 │   ├── test_app.js      # Node unit tests for UI helpers & state logic
-│   ├── test_core.py     # Unit & integration tests (formulas, optimizer, missions, SL2/OS parser, API)
-│   └── test_e2e_smoke.py # Headless Chromium Playwright E2E smoke test
+│   ├── test_core.py     # Unit & integration tests (formulas, optimizer, missions, arena, SL2/OS parser, API)
+│   ├── test_e2e_smoke.py # Headless Chromium Playwright E2E test (local FastAPI)
+│   ├── test_pages_bridge.js # Node tests for Web Crypto AES-CBC & /api fetch bridge
+│   └── test_pages_e2e.py # Headless Chromium Playwright E2E test (Pyodide Pages bundle)
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── requirements.txt
@@ -103,16 +130,17 @@ ac6-optimizer/
 ## Running Tests
 
 ```bash
-node --test tests/test_app.js
+node --test tests/test_app.js tests/test_pages_bridge.js
 python -m unittest tests/test_core.py -v
 ```
 
-Optional Playwright E2E smoke test (runs automatically as the `e2e` job in GitHub Actions):
+Optional Playwright E2E smoke tests (`test_e2e_smoke.py` runs automatically as the `e2e` job in GitHub Actions; `test_pages_e2e.py` loads Pyodide from jsDelivr to verify the built `dist/` bundle under `/ac6-optimizer/`):
 
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
 python tests/test_e2e_smoke.py
+python tests/test_pages_e2e.py
 ```
 
 The test suite covers patch 1.09 formulas, `MissileLockCorrection` & `ChargeTime`/`FullChg*` scaling, Tank/booster/shield/head/core diagnostics, `EN Shortfall`/`Overburdened`, `EnergyFirearmSpec` exclusions, `OsReinforce` auto-decoding & edge cases, synthetic encrypted `.sl2` / truncated `BND4` parsing, mission progression inference, mission catalog schema validation, `Weapon Bay` rules, lock/exclude handling, owned 1-part swaps, shop upgrade analysis, and API validation.
