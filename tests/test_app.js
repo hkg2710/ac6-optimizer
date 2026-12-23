@@ -719,3 +719,98 @@ test("static pages mode without showOpenFilePicker disables watchSave cleanly", 
   await elements.get("btnAutoLoad").onclick();
   assert.equal(clicked, true);
 });
+
+test("watch .sl2 commits saveHandle atomically and preserves previous handle on failure", async () => {
+  const { elements } = setupGlobals();
+  global.setInterval = () => 0;
+  global.setTimeout = () => 0;
+  global.clearTimeout = () => {};
+  const handleA = { id: "A", async getFile() { return { name: "A.sl2", lastModified: 100, size: 10 }; } };
+  const handleB = { id: "B", async getFile() { return { name: "bad.sl2", lastModified: 200, size: 20 }; } };
+  let picked = handleA;
+  let shouldFailUpload = false;
+  let resolveUpload = null;
+  global.window = { showOpenFilePicker: async () => [picked] };
+  global.FormData = class {
+    constructor() { this.map = new Map(); }
+    append(k, v) { this.map.set(k, v); }
+    get(k) { return this.map.get(k); }
+  };
+  global.fetch = async (url) => {
+    if (url === "/api/meta") {
+      return {
+        ok: true,
+        json: async () => ({
+          has_local_save: false,
+          is_static_pages: true,
+          presets: [{ id: "pve_auto", label: "Auto", description: "", weights: { ap: 50, speed: 50, stagger: 50, damage: 50, en: 50, stability: 50 } }],
+          archetypes: [],
+          leg_types: ["Bipedal"],
+          catalog: { Legs: [{ name: "LG-011 MELANDER", legType: "Bipedal" }], Expansion: [] },
+          chapters: [1],
+          missions: [],
+          demo_presets: [{ id: "chapter1", label: "Demo" }],
+        }),
+      };
+    }
+    if (url === "/api/demo/chapter1") {
+      return {
+        ok: true,
+        json: async () => ({
+          source: "Demo", is_demo: true, md5_ok: true, unique_parts_count: 1,
+          owned: { legs: ["LG-011 MELANDER"], expansion: [] }, equipped: null,
+          os_status: "demo", os_message: "", warnings: [],
+        }),
+      };
+    }
+    if (url === "/api/saves/upload") {
+      if (shouldFailUpload) {
+        return { ok: false, json: async () => ({ detail: "Invalid BND4 header." }) };
+      }
+      if (resolveUpload) {
+        return new Promise((r) => { resolveUpload = () => r({
+          ok: true,
+          json: async () => ({
+            source: "A.sl2", is_demo: false, md5_ok: true, unique_parts_count: 1,
+            owned: { legs: ["LG-011 MELANDER"], expansion: [] }, equipped: null,
+            os_status: "demo", os_message: "", warnings: [],
+          }),
+        }); });
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          source: "A.sl2", is_demo: false, md5_ok: true, unique_parts_count: 1,
+          owned: { legs: ["LG-011 MELANDER"], expansion: [] }, equipped: null,
+          os_status: "demo", os_message: "", warnings: [],
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ builds: [], error: "stub" }) };
+  };
+
+  delete require.cache[require.resolve("../static/app.js")];
+  const app = require("../static/app.js");
+  await app.init();
+
+  // In-flight pick must NOT assign saveHandle before upload resolves
+  resolveUpload = true;
+  const pickPromise = elements.get("btnAutoLoad").onclick();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(app.state.saveHandle, null);
+  assert.equal(typeof resolveUpload, "function");
+  resolveUpload();
+  resolveUpload = null;
+  await pickPromise;
+  assert.equal(app.state.saveHandle, handleA);
+  assert.equal(app.state.saveMtime, 100);
+  assert.equal(app.state.saveSize, 10);
+
+  // Picking a corrupted replacement file must preserve handleA and its metadata
+  picked = handleB;
+  shouldFailUpload = true;
+  await elements.get("btnAutoLoad").onclick();
+  assert.equal(app.state.saveHandle, handleA);
+  assert.equal(app.state.saveMtime, 100);
+  assert.equal(app.state.saveSize, 10);
+});

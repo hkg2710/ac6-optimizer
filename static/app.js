@@ -960,17 +960,17 @@ async function loadLocalSave(path = null, isAutoWatch = false) {
   }
 }
 
-async function parseUploadedFile(file, { isAutoWatch = false, keepHandle = false } = {}) {
+async function parseUploadedFile(file, { isAutoWatch = false, handle = null } = {}) {
   const seq = ++state.saveSeq;
   const fd = new FormData();
   fd.append("file", file);
   try {
     const data = await fetchJson("/api/saves/upload", { method: "POST", body: fd });
     if (seq !== state.saveSeq) return { ok: false, stale: true };
-    if (!keepHandle) state.saveHandle = null;
     $("demoSelect").value = "";
     applySaveData(data, { isAutoWatch });
-    if (keepHandle) {
+    state.saveHandle = handle;
+    if (handle) {
       state.saveMtime = file.lastModified ?? null;
       state.saveSize = file.size ?? null;
     }
@@ -1706,7 +1706,7 @@ async function checkWatchedSaveOnce() {
       const file = await checkedHandle.getFile();
       if (state.saveHandle !== checkedHandle || !watchEl.checked) return;
       if (file.lastModified !== state.saveMtime || file.size !== state.saveSize) {
-        await parseUploadedFile(file, { isAutoWatch: true, keepHandle: true });
+        await parseUploadedFile(file, { isAutoWatch: true, handle: checkedHandle });
       }
     } catch {} finally {
       watchingSave = false;
@@ -1861,11 +1861,7 @@ async function init() {
           });
           if (!handle) return;
           const file = await handle.getFile();
-          state.saveHandle = handle;
-          const res = await parseUploadedFile(file, { keepHandle: true });
-          if (!res.ok && !res.stale && state.saveHandle === handle) {
-            state.saveHandle = null;
-          }
+          await parseUploadedFile(file, { handle });
         } catch (err) {
           if (err && err.name === "AbortError") return;
           showToast("Failed to open save file: " + (err.message || err), 4500);
@@ -1919,7 +1915,7 @@ async function init() {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      await parseUploadedFile(file, { keepHandle: false });
+      await parseUploadedFile(file, { handle: null });
     } finally {
       e.target.value = "";
     }
