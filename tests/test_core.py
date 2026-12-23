@@ -3483,6 +3483,31 @@ class TestStaticPagesSupport(unittest.TestCase):
         with self.assertRaises(KeyError):
             make_demo_payload("nope")
 
+    def test_build_pages_bundle_layout(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from scripts.build_pages import RUNTIME_BACKEND_FILES, RUNTIME_DATA_FILES, build_pages
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = build_pages(Path(tmp) / "dist")
+            for rel in ("index.html", "style.css", "app.js", "pyodide-bridge.js", "py-worker.js", ".nojekyll"):
+                self.assertTrue((dist / rel).is_file(), f"Missing dist/{rel}")
+
+            html = (dist / "index.html").read_text(encoding="utf-8")
+            self.assertIn("./style.css", html)
+            self.assertNotIn("/static/", html)
+            bridge_idx = html.index("./pyodide-bridge.js")
+            app_idx = html.index("./app.js")
+            self.assertLess(bridge_idx, app_idx)
+
+            for fname in RUNTIME_BACKEND_FILES:
+                self.assertTrue((dist / "py" / "backend" / fname).is_file(), f"Missing backend/{fname}")
+            self.assertFalse((dist / "py" / "backend" / "main.py").exists())
+
+            for fname in RUNTIME_DATA_FILES:
+                self.assertTrue((dist / "py" / "data" / fname).is_file(), f"Missing data/{fname}")
+            self.assertFalse((dist / "py" / "data" / "regulation.bin").exists())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
