@@ -2917,7 +2917,7 @@ class TestArenaScoring(unittest.TestCase):
             "id": "synth_sh", "is_arena": True, "length": "duel", "threat_flags": ["has_shield"],
             "score_profile": {
                 "ammo_importance": "none", "aoe_bonus": 0.0, "shield_break_bonus": 0.14,
-                "defense_bias": {"kinetic": 0.34, "energy": 0.33, "explosive": 0.33},
+                "defense_bias": {},
                 "enemy_defense_weakness": {"kinetic": 0.2, "energy": -0.2, "explosive": 0.0},
             },
         }
@@ -3757,6 +3757,100 @@ class TestStaticPagesSupport(unittest.TestCase):
             )
             self.assertIsNone(res["error"])
             self.assertNotIn("WB-0010 DOUBLE TROUBLE", res["builds"][0]["build"].values(), f"{mid}: {res['builds'][0]['build']}")
+
+    def test_bay_tax_does_not_double_penalize_wait_frac_for_single_shot(self) -> None:
+        from backend.arena import get_arena
+        from backend.scoring import score_build
+
+        hawkins = get_arena("arena_109")
+        assert hawkins is not None
+        b1 = {
+            "rightArm": "HG-003 COQUILLETT", "leftArm": "Vvc-770LB",
+            "rightBack": "44-141 JVLN ALPHA", "leftBack": "HI-16: GU-Q1",
+            "head": "AH-J-124 BASHO", "core": "DF-BD-08 TIAN-QIANG",
+            "arms": "AR-012 MELANDER C3", "legs": "LG-011 MELANDER",
+            "fcs": "FC-006 ABBOT", "generator": "VP-20C",
+            "booster": "FLUEGEL/21Z", "expansion": "ASSAULT ARMOR",
+        }
+        b4 = {
+            "rightArm": "SG-027 ZIMMERMAN", "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "44-141 JVLN ALPHA", "leftBack": "HI-16: GU-Q1",
+            "head": "AH-J-124 BASHO", "core": "VP-40S",
+            "arms": "VP-46S", "legs": "LG-011 MELANDER",
+            "fcs": "FC-006 ABBOT", "generator": "VP-20C",
+            "booster": "FLUEGEL/21Z", "expansion": "ASSAULT ARMOR",
+        }
+        w = {"ap": 55, "speed": 72, "stagger": 85, "damage": 90, "en": 72, "stability": 60}
+        os_t = {"weapon_bay": True}
+        for style in ("casual", "balanced", "pro"):
+            sc1 = score_build(compute_ac_stats(b1, os_t, swap_style=style), w, "pve_shield", "pulse_breaker", hawkins, True)
+            sc4 = score_build(compute_ac_stats(b4, os_t, swap_style=style), w, "pve_shield", "pulse_breaker", hawkins, True)
+            self.assertGreater(sc4, sc1, f"style={style}: B4={sc4} should beat B1={sc1}")
+
+        # bayWaitFrac is already priced into u_arm/u_back duty cycle, so changing it alone must not double-penalize score
+        st_base = compute_ac_stats(b4, os_t, swap_style="balanced")
+        self.assertEqual(
+            score_build({**st_base, "bayWaitFrac": 0.0}, w, "pve_shield", "pulse_breaker", hawkins, True),
+            score_build({**st_base, "bayWaitFrac": 0.9}, w, "pve_shield", "pulse_breaker", hawkins, True),
+        )
+
+    def test_en_score_penalizes_tian_qiang_supply_and_booster_adj(self) -> None:
+        from backend.scoring import score_build
+
+        base = {
+            "rightArm": "HG-003 COQUILLETT", "leftArm": "Vvc-770LB",
+            "rightBack": "44-141 JVLN ALPHA", "leftBack": "HI-16: GU-Q1",
+            "head": "AH-J-124 BASHO", "legs": "LG-011 MELANDER",
+            "fcs": "FC-006 ABBOT", "generator": "VP-20C",
+            "booster": "FLUEGEL/21Z", "expansion": "ASSAULT ARMOR",
+        }
+        en_only = {"ap": 0, "speed": 0, "stagger": 0, "damage": 0, "en": 100, "stability": 0}
+        st_vp = compute_ac_stats({**base, "core": "VP-40S", "arms": "VP-46S"})
+        st_tq = compute_ac_stats({**base, "core": "DF-BD-08 TIAN-QIANG", "arms": "AR-012 MELANDER C3"})
+        # Compare identical stats differing only in B1/B4 EN metrics so en_only isolates s_en
+        shared = {
+            **st_vp,
+            "bayPairCount": 0, "recoilLoad": 0.0, "armsRecoilControl": 200,
+            "armsMeleeSpec": 100, "goodChargeCount": 0, "isDeadweight": False,
+        }
+        vp_en = {
+            **shared,
+            "enSupplyEfficiency": 7033, "fullRechargeTime": 1.41,
+            "enRechargeDelay": 1.00, "qbENConsumption": 588,
+        }
+        tq_en = {
+            **shared,
+            "enSupplyEfficiency": 7838, "fullRechargeTime": 1.69,
+            "enRechargeDelay": 1.33, "qbENConsumption": 744,
+        }
+        sc_vp = score_build(vp_en, en_only, "pve_mission")
+        sc_tq = score_build(tq_en, en_only, "pve_mission")
+        self.assertGreater(sc_vp, sc_tq, f"VP-40S ({sc_vp}) should beat TIAN-QIANG ({sc_tq}) on EN score")
+
+    def test_good_charge_melee_gated_to_punish_context(self) -> None:
+        from backend.scoring import resolve_weights, score_build
+
+        b_lb = {
+            "rightArm": "HG-003 COQUILLETT", "leftArm": "Vvc-770LB",
+            "rightBack": "44-141 JVLN ALPHA", "leftBack": "HI-16: GU-Q1",
+            "head": "AH-J-124 BASHO", "core": "VP-40S",
+            "arms": "VP-46S", "legs": "LG-011 MELANDER",
+            "fcs": "FC-006 ABBOT", "generator": "VP-20C",
+            "booster": "FLUEGEL/21Z", "expansion": "ASSAULT ARMOR",
+        }
+        st = compute_ac_stats(b_lb)
+        self.assertGreaterEqual(st["goodChargeCount"], 1)
+        self.assertEqual(st["goodRangedChargeCount"], 0)
+        w = resolve_weights("pve_shield")
+        st_zero = {**st, "goodChargeCount": 0, "bestChargeDirectDps": 0.0}
+        self.assertEqual(
+            score_build(st, w, "pve_shield", "pulse_breaker"),
+            score_build(st_zero, w, "pve_shield", "pulse_breaker"),
+        )
+        self.assertGreater(
+            score_build(st, w, "pve_boss", "melee_rush"),
+            score_build(st_zero, w, "pve_boss", "melee_rush"),
+        )
 
 
 if __name__ == "__main__":

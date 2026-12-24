@@ -1030,6 +1030,7 @@ def compute_ac_stats(
     sustain_weapon_count = 0
     low_volley_count = 0
     good_charge_count = 0
+    good_ranged_charge_count = 0
     total_ammo_cost = 0
     has_stagger_setup = False
     has_burst_punish = False
@@ -1045,6 +1046,7 @@ def compute_ac_stats(
     has_chainsaw = False
     tracking_firearm_count = 0
     best_charge_direct_dps = 0.0
+    best_ranged_charge_direct_dps = 0.0
     melee_charge_direct_bonus = 0.0
     best_melee_punish_dmg = 0.0
     syn_weighted = 0.0
@@ -1198,6 +1200,8 @@ def compute_ac_stats(
         u_chg_direct_eff = u_chg_direct * (bay_mult[unit_idx][1] if unit_idx in bay_mult else 1.0)
         if u_chg_direct_eff > best_charge_direct_dps:
             best_charge_direct_dps = u_chg_direct_eff
+        if not u.get("_is_melee") and u_chg_direct_eff > best_ranged_charge_direct_dps:
+            best_ranged_charge_direct_dps = u_chg_direct_eff
         if u.get("_is_melee"):
             u_dir_base = u_direct_dps * dmg_mult * dh_os_mult * (bay_mult[unit_idx][1] if unit_idx in bay_mult else 1.0)
             if u_chg_direct_eff > u_dir_base:
@@ -1242,6 +1246,8 @@ def compute_ac_stats(
             low_volley_count += 1
         if (u_chg_direct > u_direct_dps * dmg_mult * dh_os_mult * 1.15) or (u_chg_acc > u_acc * 1.15):
             good_charge_count += 1
+            if not u.get("_is_melee"):
+                good_ranged_charge_count += 1
         if u.get("_has_hard_stance"):
             hard_stance_count += 1
         if u.get("_has_charge_stance"):
@@ -1411,7 +1417,9 @@ def compute_ac_stats(
         "sustainWeaponCount": sustain_weapon_count,
         "lowVolleyCount": low_volley_count,
         "goodChargeCount": good_charge_count,
+        "goodRangedChargeCount": good_ranged_charge_count,
         "bestChargeDirectDps": round(best_charge_direct_dps, 1),
+        "bestRangedChargeDirectDps": round(best_ranged_charge_direct_dps, 1),
         "meleeChargeDirectBonus": round(melee_charge_direct_bonus, 1),
         "bestMeleePunishDmg": round(best_melee_punish_dmg, 0),
         "coralWeaponCount": coral_weapon_count,

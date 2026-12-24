@@ -191,10 +191,15 @@ def score_build(
     else:
         eff_ratio = stats["enSupplyEfficiency"] / NORM_REF["enSupply"]
         eff_score = eff_ratio if eff_ratio <= 1.0 else 1.0 + 0.25 * (eff_ratio - 1.0)
+        delay_score = max(0.0, 1.25 - stats.get("enRechargeDelay", 1.0) / 1.4)
+        qb_en = float(stats.get("qbENConsumption") or 0.0)
+        qb_eff_score = min(1.2, (stats["enCapacity"] / qb_en) / 5.5) if qb_en > 0 else 0.7
         s_en = (
-            0.50 * eff_score
-            + 0.25 * (stats["enCapacity"] / NORM_REF["enCapacity"])
-            + 0.25 * max(0.0, 1.25 - stats["fullRechargeTime"] / NORM_REF["fullRecharge"])
+            0.38 * eff_score
+            + 0.20 * (stats["enCapacity"] / NORM_REF["enCapacity"])
+            + 0.20 * max(0.0, 1.25 - stats["fullRechargeTime"] / NORM_REF["fullRecharge"])
+            + 0.12 * delay_score
+            + 0.10 * qb_eff_score
         )
 
     s_stag = (
@@ -292,13 +297,13 @@ def score_build(
     if stats.get("armRangeMismatch"):
         adj -= 0.035
 
-    # Weapon Bay Tier-2 cognitive/cooldown-watching tax (swap rate, wait fraction, Overheat gauge, dual-side load)
+    # Weapon Bay Tier-2 cognitive tax (swap rate, Overheat gauge, dual-side load);
+    # wait_frac is intentionally omitted because u_arm/u_back already price reload wait time.
     bay_pairs = int(stats.get("bayPairCount", 0))
     if bay_pairs >= 1:
         prof = SWAP_PROFILES.get(stats.get("swapStyle", "balanced"), SWAP_PROFILES["balanced"])
         bay_tax = (
             0.04 * float(stats.get("baySwapPerSec", 0.0))
-            + 0.035 * float(stats.get("bayWaitFrac", 0.0))
             + 0.012 * float(stats.get("bayOverheatSides", 0))
         ) * float(prof["tax_mult"])
         if bay_pairs >= 2:
@@ -315,8 +320,10 @@ def score_build(
     if stats.get("hasBurn"):
         sh_b_now = float(((mission or {}).get("score_profile") or {}).get("shield_break_bonus", 0.0)) if use_mission_preset else 0.0
         adj += 0.025 if (preset_id == "pve_shield" or sh_b_now >= 0.08) else 0.015
-    if stats.get("goodChargeCount", 0) >= 1 and stats.get("bestChargeDirectDps", 0.0) >= 900.0:
-        adj += min(0.03, 0.015 * stats["goodChargeCount"])
+    eff_good_chg = stats.get("goodChargeCount", 0) if is_punish_context else stats.get("goodRangedChargeCount", stats.get("goodChargeCount", 0))
+    eff_best_chg = stats.get("bestChargeDirectDps", 0.0) if is_punish_context else stats.get("bestRangedChargeDirectDps", stats.get("bestChargeDirectDps", 0.0))
+    if eff_good_chg >= 1 and eff_best_chg >= 900.0:
+        adj += min(0.03, 0.015 * eff_good_chg)
     # Center single-window punish burst around ~5,800 so heavy bunkers (ASHMEAD) compete with light blades without inflating melee_rush over other archetypes
     if archetype_id == "melee_rush" and stats.get("lungingMeleeCount", 0) >= 1:
         punish_dmg = float(stats.get("bestMeleePunishDmg", 0.0))

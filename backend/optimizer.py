@@ -452,7 +452,6 @@ def _generate_weapon_loadouts(
                             s -= max(0.0, 1.0 - u_avg) * 200.0
                             bay_tax = (
                                 0.04 * sim["sw_per_sec"]
-                                + 0.035 * sim["wait_frac"]
                                 + (0.012 if sim["has_overheat_gun"] else 0.0)
                             ) * float(swap_prof["tax_mult"])
                             if slot == "leftBack" and (
