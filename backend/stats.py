@@ -1055,6 +1055,7 @@ def compute_ac_stats(
     best_ranged_charge_direct_dps = 0.0
     melee_charge_direct_bonus = 0.0
     best_melee_punish_dmg = 0.0
+    best_mobile_shot_impact = 0.0
     syn_weighted = 0.0
     syn_w_sum = 0.0
     band_close = 0.0
@@ -1218,6 +1219,15 @@ def compute_ac_stats(
             punish_dmg = max(single_unchg, single_chg)
             if punish_dmg > best_melee_punish_dmg:
                 best_melee_punish_dmg = punish_dmg
+        elif (
+            u.get("ReloadType") == "Single Shot"
+            and not u.get("_is_homing")
+            and not u.get("_has_hard_stance")
+            and not u.get("_is_low_pve_utility")
+        ):
+            shot_imp = u["_imp"] * u.get("_pve_hit_factor", 1.0)
+            if shot_imp > best_mobile_shot_impact:
+                best_mobile_shot_impact = shot_imp
 
         # FCS range-band synergy (direct-fire guns outweigh homing missiles)
         syn_s, syn_w = _compute_range_synergy(u, fcs, melee_boost)
@@ -1428,6 +1438,7 @@ def compute_ac_stats(
         "bestRangedChargeDirectDps": round(best_ranged_charge_direct_dps, 1),
         "meleeChargeDirectBonus": round(melee_charge_direct_bonus, 1),
         "bestMeleePunishDmg": round(best_melee_punish_dmg, 0),
+        "bestMobileShotImpact": round(best_mobile_shot_impact, 1),
         "coralWeaponCount": coral_weapon_count,
         "hasBurn": has_burn,
         "hasShock": has_shock,

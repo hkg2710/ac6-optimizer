@@ -329,6 +329,10 @@ def score_build(
         punish_dmg = float(stats.get("bestMeleePunishDmg", 0.0))
         if punish_dmg > 0.0:
             adj += max(-0.03, min(0.045, 0.045 * ((punish_dmg - 5800.0) / 2500.0)))
+    # Center mobile single-shot stagger burst around ~460 so high-impact mobile shots (Zimmerman) edge out fast-reload spam (Haldeman) without inflating archetypes
+    mob_shot_imp = float(stats.get("bestMobileShotImpact", 0.0))
+    if mob_shot_imp > 0.0:
+        adj += max(-0.008, min(0.008, 0.008 * ((mob_shot_imp - 460.0) / 180.0)))
     # Mirror _unit_quick_score's stationary Chainsaw whiff penalty in score_build (extra against aerial/vertical bosses)
     if stats.get("hasChainsaw"):
         traits = set((mission or {}).get("recommended_traits") or [])

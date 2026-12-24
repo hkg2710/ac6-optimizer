@@ -1227,14 +1227,15 @@ def _select_diverse(
                     continue
                 if item[0] < floor and len(chosen) >= 2:
                     continue
-                if all(_build_diff_count(item[1], c[1]) >= 2 for c in chosen):
+                if require_new_weapons or all(_build_diff_count(item[1], c[1]) >= 2 for c in chosen):
                     chosen.append(item)
                     seen_sigs.add(sig)
                     used_archs.add(aid)
                     used_weapons.add(wsig)
 
     for require_new_weapons in (True, False):
-        for min_diff in (3, 2, 1):
+        # Distinct weapon sets keep their highest-scoring frame instead of degrading inner parts just to inflate diff count
+        for min_diff in ((1,) if require_new_weapons else (3, 2, 1)):
             for item in pool:
                 if len(chosen) >= top_k:
                     chosen.sort(key=lambda x: x[0], reverse=True)

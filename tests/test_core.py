@@ -3870,6 +3870,77 @@ class TestStaticPagesSupport(unittest.TestCase):
         self.assertIn("stagger_setup", hald["_pairing_tags"])
         self.assertIn("stagger_setup", coq["_pairing_tags"])
 
+    def test_select_diverse_keeps_best_frame_for_distinct_weapons(self) -> None:
+        from backend.optimizer import _select_diverse
+
+        b_hald = {
+            "rightArm": "SG-026 HALDEMAN",
+            "leftArm": "Vvc-770LB",
+            "rightBack": "Vvc-703PM",
+            "leftBack": "Vvc-703PM",
+            "head": "HD-011 MELANDER",
+            "core": "VP-40S",
+            "arms": "AA-J-123 BASHO",
+            "legs": "06-041 MIND ALPHA",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "booster": "ALULA/21E",
+            "expansion": "ASSAULT ARMOR",
+        }
+        b_zim_best = {**b_hald, "rightArm": "SG-027 ZIMMERMAN"}
+        b_zim_worse = {
+            **b_zim_best,
+            "fcs": "FCS-G2/P10SLT",
+            "generator": "VP-20C",
+            "booster": "FLUEGEL/21Z",
+        }
+        st = compute_ac_stats(b_hald)
+        picked = _select_diverse(
+            [
+                (118.0, b_hald, st, "melee_rush"),
+                (117.5, b_zim_best, st, "melee_rush"),
+                (116.8, b_zim_worse, st, "melee_rush"),
+            ],
+            top_k=2,
+            prefer_archetype_spread=True,
+        )
+        self.assertEqual(len(picked), 2)
+        self.assertEqual(picked[1][1]["rightArm"], "SG-027 ZIMMERMAN")
+        self.assertEqual(picked[1][1]["fcs"], "FC-008 TALBOT")
+        self.assertEqual(picked[1][1]["generator"], "VP-20D")
+
+    def test_zimmerman_outranks_haldeman_on_same_melee_rush_frame(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import score_build
+
+        m16 = get_mission("ch3_attack_the_refueling_base")
+        self.assertIsNotNone(m16)
+        w = {k: float(v) for k, v in m16["weights"].items()}
+        frame = {
+            "leftArm": "Vvc-770LB",
+            "rightBack": "Vvc-703PM",
+            "leftBack": "Vvc-703PM",
+            "head": "HD-011 MELANDER",
+            "core": "VP-40S",
+            "arms": "AA-J-123 BASHO",
+            "legs": "06-041 MIND ALPHA",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "booster": "ALULA/21E",
+            "expansion": "ASSAULT ARMOR",
+        }
+        st_hald = compute_ac_stats({**frame, "rightArm": "SG-026 HALDEMAN"}, swap_style="balanced")
+        st_zim = compute_ac_stats({**frame, "rightArm": "SG-027 ZIMMERMAN"}, swap_style="balanced")
+        st_s16 = compute_ac_stats({**frame, "rightArm": "WR-0777 SWEET SIXTEEN"}, swap_style="balanced")
+        st_maj = compute_ac_stats({**frame, "rightArm": "MAJESTIC"}, swap_style="balanced")
+        self.assertGreater(st_zim["bestMobileShotImpact"], st_hald["bestMobileShotImpact"])
+        self.assertEqual(st_maj["bestMobileShotImpact"], 0.0)
+        sc_hald = score_build(st_hald, w, "pve_mission", "melee_rush", mission=m16, use_mission_preset=True)
+        sc_zim = score_build(st_zim, w, "pve_mission", "melee_rush", mission=m16, use_mission_preset=True)
+        sc_s16 = score_build(st_s16, w, "pve_mission", "melee_rush", mission=m16, use_mission_preset=True)
+        self.assertGreater(sc_zim, sc_hald)
+        self.assertGreater(sc_hald, sc_s16)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
