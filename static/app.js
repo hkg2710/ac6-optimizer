@@ -1079,6 +1079,39 @@ function renderAnalysisBlock(analysis, extraTitle = "") {
   `;
 }
 
+function isPartOwned(name) {
+  const owned = state.saveData && state.saveData.owned;
+  if (!name || !owned) return false;
+  return Object.values(owned).some((arr) => Array.isArray(arr) && arr.includes(name));
+}
+
+function renderHiddenPartsHtml(hiddenParts) {
+  if (!Array.isArray(hiddenParts) || !hiddenParts.length) return "";
+  const items = hiddenParts.map((hp) => ({ ...hp, owned: isPartOwned(hp.name) }));
+  const got = items.filter((hp) => hp.owned).length;
+  const total = items.length;
+  const missing = total - got;
+  if (missing === 0) {
+    return `<div class="hidden-parts-block complete"><span class="mission-chip hp-complete">Hidden Parts: ${got}/${total} &#10003;</span></div>`;
+  }
+  const rows = items
+    .map((hp) => {
+      const kindTxt = hp.kind ? ` <span class="hp-kind">(${escapeHtml(hp.kind)})</span>` : "";
+      if (hp.owned) {
+        return `<li class="hp-item collected"><span class="hp-mark">&#10003;</span> <span>${escapeHtml(hp.name)}${kindTxt}</span></li>`;
+      }
+      const hintTxt = hp.hint ? ` <span class="hp-hint">&mdash; ${escapeHtml(hp.hint)}</span>` : "";
+      return `<li class="hp-item missing"><span class="hp-mark">&#9675;</span> <span><strong>${escapeHtml(hp.name)}</strong>${kindTxt}${hintTxt}</span></li>`;
+    })
+    .join("");
+  return `
+    <div class="hidden-parts-block">
+      <div class="hidden-parts-head">Hidden Parts: <strong>${got}/${total}</strong> collected (${missing} missing)</div>
+      <ul class="hidden-parts-list">${rows}</ul>
+    </div>
+  `;
+}
+
 function renderMissionBrief(mission, warnings = []) {
   const card = $("missionBriefCard");
   if (!card) return;
@@ -1103,6 +1136,7 @@ function renderMissionBrief(mission, warnings = []) {
   const enResNote = (typeof mission.enemy_en_resist === "number" && mission.enemy_en_resist !== 0)
     ? `<div class="hint-text" style="margin-top:6px">Note: EN resistance adjustment (${Math.round(mission.enemy_en_resist * 100)}%) is applied as a flat fight-wide estimate and does not model weak-spot or phase-shield states.</div>`
     : "";
+  const hiddenPartsHtml = renderHiddenPartsHtml(mission.hidden_parts);
 
   card.innerHTML = `
     <div class="mission-brief-head">
@@ -1123,6 +1157,7 @@ function renderMissionBrief(mission, warnings = []) {
     <div class="mission-brief-summary"><strong>Tactics:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
     ${enResNote}
     ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes (all equally boosted — click to filter):</span>${archHtml}</div>` : ""}
+    ${hiddenPartsHtml}
     ${warnHtml}
   `;
   card.querySelectorAll(".arch-pill-btn").forEach((btn) => {
@@ -1959,6 +1994,9 @@ if (typeof module !== "undefined" && module.exports) {
     selectArena,
     renderArenaDropdown,
     renderArenaBrief,
+    isPartOwned,
+    renderHiddenPartsHtml,
+    renderMissionBrief,
     renderPresets,
     renderSliders,
     checkWatchedSaveOnce,

@@ -3553,6 +3553,115 @@ class TestStaticPagesSupport(unittest.TestCase):
                 )
                 self.assertEqual(set(names), expected)
 
+    def test_long_mission_sustain_and_low_volley_guard(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _explain_build, resolve_weights, score_build
+
+        # Per-weapon volley and sustain classifications
+        self.assertEqual(CATALOG.get("Unit", "SONGBIRDS")["_ammo_volleys"], 21.0)
+        self.assertTrue(CATALOG.get("Unit", "SONGBIRDS")["_is_low_volley"])
+        self.assertTrue(CATALOG.get("Unit", "IRIDIUM")["_is_low_volley"])
+        self.assertTrue(CATALOG.get("Unit", "44-141 JVLN ALPHA")["_is_low_volley"])
+        self.assertFalse(CATALOG.get("Unit", "44-141 JVLN ALPHA")["_is_sustain_weapon"])
+        self.assertFalse(CATALOG.get("Unit", "VP-60LT")["_is_low_volley"])  # 52 deployed turrets
+        self.assertTrue(CATALOG.get("Unit", "MA-J-200 RANSETSU-RF")["_is_sustain_weapon"])
+        self.assertTrue(CATALOG.get("Unit", "Vvc-760PR")["_is_sustain_weapon"])
+        self.assertTrue(CATALOG.get("Unit", "Vvc-703PM")["_is_sustain_weapon"])
+        self.assertTrue(CATALOG.get("Unit", "BML-G2/P05MLT-10")["_is_sustain_weapon"])
+        self.assertTrue(CATALOG.get("Unit", "HI-32: BU-TT/A")["_is_sustain_weapon"])
+        self.assertFalse(CATALOG.get("Unit", "VE-60LCB")["_is_low_ammo"])
+
+        m12 = get_mission("ch2_infiltrate_grid_086")
+        assert m12 is not None
+        os_wb = {"weapon_bay": True}
+        low_build = {
+            "rightArm": "IRIDIUM",
+            "leftArm": "44-141 JVLN ALPHA",
+            "rightBack": "44-141 JVLN ALPHA",
+            "leftBack": "SONGBIRDS",
+            "head": "HD-012 MELANDER C3",
+            "core": "DF-BD-08 TIAN-QIANG",
+            "arms": "AR-012 MELANDER C3",
+            "legs": "VP-424",
+            "booster": "BST-G2/P04",
+            "fcs": "FCS-G2/P05",
+            "generator": "VP-20D",
+            "expansion": "PULSE ARMOR",
+        }
+        low_stats = compute_ac_stats(low_build, os_wb)
+        self.assertEqual(low_stats["sustainWeaponCount"], 0)
+        self.assertEqual(low_stats["lowVolleyCount"], 4)
+        low_reasons = _explain_build(low_build, low_stats, "pve_mission", "tetra_artillery", mission=m12)
+        self.assertFalse(any("Enough ammo for a long mission" in r for r in low_reasons), low_reasons)
+        diag = analyze_build(low_build, low_stats, mission=m12)
+        self.assertTrue(any("sustain weapon" in i["text"] for i in diag["issues"]), diag["issues"])
+
+        sus_build = {**low_build, "leftArm": "MA-J-200 RANSETSU-RF"}
+        sus_stats = compute_ac_stats(sus_build, os_wb)
+        self.assertTrue(sus_stats["valid"], sus_stats)
+        self.assertGreaterEqual(sus_stats["sustainWeaponCount"], 1)
+        w = resolve_weights("pve_mission", m12["weights"])
+        self.assertGreater(
+            score_build(sus_stats, w, "pve_mission", "tetra_artillery", mission=m12),
+            score_build(low_stats, w, "pve_mission", "tetra_artillery", mission=m12),
+        )
+
+        # Optimizer picks at least 1 sustain weapon and avoids stacking >2 low-volley cannons on M12
+        for demo_key in ("midgame", "full"):
+            res = optimize_builds(
+                DEMO_PRESETS[demo_key]["owned"],
+                mission_id="ch2_infiltrate_grid_086",
+                preset_id="pve_mission",
+                archetype="tetra_artillery",
+                os_tuning=os_wb,
+            )
+            self.assertIsNone(res["error"])
+            top_st = res["builds"][0]["stats"]
+            self.assertGreaterEqual(top_st["sustainWeaponCount"], 1, f"{demo_key}: {res['builds'][0]['build']}")
+            self.assertLessEqual(top_st["lowVolleyCount"], 2, f"{demo_key}: {res['builds'][0]['build']}")
+
+    def test_hidden_parts_catalog_and_summary(self) -> None:
+        import copy
+        from unittest.mock import patch
+        from backend.missions import MISSIONS_LIST, get_mission, summarize_mission, validate_missions_catalog
+
+        self.assertEqual(validate_missions_catalog(), [])
+        total_hidden = sum(len(m.get("hidden_parts") or []) for m in MISSIONS_LIST)
+        self.assertEqual(total_hidden, 19)
+
+        m12_sum = summarize_mission(get_mission("ch2_infiltrate_grid_086"))
+        m12_hp = m12_sum["hidden_parts"]
+        self.assertEqual(len(m12_hp), 4)
+        self.assertEqual(
+            {hp["name"] for hp in m12_hp},
+            {"HC-3000 WRECKER", "CC-3000 WRECKER", "AC-3000 WRECKER", "2C-3000 WRECKER"},
+        )
+        self.assertEqual({hp["kind"] for hp in m12_hp}, {"Head", "Core", "Arms", "Legs"})
+        self.assertTrue(all(isinstance(hp["hint"], str) and hp["hint"].strip() for hp in m12_hp))
+
+        # ALT mission and Chapter 1 mission have no containers
+        self.assertEqual(summarize_mission(get_mission("ch4_reach_the_coral_convergence_alt"))["hidden_parts"], [])
+        self.assertEqual(summarize_mission(get_mission("ch1_illegal_entry"))["hidden_parts"], [])
+
+        # Unit part resolves Description as kind
+        m26_hp = summarize_mission(get_mission("ch3_eliminate_honest_brute"))["hidden_parts"]
+        dt = next(hp for hp in m26_hp if hp["name"] == "WB-0010 DOUBLE TROUBLE")
+        self.assertEqual(dt["kind"], "Chainsaw")
+
+        # Validation catches unknown part, empty hint, non-list, and duplicate name
+        base_m = copy.deepcopy(get_mission("ch2_infiltrate_grid_086"))
+        for bad_hp, expected_sub in (
+            ("not-a-list", "list"),
+            ([{"name": "NONEXISTENT PART", "hint": "Somewhere"}], "Unknown part"),
+            ([{"name": "HC-3000 WRECKER", "hint": "   "}], "hint"),
+            ([{"name": "HC-3000 WRECKER", "hint": "A"}, {"name": "HC-3000 WRECKER", "hint": "B"}], "Duplicate"),
+        ):
+            bad_m = copy.deepcopy(base_m)
+            bad_m["hidden_parts"] = bad_hp
+            with patch("backend.missions.MISSIONS_LIST", [bad_m]):
+                errs = validate_missions_catalog()
+            self.assertTrue(any(expected_sub.lower() in e.lower() for e in errs), f"{bad_hp} -> {errs}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

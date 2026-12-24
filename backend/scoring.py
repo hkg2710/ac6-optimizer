@@ -343,11 +343,21 @@ def score_build(
             is_arena = bool(mission.get("is_arena"))
             if not is_arena:
                 ammo_imp = sp.get("ammo_importance", "medium")
+                sustain_cnt = stats.get("sustainWeaponCount")
+                low_volley_cnt = stats.get("lowVolleyCount", 0)
                 if ammo_imp == "high" or mission.get("length") == "long":
                     if stats.get("lowAmmoCount", 0) >= 2:
                         adj -= 0.14
                     elif stats.get("lowAmmoCount", 0) == 1:
                         adj -= 0.05
+                    # Penalize long-mission loadouts lacking any workhorse/melee sustain or stacking low-volley (<45 shot) cannons.
+                    if sustain_cnt is not None and stats.get("equippedUnitCount", 0) >= 2:
+                        if sustain_cnt == 0:
+                            adj -= 0.14
+                        if low_volley_cnt >= 3:
+                            adj -= 0.10
+                        elif low_volley_cnt == 2 and sustain_cnt < 2:
+                            adj -= 0.04
                 elif ammo_imp == "medium" and stats.get("lowAmmoCount", 0) >= 2:
                     adj -= 0.05
 
@@ -423,6 +433,12 @@ def score_build(
                 adj -= 0.11
             elif stats.get("lowAmmoCount", 0) == 1:
                 adj -= 0.04
+            sustain_cnt = stats.get("sustainWeaponCount")
+            if sustain_cnt is not None and stats.get("equippedUnitCount", 0) >= 2:
+                if sustain_cnt == 0:
+                    adj -= 0.08
+                if stats.get("lowVolleyCount", 0) >= 3:
+                    adj -= 0.06
             if eff_boost >= 325.0:
                 adj += 0.04
             elif is_tank and eff_boost < 310.0:
@@ -534,7 +550,9 @@ def _explain_build(
                 pa_cnt_txt = f", {stats['paWeaponCount']}× PA weapons" if stats.get("paWeaponCount", 0) >= 2 else ""
                 reasons.append(f"Strong Pulse Shield break against {boss_name} (PA Interference {stats['maxPAInterference']:.0f}{pa_cnt_txt})")
             if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
-                if stats.get("lowAmmoCount", 0) == 0:
+                sustain_ok = stats.get("sustainWeaponCount") is None or stats.get("sustainWeaponCount", 0) >= 1
+                volley_ok = stats.get("lowVolleyCount", 0) <= 2
+                if stats.get("lowAmmoCount", 0) == 0 and sustain_ok and volley_ok:
                     aoe_txt = " + AoE clear" if stats.get("aoeWeaponCount", 0) >= 1 else ""
                     reasons.append(f"Enough ammo for a long mission{aoe_txt}")
             if sp.get("vertical_bonus", 0.0) >= 0.05 and (stats.get("upwardSpeed", 0.0) >= 320 or stats.get("hoverSpeed")):
@@ -692,6 +710,10 @@ def _unit_quick_score(
                 if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
                     if u.get("_is_low_ammo"):
                         score -= 85.0
+                    elif u.get("_is_low_volley"):
+                        score -= 30.0
+                    elif u.get("_is_sustain_weapon") and (not u.get("_is_melee") or archetype_id not in ("tetra_artillery", "tank_juggernaut", "missile_kite", "mid_kinetic")):
+                        score += 25.0
                 aoe_b = float(sp.get("aoe_bonus", 0.0))
                 if aoe_b > 0.0 and u.get("_has_aoe"):
                     score += 40.0 * (1.0 + aoe_b * 5.0)
@@ -701,6 +723,10 @@ def _unit_quick_score(
     if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
         if u.get("_is_low_ammo"):
             score -= 65.0
+        elif u.get("_is_low_volley"):
+            score -= 20.0
+        elif u.get("_is_sustain_weapon") and (not u.get("_is_melee") or archetype_id not in ("tetra_artillery", "tank_juggernaut", "missile_kite", "mid_kinetic")):
+            score += 18.0
         if u.get("_has_aoe"):
             score += 28.0
     if include_pa_bonus:

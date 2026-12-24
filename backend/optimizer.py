@@ -352,6 +352,8 @@ def _generate_weapon_loadouts(
             )
             cur_pulse = sum(1 for n in combo if CATALOG.get("Unit", n).get("_pa_interference", 0.0) >= 200.0)
             cur_low_ammo = sum(1 for n in combo if CATALOG.get("Unit", n).get("_is_low_ammo"))
+            cur_low_volley = sum(1 for n in combo if CATALOG.get("Unit", n).get("_is_low_volley"))
+            cur_sustain = sum(1 for n in combo if CATALOG.get("Unit", n).get("_is_sustain_weapon"))
             cur_max_pa_bonus = max(
                 (eff_pa_bonus(CATALOG.get("Unit", n)) for n in combo if n != "(NOTHING)"),
                 default=0.0,
@@ -416,16 +418,19 @@ def _generate_weapon_loadouts(
                 elif pa_b > 0.0 and archetype_id != "pulse_breaker":
                     # Avoid crowding both back slots with redundant pulse weapons when 1 already maximizes shield break
                     s -= 15.0
-                # Mirror score_build's medium-mission penalty for stacking >=2 low-ammo weapons
-                if (
-                    mission
-                    and use_mission_preset
-                    and not mission.get("is_arena")
-                    and (mission.get("score_profile") or {}).get("ammo_importance") == "medium"
-                    and u.get("_is_low_ammo")
-                    and cur_low_ammo >= 1
-                ):
-                    s -= 35.0
+                # Mirror score_build's ammo penalties so beam retains sustain weapons on medium/long missions
+                if mission and use_mission_preset and not mission.get("is_arena"):
+                    m_sp = mission.get("score_profile") or {}
+                    ammo_imp = m_sp.get("ammo_importance")
+                    if ammo_imp == "high" or mission.get("length") == "long":
+                        if u.get("_is_low_volley") and cur_low_volley >= 2:
+                            s -= 45.0
+                        elif u.get("_is_low_volley") and cur_low_volley == 1 and (cur_sustain + int(bool(u.get("_is_sustain_weapon")))) < 2:
+                            s -= 18.0
+                        if idx == len(UNIT_SLOTS) - 1 and cur_sustain == 0 and not u.get("_is_sustain_weapon"):
+                            s -= 65.0
+                    elif ammo_imp == "medium" and u.get("_is_low_ammo") and cur_low_ammo >= 1:
+                        s -= 35.0
 
                 # Mirror score_build's Weapon Bay duty-cycle & cognitive tax so dedicated back weapons stay competitive
                 if slot in ("rightBack", "leftBack") and name != "(NOTHING)" and not u.get("_is_shield"):

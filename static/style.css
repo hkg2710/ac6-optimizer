@@ -1091,3 +1091,62 @@ td.bad {
   border-color: rgba(148, 163, 184, 0.35);
   color: #cbd5e1;
 }
+
+.hidden-parts-block {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.hidden-parts-block.complete {
+  padding-top: 6px;
+}
+
+.mission-chip.hp-complete {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: var(--good);
+  font-weight: 600;
+}
+
+.hidden-parts-head {
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+
+.hidden-parts-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hp-item {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  line-height: 1.35;
+}
+
+.hp-item.collected {
+  color: var(--good);
+  opacity: 0.85;
+}
+
+.hp-item.missing {
+  color: #e6eef7;
+}
+
+.hp-mark {
+  flex: 0 0 12px;
+  text-align: center;
+}
+
+.hp-kind {
+  color: var(--muted);
+}
+
+.hp-hint {
+  color: var(--muted);
+}

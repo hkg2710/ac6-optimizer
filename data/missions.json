@@ -1005,7 +1005,25 @@
     "s_rank_threshold": 1561,
     "max_clear_time": 1876.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "HC-3000 WRECKER",
+        "hint": "After entering the main building and dropping down the hole, clear the enemies and scan the back corner."
+      },
+      {
+        "name": "CC-3000 WRECKER",
+        "hint": "In the large smelter room, jump across the gap into the side tunnel near the MTs."
+      },
+      {
+        "name": "AC-3000 WRECKER",
+        "hint": "Return to the smelter pour and enter the inactive opposite opening leading to a room with a Log enemy."
+      },
+      {
+        "name": "2C-3000 WRECKER",
+        "hint": "At the \"Annihilate enemy MT squad\" objective, take the sloping platform to the right (heading 90°) past a lone enemy."
+      }
+    ]
   },
   {
     "id": "ch2_eliminate_the_doser_faction",
@@ -1432,7 +1450,13 @@
     "s_rank_threshold": 5174,
     "max_clear_time": 960.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01W1: NEBULA",
+        "hint": "Inside the tunnel after Ayre warns of returning PCA forces, head left into the side room with a laser trap."
+      }
+    ]
   },
   {
     "id": "ch3_survey_the_uninhabited_floating_city",
@@ -1499,7 +1523,13 @@
     "s_rank_threshold": 8926,
     "max_clear_time": 1454.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01G: AORTA",
+        "hint": "After shutting down the first fog control device, follow the red beacons past the flying drone ambush and check its rooftop (~500m from the 2nd device)."
+      }
+    ]
   },
   {
     "id": "ch3_heavy_missile_launch_support",
@@ -2095,7 +2125,21 @@
     "s_rank_threshold": 4771,
     "max_clear_time": 1414.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "WB-0010 DOUBLE TROUBLE",
+        "hint": "From the first outdoor platform with red lasers, drop down to the lower ledge (heading 230°)."
+      },
+      {
+        "name": "BC-0600 12345",
+        "hint": "On the large open platform with the train turntable, check the far opposite end (heading 350°)."
+      },
+      {
+        "name": "WB-0000 BAD COOK",
+        "hint": "After crossing the green barrier and dropping inside, check the right corner of the red-laser room."
+      }
+    ]
   },
   {
     "id": "ch3_defend_the_old_spaceport",
@@ -2528,7 +2572,13 @@
     "s_rank_threshold": 3112,
     "max_clear_time": 854.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01L: EPHEMERA",
+        "hint": "Halfway down the main shaft when shutters close, check the room beside the side objective switch."
+      }
+    ]
   },
   {
     "id": "ch4_underground_exploration_depth_2",
@@ -2604,7 +2654,17 @@
     "s_rank_threshold": 8420,
     "max_clear_time": 1358.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01B: GILLS",
+        "hint": "At the second locked bulkhead door, enter the room on the right and check before the second white tanks."
+      },
+      {
+        "name": "IA-C01A: EPHEMERA",
+        "hint": "Near the tunnel to the second bulkhead door, ride the catapult launcher up to the elevated ledge."
+      }
+    ]
   },
   {
     "id": "ch4_underground_exploration_depth_2_alt",
@@ -2751,7 +2811,17 @@
     "s_rank_threshold": 3396,
     "max_clear_time": 1260.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01F: OCELLUS",
+        "hint": "In the vast sniper room, drop to the bridge, go right across the gap onto the second bridge, and turn right."
+      },
+      {
+        "name": "IA-C01C: EPHEMERA",
+        "hint": "Fly up to the back roof of the central sniper building (guarded by a Silver Combat Log enemy)."
+      }
+    ]
   },
   {
     "id": "ch4_intercept_the_redguns",
@@ -3046,7 +3116,13 @@
     "s_rank_threshold": 4873,
     "max_clear_time": 870.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01H: EPHEMERA",
+        "hint": "Inside the tunnel system filled with mutated mealworms, check the alcove on the left near the end of the tunnel."
+      }
+    ]
   },
   {
     "id": "ch4_unknown_territory_survey_alt",
@@ -3197,7 +3273,17 @@
     "s_rank_threshold": 9229,
     "max_clear_time": 1528.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IA-C01W3: AURORA",
+        "hint": "From the start, hug the right edge of the map toward the ruined building cluster away from the objective."
+      },
+      {
+        "name": "IA-C01W2: MOONLIGHT",
+        "hint": "Down in the shallow water beneath the broken bridge, guarded by Grinder Wheels."
+      }
+    ]
   },
   {
     "id": "ch4_reach_the_coral_convergence_alt",
@@ -4009,7 +4095,17 @@
     "s_rank_threshold": 10276,
     "max_clear_time": 1084.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "hidden_parts": [
+      {
+        "name": "IB-C03W3: NGI 006",
+        "hint": "Immediately at mission start, turn left and drop down past the crawler enemies."
+      },
+      {
+        "name": "IB-C03W4: NGI 028",
+        "hint": "In a side hallway near the final parasite modules before heading to the ship's core."
+      }
+    ]
   },
   {
     "id": "ch5_coral_release",

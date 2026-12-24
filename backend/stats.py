@@ -567,6 +567,28 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             or (desc == "Laser Cannon" and total_rounds <= 24.0)
         )
     )
+    # Laser Turret TotalRounds counts deployed turrets (each fires 10 bolts), not individual bolts.
+    ammo_volleys = total_rounds if desc == "Laser Turret" else (total_rounds / bullet_group if bullet_group > 0.0 else total_rounds)
+    res["_ammo_volleys"] = ammo_volleys
+    res["_is_sustain_weapon"] = (
+        not is_shield
+        and (
+            res["_is_melee"]
+            or (
+                not res["_is_low_ammo"]
+                and (
+                    ammo_volleys >= 80.0
+                    or (res["_is_homing"] and total_rounds >= 120.0 and desc != "Laser Drone")
+                )
+            )
+        )
+    )
+    res["_is_low_volley"] = (
+        not is_shield
+        and not res["_is_melee"]
+        and not res["_is_sustain_weapon"]
+        and 0.0 < ammo_volleys < 45.0
+    )
     # Behavior-based pairing tags derived from stats (avoids hardcoding 107 weapons, F-06)
     ptags: set[str] = set()
     if not is_shield:
@@ -1004,6 +1026,8 @@ def compute_ac_stats(
     vertical_kinetic_count = 0
     aoe_count = 0
     low_ammo_count = 0
+    sustain_weapon_count = 0
+    low_volley_count = 0
     good_charge_count = 0
     total_ammo_cost = 0
     has_stagger_setup = False
@@ -1196,6 +1220,10 @@ def compute_ac_stats(
             aoe_count += 1
         if u.get("_is_low_ammo"):
             low_ammo_count += 1
+        if u.get("_is_sustain_weapon"):
+            sustain_weapon_count += 1
+        if u.get("_is_low_volley"):
+            low_volley_count += 1
         if (u_chg_direct > u_direct_dps * dmg_mult * dh_os_mult * 1.15) or (u_chg_acc > u_acc * 1.15):
             good_charge_count += 1
         if u.get("_has_hard_stance"):
@@ -1364,6 +1392,8 @@ def compute_ac_stats(
         "verticalKineticCount": vertical_kinetic_count,
         "aoeWeaponCount": aoe_count,
         "lowAmmoCount": low_ammo_count,
+        "sustainWeaponCount": sustain_weapon_count,
+        "lowVolleyCount": low_volley_count,
         "goodChargeCount": good_charge_count,
         "bestChargeDirectDps": round(best_charge_direct_dps, 1),
         "coralWeaponCount": coral_weapon_count,
@@ -1827,6 +1857,17 @@ def analyze_build(
         issues.append({
             "severity": "tip",
             "text": "Multiple low-ammo weapons — great for short boss fights, but may run dry on long missions.",
+        })
+    elif (
+        mission
+        and not mission.get("is_arena")
+        and ((mission.get("score_profile") or {}).get("ammo_importance") == "high" or mission.get("length") == "long")
+        and stats.get("sustainWeaponCount") == 0
+        and stats.get("lowVolleyCount", 0) >= 2
+    ):
+        issues.append({
+            "severity": "tip",
+            "text": "No high-ammo sustain weapon or melee — multiple low-volley cannons can run dry clearing adds on long missions.",
         })
 
     bay_details = stats.get("bayDetails") or []

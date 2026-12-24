@@ -24,9 +24,28 @@ def get_mission(mission_id: str | None) -> dict[str, Any] | None:
     return MISSION_CATALOG.get(mission_id)
 
 
+def _part_kind_by_name() -> dict[str, str]:
+    out: dict[str, str] = {}
+    for kind, items in CATALOG.by_kind.items():
+        for p in items:
+            out[p["Name"]] = (p.get("Description") or kind) if kind == "Unit" else kind
+    return out
+
+
+_PART_KIND_BY_NAME: dict[str, str] = _part_kind_by_name()
+
+
 def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
     """Return serialized mission metadata for API responses and UI."""
     sp = mission.get("score_profile") or {}
+    hidden_parts = [
+        {
+            "name": hp["name"],
+            "hint": hp["hint"],
+            "kind": _PART_KIND_BY_NAME.get(hp["name"], ""),
+        }
+        for hp in (mission.get("hidden_parts") or [])
+    ]
     return {
         "id": mission["id"],
         "order": mission["order"],
@@ -41,6 +60,7 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
         "boss": mission.get("boss"),
         "required_weapons": list(mission.get("required_weapons", [])),
         "recommended_traits": list(mission.get("recommended_traits", [])),
+        "hidden_parts": hidden_parts,
         "preset_base": mission["preset_base"],
         "weights": dict(mission["weights"]),
         "preferred_archetypes": list(mission["preferred_archetypes"]),
@@ -85,6 +105,27 @@ def validate_missions_catalog() -> list[str]:
         for pname in m.get("required_weapons", []) + m.get("clue_parts", []):
             if pname not in valid_parts:
                 errors.append(f"Unknown part '{pname}' referenced on {mid}")
+
+        hidden = m.get("hidden_parts")
+        if hidden is not None:
+            if not isinstance(hidden, list):
+                errors.append(f"hidden_parts must be a list on {mid}")
+            else:
+                seen_hidden: set[str] = set()
+                for hp in hidden:
+                    if not isinstance(hp, dict):
+                        errors.append(f"Invalid hidden_parts entry on {mid}: {hp!r}")
+                        continue
+                    hp_name = hp.get("name")
+                    hp_hint = hp.get("hint")
+                    if not isinstance(hp_name, str) or hp_name not in valid_parts:
+                        errors.append(f"Unknown part '{hp_name}' in hidden_parts on {mid}")
+                    elif hp_name in seen_hidden:
+                        errors.append(f"Duplicate hidden part '{hp_name}' on {mid}")
+                    else:
+                        seen_hidden.add(hp_name)
+                    if not isinstance(hp_hint, str) or not hp_hint.strip():
+                        errors.append(f"Missing or empty hidden part hint for '{hp_name}' on {mid}")
 
         sp = m.get("score_profile") or {}
         if "enemy_en_resist" in sp:

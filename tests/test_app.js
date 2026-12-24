@@ -840,3 +840,52 @@ test("watch .sl2 commits saveHandle atomically and preserves previous handle on 
   assert.equal(app.state.saveMtime, 100);
   assert.equal(app.state.saveSize, 10);
 });
+
+test("renderMissionBrief shows hidden part progress, hides collected hints, and escapes HTML", () => {
+  const { elements } = setupGlobals();
+  delete require.cache[require.resolve("../static/app.js")];
+  const app = require("../static/app.js");
+  const baseMission = {
+    id: "ch2_infiltrate_grid_086",
+    chapter: 2,
+    code: "M12",
+    name: "Infiltrate Grid 086",
+    ng_cycle: "NG",
+    length: "long",
+    enemies: { summary: "MTs" },
+    terrain: { summary: "Foundry" },
+    tactical_summary: "Bring ammo",
+    preferred_archetypes: [],
+    hidden_parts: [
+      { name: "HC-3000 WRECKER", kind: "Head", hint: "Drop down hole" },
+      { name: "WB-0010 <XSS>", kind: "Chainsaw", hint: "<img onerror=1>" },
+    ],
+  };
+
+  // Null saveData treats nothing as owned
+  app.state.saveData = null;
+  assert.equal(app.isPartOwned("HC-3000 WRECKER"), false);
+  app.renderMissionBrief(baseMission);
+  const card = elements.get("missionBriefCard");
+  assert.match(card.innerHTML, /Hidden Parts: <strong>0\/2<\/strong> collected \(2 missing\)/);
+  assert.match(card.innerHTML, /Drop down hole/);
+  assert.ok(!card.innerHTML.includes("<XSS>"));
+  assert.ok(!card.innerHTML.includes("<img"));
+
+  // Partial ownership (including Unit in leftBack for Weapon Bay) hides collected hint
+  app.state.saveData = { owned: { head: ["HC-3000 WRECKER"], leftBack: [] } };
+  app.renderMissionBrief(baseMission);
+  assert.match(card.innerHTML, /<strong>1\/2<\/strong> collected \(1 missing\)/);
+  assert.ok(!card.innerHTML.includes("Drop down hole"));
+  assert.match(card.innerHTML, /&lt;img onerror=1&gt;/);
+
+  // Full ownership collapses to compact badge
+  app.state.saveData = { owned: { head: ["HC-3000 WRECKER"], leftBack: ["WB-0010 <XSS>"] } };
+  app.renderMissionBrief(baseMission);
+  assert.match(card.innerHTML, /Hidden Parts: 2\/2/);
+  assert.ok(!card.innerHTML.includes("missing"));
+
+  // Mission without hidden parts omits the block
+  app.renderMissionBrief({ ...baseMission, hidden_parts: [] });
+  assert.ok(!card.innerHTML.includes("hidden-parts-block"));
+});
