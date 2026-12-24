@@ -203,9 +203,16 @@ def score_build(
     )
     synergy = 0.52 + 0.48 * min(1.15, stats["rangeSynergy"])
     track_factor = 1.0 if stats.get("trackingFirearmCount", 1) == 0 else (0.78 + 0.22 * min(1.2, stats["targetTracking"] / 100.0))
+    # Zero-inflation charged melee punish credit: only active in melee_rush / boss contexts
+    is_punish_context = (
+        archetype_id == "melee_rush"
+        or preset_id == "pve_boss"
+        or bool(mission and use_mission_preset and mission.get("preset_base") == "pve_boss")
+    )
+    eff_direct_dps = stats["directDps"] + (0.25 * float(stats.get("meleeChargeDirectBonus", 0.0)) if is_punish_context else 0.0)
     s_dmg = (
         0.48 * (stats["dps"] / NORM_REF["dps"])
-        + 0.52 * (stats["directDps"] / NORM_REF["directDps"])
+        + 0.52 * (eff_direct_dps / NORM_REF["directDps"])
     ) * synergy * track_factor
 
     # Synergy & real-assembly adjustments (grounded in playlist guides)
@@ -310,6 +317,11 @@ def score_build(
         adj += 0.025 if (preset_id == "pve_shield" or sh_b_now >= 0.08) else 0.015
     if stats.get("goodChargeCount", 0) >= 1 and stats.get("bestChargeDirectDps", 0.0) >= 900.0:
         adj += min(0.03, 0.015 * stats["goodChargeCount"])
+    # Center single-window punish burst around ~5,800 so heavy bunkers (ASHMEAD) compete with light blades without inflating melee_rush over other archetypes
+    if archetype_id == "melee_rush" and stats.get("lungingMeleeCount", 0) >= 1:
+        punish_dmg = float(stats.get("bestMeleePunishDmg", 0.0))
+        if punish_dmg > 0.0:
+            adj += max(-0.03, min(0.045, 0.045 * ((punish_dmg - 5800.0) / 2500.0)))
     if stats.get("homingWeaponCount", 0) >= 1:
         scan_cd = float(stats.get("scanStandbyTime") or 0.0)
         if 0.0 < scan_cd <= 5.0:
@@ -680,7 +692,10 @@ def _unit_quick_score(
         base = (weights["ap"] * 0.55 + weights["stability"] * 0.45) * (u.get("_damage_mit", 40.0) / 100.0)
         return base - 15.0 if archetype_id in ("melee_rush", "tetra_artillery", "tank_juggernaut") else base
 
-    s_dmg = 0.45 * u["_dps"] / 500.0 + 0.55 * u["_direct_dps"] / 850.0
+    # Blend charged direct DPS for lunging melee in melee_rush/boss so Pile Bunker/Lance enter beam search
+    use_chg_melee = u.get("_is_lunging_melee") and (archetype_id == "melee_rush" or preset_id == "pve_boss")
+    eff_u_direct_dps = max(u["_direct_dps"], 0.5 * (u["_direct_dps"] + u.get("_chg_direct_dps", 0.0))) if use_chg_melee else u["_direct_dps"]
+    s_dmg = 0.45 * u["_dps"] / 500.0 + 0.55 * eff_u_direct_dps / 850.0
     s_stag = 0.45 * u["_ips"] / 300.0 + 0.55 * u["_acc_ips"] / 180.0
     cost = (u.get("Weight", 0.0) / 12000.0) * (weights["speed"] / 100.0) * 0.35 + (
         u.get("ENLoad", 0.0) / 900.0
@@ -762,7 +777,7 @@ def _unit_quick_score(
     elif archetype_id == "mid_kinetic":
         if u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score -= 45.0
-        elif desc == "Shotgun":
+        elif desc == "Shotgun" or desc in AKIMBO_PISTOL_DESCS:
             score -= 45.0
         elif not u.get("_is_en_weapon") and u.get("_range_band") == "mid" and not u.get("_is_homing"):
             score += 55.0

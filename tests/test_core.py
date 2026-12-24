@@ -3662,6 +3662,77 @@ class TestStaticPagesSupport(unittest.TestCase):
                 errs = validate_missions_catalog()
             self.assertTrue(any(expected_sub.lower() in e.lower() for e in errs), f"{bad_hp} -> {errs}")
 
+    def test_charged_melee_punish_scores_pile_bunker_fairly(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import resolve_weights, score_build
+
+        base_f = {
+            "rightArm": "SG-027 ZIMMERMAN",
+            "rightBack": "SONGBIRDS",
+            "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER",
+            "core": "VP-40S",
+            "arms": "VP-46D",
+            "legs": "LG-011 MELANDER",
+            "booster": "ALULA/21E",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20D",
+            "expansion": "ASSAULT ARMOR",
+        }
+        st_pb = compute_ac_stats({**base_f, "leftArm": "PB-033M ASHMEAD"})
+        st_bb = compute_ac_stats({**base_f, "leftArm": "HI-32: BU-TT/A"})
+        self.assertGreater(st_pb["bestMeleePunishDmg"], st_bb["bestMeleePunishDmg"])
+        self.assertGreater(st_pb["meleeChargeDirectBonus"], st_bb["meleeChargeDirectBonus"])
+        # Displayed directDps stays uncharged
+        self.assertLess(st_pb["directDps"], st_bb["directDps"])
+
+        # Outside punish context, score_build ignores meleeChargeDirectBonus
+        w = resolve_weights("pve_mission")
+        st_no_bonus = {**st_pb, "meleeChargeDirectBonus": 0.0}
+        self.assertEqual(
+            score_build(st_pb, w, "pve_mission", "mid_kinetic"),
+            score_build(st_no_bonus, w, "pve_mission", "mid_kinetic"),
+        )
+
+        # On M14 Sea Spider (midgame, melee_rush), Pile Bunker appears in Top 3
+        m14 = get_mission("ch2_ocean_crossing")
+        assert m14 is not None
+        res = optimize_builds(
+            DEMO_PRESETS["midgame"]["owned"],
+            mission_id=m14["id"],
+            preset_id="pve_boss",
+            archetype="melee_rush",
+            os_tuning={"weapon_bay": True},
+        )
+        self.assertIsNone(res["error"])
+        self.assertTrue(any("PB-033M ASHMEAD" in b["build"].values() for b in res["builds"][:3]))
+
+    def test_pistol_and_mid_rifle_range_mismatch_and_mid_kinetic_guard(self) -> None:
+        from backend.stats import is_arm_range_mismatch
+
+        coq = CATALOG.get("Unit", "HG-003 COQUILLETT")
+        rf = CATALOG.get("Unit", "MA-J-200 RANSETSU-RF")
+        sampu = CATALOG.get("Unit", "MA-E-211 SAMPU")
+        ludlow = CATALOG.get("Unit", "MG-014 LUDLOW")
+        self.assertTrue(is_arm_range_mismatch(coq, rf))
+        self.assertTrue(is_arm_range_mismatch(sampu, rf))
+        self.assertFalse(is_arm_range_mismatch(ludlow, rf))
+
+        for demo in ("chapter1", "full"):
+            res = optimize_builds(
+                DEMO_PRESETS[demo]["owned"],
+                archetype="mid_kinetic",
+                preset_id="pve_mission",
+                os_tuning={"weapon_bay": True},
+            )
+            self.assertIsNone(res["error"])
+            for b in res["builds"][:3]:
+                self.assertFalse(
+                    {b["build"]["rightArm"], b["build"]["leftArm"]} >= {"MA-J-200 RANSETSU-RF", "HG-003 COQUILLETT"}
+                    or {b["build"]["rightArm"], b["build"]["leftArm"]} >= {"MA-J-200 RANSETSU-RF", "MA-E-211 SAMPU"},
+                    f"{demo}: {b['build']}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

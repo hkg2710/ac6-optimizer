@@ -846,7 +846,7 @@ def _compute_range_synergy(
 
 
 def is_arm_range_mismatch(ra: dict[str, Any], la: dict[str, Any]) -> bool:
-    """Return True when both arms hold non-homing, non-melee direct-fire guns with ranges >= 120m apart."""
+    """Return True when both arms hold non-homing, non-melee direct-fire guns with ranges >= 90m apart."""
     for u in (ra, la):
         if (
             u["Name"] == "(NOTHING)"
@@ -857,7 +857,7 @@ def is_arm_range_mismatch(ra: dict[str, Any], la: dict[str, Any]) -> bool:
             or u.get("_range", 0.0) <= 0.0
         ):
             return False
-    return abs(ra["_range"] - la["_range"]) >= 120.0
+    return abs(ra["_range"] - la["_range"]) >= 90.0
 
 
 def compute_ac_stats(
@@ -1043,6 +1043,8 @@ def compute_ac_stats(
     has_shao_wei = False
     tracking_firearm_count = 0
     best_charge_direct_dps = 0.0
+    melee_charge_direct_bonus = 0.0
+    best_melee_punish_dmg = 0.0
     syn_weighted = 0.0
     syn_w_sum = 0.0
     band_close = 0.0
@@ -1192,6 +1194,16 @@ def compute_ac_stats(
         u_chg_direct_eff = u_chg_direct * (bay_mult[unit_idx][1] if unit_idx in bay_mult else 1.0)
         if u_chg_direct_eff > best_charge_direct_dps:
             best_charge_direct_dps = u_chg_direct_eff
+        if u.get("_is_melee"):
+            u_dir_base = u_direct_dps * dmg_mult * dh_os_mult * (bay_mult[unit_idx][1] if unit_idx in bay_mult else 1.0)
+            if u_chg_direct_eff > u_dir_base:
+                melee_charge_direct_bonus += u_chg_direct_eff - u_dir_base
+            ch_hits = float(u.get("ConsecutiveHits") or 1.0)
+            single_unchg = u["_atk"] * ch_hits * (u["_dh_adj"] / 100.0) * dmg_mult * dh_os_mult
+            single_chg = u.get("_chg_atk", 0.0) * (u.get("_chg_dh", u["_dh_adj"]) / 100.0) * dmg_mult * dh_os_mult
+            punish_dmg = max(single_unchg, single_chg)
+            if punish_dmg > best_melee_punish_dmg:
+                best_melee_punish_dmg = punish_dmg
 
         # FCS range-band synergy (direct-fire guns outweigh homing missiles)
         syn_s, syn_w = _compute_range_synergy(u, fcs, melee_boost)
@@ -1396,6 +1408,8 @@ def compute_ac_stats(
         "lowVolleyCount": low_volley_count,
         "goodChargeCount": good_charge_count,
         "bestChargeDirectDps": round(best_charge_direct_dps, 1),
+        "meleeChargeDirectBonus": round(melee_charge_direct_bonus, 1),
+        "bestMeleePunishDmg": round(best_melee_punish_dmg, 0),
         "coralWeaponCount": coral_weapon_count,
         "hasBurn": has_burn,
         "hasShock": has_shock,
