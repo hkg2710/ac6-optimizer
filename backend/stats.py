@@ -381,6 +381,12 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             pve_hit_factor = 0.72
         elif desc == "Cluster Missile Launcher":
             pve_hit_factor = 0.50
+        # Ultra-short IdealRange (<100m) increases ricochet/whiff risk on moving targets; wide multi-pellet shotguns drop outer pellets
+        ideal_rng = u.get("IdealRange")
+        if not is_melee and u.get("WeaponType") != "Homing" and ideal_rng is not None and 0.0 < float(ideal_rng) < 100.0:
+            pve_hit_factor *= 1.0 - (100.0 - float(ideal_rng)) * 0.005
+        if desc == "Shotgun" and bullet_group >= 10.0:
+            pve_hit_factor *= 0.85
         if pve_hit_factor != 1.0:
             dps *= pve_hit_factor
             ips *= pve_hit_factor

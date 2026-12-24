@@ -3852,6 +3852,24 @@ class TestStaticPagesSupport(unittest.TestCase):
             score_build(st_zero, w, "pve_boss", "melee_rush"),
         )
 
+    def test_short_range_and_pellet_spread_pve_hit_factor(self) -> None:
+        s16 = CATALOG.get("Unit", "WR-0777 SWEET SIXTEEN")
+        hald = CATALOG.get("Unit", "SG-026 HALDEMAN")
+        zim = CATALOG.get("Unit", "SG-027 ZIMMERMAN")
+        coq = CATALOG.get("Unit", "HG-003 COQUILLETT")
+        # 102m tight Zimmerman stays at 1.0; shorter range / 13-pellet Sweet Sixteen scales down realistically
+        self.assertEqual(zim["_pve_hit_factor"], 1.0)
+        self.assertLess(s16["_pve_hit_factor"], hald["_pve_hit_factor"])
+        self.assertLess(hald["_pve_hit_factor"], zim["_pve_hit_factor"])
+        self.assertGreaterEqual(hald["_pve_hit_factor"], 0.90)
+        self.assertGreaterEqual(coq["_pve_hit_factor"], 0.90)
+        # On sustained direct DPS and stagger, wide 76m Sweet Sixteen no longer beats 102m Zimmerman
+        self.assertLess(s16["_direct_dps"], zim["_direct_dps"])
+        self.assertLess(s16["_acc_ips"], zim["_acc_ips"])
+        # Workhorse stagger pistols/shotguns retain stagger_setup tag
+        self.assertIn("stagger_setup", hald["_pairing_tags"])
+        self.assertIn("stagger_setup", coq["_pairing_tags"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
