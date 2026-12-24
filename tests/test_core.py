@@ -3733,6 +3733,31 @@ class TestStaticPagesSupport(unittest.TestCase):
                     f"{demo}: {b['build']}",
                 )
 
+    def test_non_tracking_mismatch_skip_and_chainsaw_whiff_penalty(self) -> None:
+        from backend.missions import get_mission
+        from backend.stats import is_arm_range_mismatch
+
+        rf = CATALOG.get("Unit", "MA-J-200 RANSETSU-RF")
+        eule = CATALOG.get("Unit", "EULE/60D")
+        bad_cook = CATALOG.get("Unit", "WB-0000 BAD COOK")
+        self.assertFalse(is_arm_range_mismatch(eule, rf))
+        self.assertFalse(is_arm_range_mismatch(bad_cook, rf))
+
+        # Chainsaw no longer tops CEL 240 (M38) or STRIDER (M07) in full sandbox melee_rush
+        for mid in ("ch4_reach_the_coral_convergence", "ch1_destroy_the_weaponized_mining_ship"):
+            m = get_mission(mid)
+            assert m is not None
+            res = optimize_builds(
+                DEMO_PRESETS["full"]["owned"],
+                mission_id=mid,
+                preset_id="pve_boss",
+                archetype="melee_rush",
+                os_tuning={"weapon_bay": True},
+                top_k=3,
+            )
+            self.assertIsNone(res["error"])
+            self.assertNotIn("WB-0010 DOUBLE TROUBLE", res["builds"][0]["build"].values(), f"{mid}: {res['builds'][0]['build']}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

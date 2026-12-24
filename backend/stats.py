@@ -854,6 +854,7 @@ def is_arm_range_mismatch(ra: dict[str, Any], la: dict[str, Any]) -> bool:
             or u.get("_is_melee")
             or u.get("_is_homing")
             or u.get("_has_hard_stance")
+            or u.get("Description") in NON_TRACKING_DESCS
             or u.get("_range", 0.0) <= 0.0
         ):
             return False
@@ -1041,6 +1042,7 @@ def compute_ac_stats(
     has_burn = False
     has_shock = False
     has_shao_wei = False
+    has_chainsaw = False
     tracking_firearm_count = 0
     best_charge_direct_dps = 0.0
     melee_charge_direct_bonus = 0.0
@@ -1156,6 +1158,8 @@ def compute_ac_stats(
             coral_weapon_count += 1
         if u["Name"] == "DF-GA-09 SHAO-WEI":
             has_shao_wei = True
+        elif u["Name"] == "WB-0010 DOUBLE TROUBLE":
+            has_chainsaw = True
         if u.get("Description") not in NON_TRACKING_DESCS and u.get("Description") not in ORBIT_DESCS and not u.get("_is_melee") and not u.get("_is_homing"):
             tracking_firearm_count += 1
         eff_tag = u.get("_add_effect", "")
@@ -1414,6 +1418,7 @@ def compute_ac_stats(
         "hasBurn": has_burn,
         "hasShock": has_shock,
         "hasShaoWei": has_shao_wei,
+        "hasChainsaw": has_chainsaw,
         "trackingFirearmCount": tracking_firearm_count,
         "scanStandbyTime": round(float(head.get("ScanStandbyTime") or 0.0), 1),
         "scanDistance": round(float(head.get("ScanDistance") or 0.0)),

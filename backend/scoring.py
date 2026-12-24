@@ -322,6 +322,13 @@ def score_build(
         punish_dmg = float(stats.get("bestMeleePunishDmg", 0.0))
         if punish_dmg > 0.0:
             adj += max(-0.03, min(0.045, 0.045 * ((punish_dmg - 5800.0) / 2500.0)))
+    # Mirror _unit_quick_score's stationary Chainsaw whiff penalty in score_build (extra against aerial/vertical bosses)
+    if stats.get("hasChainsaw"):
+        traits = set((mission or {}).get("recommended_traits") or [])
+        if "aerial_mobility" in traits or "vertical_mobility" in traits:
+            adj -= 0.045
+        elif archetype_id == "melee_rush":
+            adj -= 0.035
     if stats.get("homingWeaponCount", 0) >= 1:
         scan_cd = float(stats.get("scanStandbyTime") or 0.0)
         if 0.0 < scan_cd <= 5.0:
