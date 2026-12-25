@@ -3941,6 +3941,85 @@ class TestStaticPagesSupport(unittest.TestCase):
         self.assertGreater(sc_zim, sc_hald)
         self.assertGreater(sc_hald, sc_s16)
 
+    def test_m17_optimizer_never_recommends_lower_than_current_zimmerman_build(self) -> None:
+        owned = {
+            "rightArm": [
+                "SG-026 HALDEMAN", "SG-027 ZIMMERMAN", "WR-0777 SWEET SIXTEEN",
+                "HG-003 COQUILLETT", "MA-E-210 ETSUJIN", "MG-014 LUDLOW",
+                "HI-16: GU-Q1", "MA-J-200 RANSETSU-RF", "RF-024 TURNER",
+            ],
+            "leftArm": [
+                "SG-026 HALDEMAN", "SG-027 ZIMMERMAN", "WR-0777 SWEET SIXTEEN",
+                "HG-003 COQUILLETT", "Vvc-770LB", "HI-32: BU-TT/A",
+                "PB-033M ASHMEAD", "VE-67LLA",
+            ],
+            "rightBack": [
+                "BML-G1/P32DUO-03", "BML-G1/P20MLT-04", "BML-G2/P03MLT-06",
+                "Vvc-703PM", "SONGBIRDS", "VE-60SNA",
+            ],
+            "leftBack": [
+                "BML-G1/P32DUO-03", "BML-G1/P20MLT-04", "BML-G2/P03MLT-06",
+                "Vvc-703PM", "SONGBIRDS", "VE-60SNA",
+            ],
+            "head": ["HD-011 MELANDER", "VP-44S"],
+            "core": ["VP-40S", "BD-011 MELANDER"],
+            "arms": ["AA-J-123 BASHO", "VP-46S"],
+            "legs": ["LG-011 MELANDER", "06-041 MIND ALPHA"],
+            "fcs": ["FC-006 ABBOT", "FC-008 TALBOT", "FCS-G1/P01", "FCS-G2/P05", "FCS-G2/P10SLT", "FCS-G2/P12SML"],
+            "generator": ["VP-20D", "VP-20C"],
+            "booster": ["ALULA/21E", "FLUEGEL/21Z"],
+            "expansion": ["ASSAULT ARMOR", "PULSE ARMOR"],
+        }
+        current = {
+            "rightArm": "SG-027 ZIMMERMAN",
+            "leftArm": "Vvc-770LB",
+            "rightBack": "BML-G1/P32DUO-03",
+            "leftBack": "BML-G1/P32DUO-03",
+            "head": "HD-011 MELANDER",
+            "core": "VP-40S",
+            "arms": "AA-J-123 BASHO",
+            "legs": "LG-011 MELANDER",
+            "fcs": "FCS-G2/P10SLT",
+            "generator": "VP-20D",
+            "booster": "ALULA/21E",
+            "expansion": "ASSAULT ARMOR",
+        }
+        res = optimize_builds(
+            owned=owned,
+            preset_id="pve_boss",
+            mission_id="ch3_eliminate_vvii",
+            use_mission_preset=True,
+            archetype="melee_rush",
+            os_tuning={"weapon_bay": True},
+            current_build=current,
+            swap_style="balanced",
+            top_k=5,
+        )
+        self.assertIsNone(res["error"])
+        self.assertGreaterEqual(
+            res["builds"][0]["score"],
+            res["baseline"]["score"],
+            f"Top build {res['builds'][0]['build']} ({res['builds'][0]['score']}) scored below baseline ({res['baseline']['score']})",
+        )
+        self.assertEqual(res["builds"][0]["build"]["rightArm"], "SG-027 ZIMMERMAN")
+
+        # Also verify _generate_weapon_loadouts collapses arm/back Weapon Bay swaps
+        from backend.optimizer import _build_candidates, _weapon_set_sig
+        cands = _build_candidates(owned, {}, set(), None, True)
+        ll = _generate_weapon_loadouts(
+            cands,
+            {"ap": 55, "speed": 80, "stagger": 90, "damage": 90, "en": 75, "stability": 60},
+            max_loadouts=6,
+            preset_id="pve_boss",
+            archetype_id="melee_rush",
+            swap_style="balanced",
+        )
+        wsigs = [
+            _weapon_set_sig({"rightArm": c[0], "leftArm": c[1], "rightBack": c[2], "leftBack": c[3]})
+            for c in ll
+        ]
+        self.assertEqual(len(wsigs), len(set(wsigs)), f"Duplicate Weapon Bay swaps in loadouts: {ll}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

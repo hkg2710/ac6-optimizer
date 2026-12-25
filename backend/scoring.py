@@ -719,6 +719,15 @@ def _unit_quick_score(
         u.get("ENLoad", 0.0) / 900.0
     ) * (weights["en"] / 100.0) * 0.35
     score = (weights["damage"] * s_dmg + weights["stagger"] * s_stag) - cost * 35.0
+    # Mirror score_build's mobile single-shot stagger burst term so beam search ranks Zimmerman alongside/above Haldeman
+    if (
+        u.get("ReloadType") == "Single Shot"
+        and not u.get("_is_homing")
+        and not u.get("_has_hard_stance")
+        and not u.get("_is_low_pve_utility")
+    ):
+        shot_imp = u["_imp"] * u.get("_pve_hit_factor", 1.0)
+        score += max(-12.0, min(12.0, 12.0 * ((shot_imp - 460.0) / 180.0)))
 
     # Universal PvE sanity adjustments
     if u.get("_is_vertical_kinetic"):

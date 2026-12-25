@@ -562,8 +562,8 @@ def _generate_weapon_loadouts(
             if has_unit_locks:
                 sig: Any = c4
             else:
-                # Collapse R/L arm swaps and R/L shoulder swaps so loadouts_per_arch covers distinct weapon combos
-                sig = (frozenset((c4[0], c4[1])), frozenset((c4[2], c4[3])))
+                # Collapse arm/back Weapon Bay swaps and L/R mirrors so loadouts_per_arch covers distinct 4-weapon sets
+                sig = _weapon_set_sig({"rightArm": c4[0], "leftArm": c4[1], "rightBack": c4[2], "leftBack": c4[3]})
             if sig in seen_set:
                 continue
             if strict and not fits_archetype_identity(c4):
@@ -582,7 +582,11 @@ def _generate_weapon_loadouts(
         min(ranked["rightBack"], key=lambda n: CATALOG.get("Unit", n).get("Weight", 0.0)),
         min(ranked["leftBack"], key=lambda n: CATALOG.get("Unit", n).get("Weight", 0.0)),
     )
-    light_sig: Any = lightest if has_unit_locks else (frozenset((lightest[0], lightest[1])), frozenset((lightest[2], lightest[3])))
+    light_sig: Any = (
+        lightest
+        if has_unit_locks
+        else _weapon_set_sig({"rightArm": lightest[0], "leftArm": lightest[1], "rightBack": lightest[2], "leftBack": lightest[3]})
+    )
     if not chosen and light_sig not in seen_set and (lightest[0] == "(NOTHING)" or lightest[0] != lightest[2]) and (lightest[1] == "(NOTHING)" or lightest[1] != lightest[3]):
         chosen.append(lightest)
     return chosen
@@ -1430,13 +1434,14 @@ def optimize_builds(
         # Keep top dedicated-back (no-swap) loadouts in the pool so non-swap builds compete fairly under swap penalties
         if cands_nobay is not None:
             nb_loadouts = _generate_weapon_loadouts(
-                cands_nobay, weights, max_loadouts=2, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style="no_swap"
+                cands_nobay, weights, max_loadouts=3, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style="no_swap"
             )
-            seen_w = set(w_loadouts)
+            seen_w = {_weapon_set_sig({"rightArm": w[0], "leftArm": w[1], "rightBack": w[2], "leftBack": w[3]}) for w in w_loadouts}
             for nb in nb_loadouts:
-                if nb not in seen_w:
+                nb_sig = _weapon_set_sig({"rightArm": nb[0], "leftArm": nb[1], "rightBack": nb[2], "leftBack": nb[3]})
+                if nb_sig not in seen_w:
                     w_loadouts.append(nb)
-                    seen_w.add(nb)
+                    seen_w.add(nb_sig)
         for w4 in w_loadouts:
             arch_res = _optimize_frame_for_weapons(
                 w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean, swap_style=swap_style, archetype_filter=archetype_filter
