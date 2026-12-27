@@ -51,6 +51,8 @@ NON_TRACKING_DESCS = frozenset({
 })
 ORBIT_DESCS = frozenset({"Laser Orbit", "Bullet Orbit"})
 RECOIL_WARN_FACTOR = 0.85
+STRONG_STAGGER_ACC_IPS = 420.0
+STRONG_PUNISH_DIRECT_DPS = 1800.0
 LOW_FIREARM_SPEC_THRESHOLD = 80
 
 BOOST_BP = [(4.0, 1.0), (6.25, 0.925), (7.5, 0.85), (8.0, 0.775), (12.0, 0.65)]
@@ -1805,7 +1807,7 @@ def analyze_build(
             "text": "Vertical Missiles often hit ceilings in indoor PvE missions — Plasma Vertical (Vvc-70VPM) or MLT/DUO are more reliable.",
         })
 
-    if stats.get("accImpactPerSec", 0.0) >= 420 and stats.get("directDps", 0.0) >= 1800:
+    if stats.get("accImpactPerSec", 0.0) >= STRONG_STAGGER_ACC_IPS and stats.get("directDps", 0.0) >= STRONG_PUNISH_DIRECT_DPS:
         strengths.append(f"Balanced Stagger → Punish pairing (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
     elif stats.get("hasStaggerPunishCombo") and stats.get("equippedUnitCount", 0) >= 2:
         strengths.append("Combines stagger-setup and burst-punish weapons")

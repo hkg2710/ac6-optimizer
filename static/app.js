@@ -216,8 +216,8 @@ function markUpgradesDirty() {
 }
 
 function saveOsToStorage() {
-  // Never overwrite saved manual OS defaults while inspecting an empty save
-  if (state.saveData && state.saveData.os_status === "empty") return;
+  // Never overwrite saved manual OS defaults while viewing a save-derived OS state
+  if (state.saveData && (state.saveData.os_status === "empty" || state.saveData.os_status === "parsed")) return;
   try {
     localStorage.setItem("ac6_opt_os", JSON.stringify(state.osTuning));
   } catch {}

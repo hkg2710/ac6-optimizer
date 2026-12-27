@@ -7,7 +7,16 @@ from typing import Any
 
 from .arena import get_arena
 from .missions import get_mission
-from .stats import AKIMBO_PISTOL_DESCS, CATALOG, LOW_FIREARM_SPEC_THRESHOLD, RECOIL_WARN_FACTOR, SWAP_PROFILES, UNIT_SLOTS
+from .stats import (
+    AKIMBO_PISTOL_DESCS,
+    CATALOG,
+    LOW_FIREARM_SPEC_THRESHOLD,
+    RECOIL_WARN_FACTOR,
+    STRONG_PUNISH_DIRECT_DPS,
+    STRONG_STAGGER_ACC_IPS,
+    SWAP_PROFILES,
+    UNIT_SLOTS,
+)
 
 _MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
 
@@ -611,11 +620,11 @@ def _explain_build(
         else:
             reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) amplify melee strikes")
 
-    if stats["accImpactPerSec"] >= 420 and stats["directDps"] >= 1900:
+    if stats["accImpactPerSec"] >= STRONG_STAGGER_ACC_IPS and stats["directDps"] >= STRONG_PUNISH_DIRECT_DPS:
         reasons.append(f"Strong Stagger → Punish (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
-    elif stats["accImpactPerSec"] >= 420:
+    elif stats["accImpactPerSec"] >= STRONG_STAGGER_ACC_IPS:
         reasons.append(f"Fast Stagger buildup (Acc. Impact {stats['accImpactPerSec']:.0f}/s)")
-    elif stats["directDps"] >= 1900:
+    elif stats["directDps"] >= STRONG_PUNISH_DIRECT_DPS:
         reasons.append(f"High Direct Hit burst ({stats['directDps']:.0f} DPS while staggered)")
 
     if stats["legType"] == "Tetrapod" and stats.get("hoverSpeed"):

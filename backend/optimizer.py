@@ -222,24 +222,27 @@ def _generate_weapon_loadouts(
         u = CATALOG.get("Unit", name)
         return name != "(NOTHING)" and bool(u.get("RightArm") or u.get("LeftArm")) and not u.get("_is_melee")
 
+    qs_cache: dict[tuple[str, bool], float] = {}
+
+    def quick_score(name: str, include_pa_bonus: bool = True) -> float:
+        key = (name, include_pa_bonus)
+        val = qs_cache.get(key)
+        if val is None:
+            val = _unit_quick_score(
+                name, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset, include_pa_bonus=include_pa_bonus
+            )
+            qs_cache[key] = val
+        return val
+
     ranked: dict[str, list[str]] = {}
     for slot in UNIT_SLOTS:
         pool = list(cands[slot])
-        pool.sort(
-            key=lambda n: _unit_quick_score(n, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset),
-            reverse=True,
-        )
+        pool.sort(key=lambda n: quick_score(n, True), reverse=True)
         top = pool[:10]
         if len(pool) > 10:
             # Ensure non-PA punishers/stagger weapons also stay visible on shield missions
             non_pa = [
-                n for n in sorted(
-                    pool,
-                    key=lambda n: _unit_quick_score(
-                        n, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset, include_pa_bonus=False
-                    ),
-                    reverse=True,
-                )
+                n for n in sorted(pool, key=lambda n: quick_score(n, False), reverse=True)
                 if n not in top
             ][:4]
             top.extend(non_pa)
@@ -297,18 +300,27 @@ def _generate_weapon_loadouts(
         default=0.0,
     )
 
+    unit_cache: dict[str, dict[str, Any]] = {}
+
+    def get_unit(name: str) -> dict[str, Any]:
+        u_obj = unit_cache.get(name)
+        if u_obj is None:
+            u_obj = CATALOG.get("Unit", name)
+            unit_cache[name] = u_obj
+        return u_obj
+
     def breaks_identity(combo: tuple[str, ...], name: str, slot_idx: int) -> bool:
         picked_names = [*combo, name]
-        picked = [CATALOG.get("Unit", n) for n in picked_names]
+        picked = [get_unit(n) for n in picked_names]
         # User-locked slots are exempt so an explicit lock can still define the build without exempting unlocked duplicates.
-        free = [CATALOG.get("Unit", n) for i, n in enumerate(picked_names) if UNIT_SLOTS[i] not in locked_slots]
+        free = [picked[i] for i in range(len(picked_names)) if UNIT_SLOTS[i] not in locked_slots]
         if archetype_id != "pulse_breaker":
             # classify_archetype checks pulse_breaker first: one >=450 PA weapon or two >=200 PA weapons flips it.
             if any(u.get("_pa_interference", 0.0) >= 450.0 for u in free):
                 return True
             if (
                 UNIT_SLOTS[slot_idx] not in locked_slots
-                and CATALOG.get("Unit", name).get("_pa_interference", 0.0) >= 200.0
+                and picked[-1].get("_pa_interference", 0.0) >= 200.0
                 and sum(1 for u in picked if u.get("_pa_interference", 0.0) >= 200.0) >= 2
             ):
                 return True
@@ -400,9 +412,7 @@ def _generate_weapon_loadouts(
                         continue
 
                 # Score marginal PA bonus only (score_build uses maxPAInterference, not sum)
-                s = _unit_quick_score(
-                    name, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset, include_pa_bonus=False
-                )
+                s = quick_score(name, False)
                 pa_b = eff_pa_bonus(u)
                 if pa_b > cur_max_pa_bonus:
                     s += pa_b - cur_max_pa_bonus
@@ -527,10 +537,7 @@ def _generate_weapon_loadouts(
                             rem_arm = locked_left_arm_w if slot == "rightArm" else 0.0
                             if cur_arm_w + u.get("Weight", 0.0) + rem_arm > budget["arms_weight_cap"]:
                                 continue
-                        next_beam.append((
-                            acc_score + _unit_quick_score(name, weights, preset_id, archetype_id, mission=mission, use_mission_preset=use_mission_preset),
-                            combo + (name,),
-                        ))
+                        next_beam.append((acc_score + quick_score(name, True), combo + (name,)))
                 if next_beam:
                     break
         next_beam.sort(key=lambda x: x[0], reverse=True)
