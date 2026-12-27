@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.main import DEMO_PRESETS
+from backend.core_api import DEMO_PRESETS
 from backend.optimizer import _build_signature, _generate_weapon_loadouts, optimize_builds
 from backend.upgrades import compute_shop_upgrades
 from backend.save_parser import discover_save_files, parse_save_bytes, parse_save_file
@@ -218,12 +218,14 @@ class TestSaveParser(unittest.TestCase):
         self.assertEqual(parse_os_reinforce(b"\x01" * 40)[0], "present_manual")
         self.assertEqual(parse_os_reinforce(b"\x01" * 100)[0], "present_manual")
 
-        # Out-of-range levels clamp cleanly to maxLv
+        # Out-of-range levels clamp cleanly to maxLv; [13]=PULSE ARMOR (max 2), [14]=PULSE PROTECTION (max 3)
         raw = [0] * 20
         raw[0] = 99  # kinetic max 5
         raw[3] = 99  # melee max 3
         raw[5] = 1   # mitigation
         raw[12] = 1  # ASSAULT ARMOR
+        raw[13] = 2  # PULSE ARMOR (id=5020, 2/2)
+        raw[14] = 1  # PULSE PROTECTION (id=5030, 0..3)
         raw[16] = 1  # Boost Kick
         raw[18] = 1  # Weapon Bay
         status, msg, os_t = parse_os_reinforce(struct.pack("<20I", *raw))
@@ -233,8 +235,15 @@ class TestSaveParser(unittest.TestCase):
         self.assertEqual(os_t["mitigation"], 1)
         self.assertTrue(os_t["weapon_bay"])
         self.assertTrue(os_t["boost_kick"])
-        self.assertEqual(os_t["expansions"], ["ASSAULT ARMOR"])
+        self.assertEqual(os_t["expansions"], ["ASSAULT ARMOR", "PULSE ARMOR", "PULSE PROTECTION"])
         self.assertIn("Weapon Bay", msg)
+
+        # Real-save screenshot regression: [13]=2 alone maps to PULSE ARMOR, not PULSE PROTECTION
+        raw_pa = [0] * 20
+        raw_pa[13] = 2
+        _, msg_pa, os_pa = parse_os_reinforce(struct.pack("<20I", *raw_pa))
+        self.assertEqual(os_pa["expansions"], ["PULSE ARMOR"])
+        self.assertIn("PULSE ARMOR", msg_pa)
 
     def test_real_save_if_present(self) -> None:
         saves = discover_save_files()
@@ -1482,7 +1491,7 @@ class TestLogicAuditRegressions(unittest.TestCase):
         ch2_owned = {k: list(v) for k, v in DEMO_PRESETS["chapter1"]["owned"].items()}
         ch2_owned["rightArm"].append("SG-027 ZIMMERMAN")
         ch2_owned["rightBack"].append("SONGBIRDS")
-        mp2 = infer_mission_progress({2010: 1, 7900: 1, 7920: 1, 7970: 1, 7980: 1}, {}, ch2_owned)
+        mp2 = infer_mission_progress({2010: 0x13, 7900: 0x13, 7920: 0x03, 7970: 0x13, 7980: 0x13}, {}, ch2_owned)
         self.assertEqual(mp2["detection_mode"], "inventory_inferred")
         self.assertEqual(mp2["inferred_chapter"], 2)
 
@@ -3331,9 +3340,26 @@ class TestAuditLoopFixes(unittest.TestCase):
         ch2_inv["legs"].append("EL-TL-10 FIRMEZA")
         ch2_inv["fcs"].append("FC-008 TALBOT")
         ch2_inv["booster"].append("ALULA/21E")
-        mp_ch2_open = infer_mission_progress({2050: 1, 2120: 0}, {}, ch2_inv)
+        mp_ch2_open = infer_mission_progress({2050: 0x13, 2120: 0}, {}, ch2_inv)
         self.assertEqual(mp_ch2_open["detection_mode"], "save_flags")
         self.assertEqual(mp_ch2_open["recommended_mission_id"], "ch2_infiltrate_grid_086")
+
+        # Real AC6 MissionFlag=1 without MissionAchieve is open (not cleared),
+        # and Loghunt rewards (UnlockChapter=None) must not override real Ch.3 save_flags.
+        ch3_inv_with_loghunt = {k: list(v) for k, v in DEMO_PRESETS["midgame"]["owned"].items()}
+        ch3_inv_with_loghunt["rightArm"].append("IA-C01W1: NEBULA")
+        mp_ch3 = infer_mission_progress(
+            {3043: 1, 3320: 1, 7950: 1, 3500: 0},
+            {3043: 0},
+            ch3_inv_with_loghunt,
+        )
+        self.assertEqual(mp_ch3["detection_mode"], "save_flags")
+        self.assertEqual(mp_ch3["recommended_mission_id"], "ch3_eliminate_honest_brute")
+        self.assertIn("ch3_attack_the_old_spaceport", mp_ch3["cleared_mission_ids"])
+        self.assertEqual(
+            mp_ch3["candidate_mission_ids"][:3],
+            ["ch3_eliminate_honest_brute", "ch3_defend_the_old_spaceport", "ch3_historic_data_recovery"],
+        )
 
         # 2. upgrades: both mission_id and arena_id returns error instead of raising
         u_both = compute_shop_upgrades(DEMO_PRESETS["chapter1"]["owned"], mission_id="ch1_illegal_entry", arena_id="arena_100")
@@ -4019,6 +4045,78 @@ class TestStaticPagesSupport(unittest.TestCase):
             for c in ll
         ]
         self.assertEqual(len(wsigs), len(set(wsigs)), f"Duplicate Weapon Bay swaps in loadouts: {ll}")
+
+    def test_full_audit_regressions(self) -> None:
+        from backend.scoring import score_build
+        from backend.stats import normalize_os_tuning
+
+        # 1. bayWaitFrac averages across sides (<= 1.0)
+        dual_bay = {
+            "rightArm": "DF-BA-06 XUAN-GE",
+            "leftArm": "DF-BA-06 XUAN-GE",
+            "rightBack": "MAJESTIC",
+            "leftBack": "MAJESTIC",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-022T BORNEMISSZA",
+            "booster": None,
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20D",
+            "expansion": None,
+        }
+        st_on = compute_ac_stats(dual_bay, {"weapon_bay": True})
+        self.assertEqual(st_on["bayPairCount"], 2)
+        self.assertLessEqual(st_on["bayWaitFrac"], 1.0)
+
+        # 2. Non-string slot value raises ValueError; normalize_os_tuning rejects non-dict & bool levels
+        with self.assertRaises(ValueError):
+            compute_ac_stats({**dual_bay, "head": []})
+        self.assertEqual(normalize_os_tuning("not_a_dict")["kinetic"], 0)  # type: ignore[arg-type]
+        self.assertEqual(normalize_os_tuning({"kinetic": True})["kinetic"], 0)
+
+        # 3. score_build handles all-zero weights without ZeroDivisionError
+        sc0 = score_build(st_on, {k: 0.0 for k in ("ap", "speed", "stagger", "damage", "en", "stability")}, "pve_mission")
+        self.assertIsInstance(sc0, float)
+
+        # 4. _build_candidates allows dropping overloaded back weapon to (NOTHING)
+        tight_owned = {
+            **DEMO_PRESETS["chapter1"]["owned"],
+            "rightArm": ["SG-027 ZIMMERMAN"],
+            "leftArm": [],
+            "rightBack": ["VE-60LCA"],
+            "leftBack": [],
+            "legs": ["NACHTREIHER/42E"],
+        }
+        res_drop = optimize_builds(tight_owned, locked={"rightArm": "SG-027 ZIMMERMAN"}, os_tuning={"weapon_bay": False})
+        self.assertIsNone(res_drop["error"])
+
+        # 5. Missing booster with non-Tank legs reports explicit booster error
+        no_bst = {**DEMO_PRESETS["chapter1"]["owned"], "booster": []}
+        res_bst = optimize_builds(no_bst)
+        self.assertIn("booster", res_bst["error"].lower())
+
+        # 6. upgrades: excluded required weapon never grants +40.0 in owned_swaps
+        worm_cur = {
+            **DEMO_PRESETS["full"]["equipped"],
+            "rightBack": "VE-60SNA",
+            "leftBack": "VE-60SNA",
+        }
+        up_ex = compute_shop_upgrades(
+            DEMO_PRESETS["full"]["owned"],
+            mission_id="ch3_destroy_the_ice_worm",
+            excluded=["VE-60SNA"],
+            current_build=worm_cur,
+        )
+        for sw in up_ex["owned_swaps"]:
+            opt_chk = optimize_builds(
+                DEMO_PRESETS["full"]["owned"],
+                mission_id="ch3_destroy_the_ice_worm",
+                excluded=["VE-60SNA"],
+                current_build={**worm_cur, sw["slot"]: None if sw["to_part"] == "(NOTHING)" else sw["to_part"]},
+                top_k=1,
+            )
+            self.assertAlmostEqual(sw["score"], opt_chk["baseline"]["score"], places=2)
 
 
 if __name__ == "__main__":

@@ -507,7 +507,7 @@ def score_build(
     elif archetype_id == "missile_kite":
         if stats.get("homingWeaponCount", 0) >= 2 and eff_boost >= 325.0:
             adj += 0.06
-        if stats["totalWeight"] >= 75000 or eff_boost < 325.0:
+        if stats["totalWeight"] > 75000 or eff_boost < 325.0:
             adj -= 0.12
     elif archetype_id == "energy_spec":
         if is_en_focused and stats.get("enFirearmSpec", 100) >= 120:
@@ -515,14 +515,14 @@ def score_build(
     elif archetype_id == "melee_rush":
         if stats.get("lungingMeleeCount", 0) >= 1 and not is_tank:
             adj += 0.06
-        if stats["totalWeight"] >= 75000 or eff_boost < 325.0:
+        if stats["totalWeight"] > 75000 or eff_boost < 325.0:
             adj -= 0.14
         elif eff_boost >= 340.0:
             adj += 0.04
     elif archetype_id == "mid_kinetic":
         if stats.get("primaryRangeBand") == "mid" and not is_tank:
             adj += 0.05
-        if stats["totalWeight"] >= 76000 or eff_boost < 315.0:
+        if stats["totalWeight"] > 75000 or eff_boost < 315.0:
             adj -= 0.08
 
     empty_penalty = 0.0
@@ -530,6 +530,8 @@ def score_build(
         empty_penalty = 0.08 * (4 - stats["equippedUnitCount"])
 
     total_w = sum(weights.values())
+    if total_w <= 0:
+        total_w = 1.0
     raw = (
         weights["ap"] * s_ap
         + weights["stability"] * s_stab
@@ -707,11 +709,12 @@ def _unit_quick_score(
         return -50.0
     u = CATALOG.get("Unit", name)
     if u.get("_is_shield"):
-        base = (weights["ap"] * 0.55 + weights["stability"] * 0.45) * (u.get("_damage_mit", 40.0) / 100.0)
+        base = (weights["ap"] * 0.55 + weights["stability"] * 0.45) * (u.get("_shield_score", u.get("_damage_mit", 40.0)) / 100.0)
         return base - 15.0 if archetype_id in ("melee_rush", "tetra_artillery", "tank_juggernaut") else base
 
     # Blend charged direct DPS for lunging melee in melee_rush/boss so Pile Bunker/Lance enter beam search
-    use_chg_melee = u.get("_is_lunging_melee") and (archetype_id == "melee_rush" or preset_id == "pve_boss")
+    is_boss_ctx = preset_id == "pve_boss" or bool(mission and use_mission_preset and mission.get("preset_base") == "pve_boss")
+    use_chg_melee = u.get("_is_lunging_melee") and (archetype_id == "melee_rush" or is_boss_ctx)
     eff_u_direct_dps = max(u["_direct_dps"], 0.5 * (u["_direct_dps"] + u.get("_chg_direct_dps", 0.0))) if use_chg_melee else u["_direct_dps"]
     s_dmg = 0.45 * u["_dps"] / 500.0 + 0.55 * eff_u_direct_dps / 850.0
     s_stag = 0.45 * u["_ips"] / 300.0 + 0.55 * u["_acc_ips"] / 180.0
@@ -778,7 +781,7 @@ def _unit_quick_score(
     desc = u.get("Description") or ""
     raw_chg = u.get("ChgAttackPower")
     chg_atk = (float(raw_chg[0]) * float(raw_chg[1])) if isinstance(raw_chg, list) else float(raw_chg or 0.0)
-    melee_punish_bonus = min(75.0, (chg_atk * (u["_dh_adj"] / 100.0)) / 120.0) if u.get("_is_melee") else 0.0
+    melee_punish_bonus = min(75.0, (chg_atk * (u.get("_chg_dh", u["_dh_adj"]) / 100.0)) / 120.0) if u.get("_is_melee") else 0.0
 
     if archetype_id == "melee_rush":
         if u.get("_is_lunging_melee"):

@@ -12,7 +12,6 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .core_api import (
-    DEMO_PRESETS,
     make_demo_payload,
     make_meta_payload,
     run_optimize_payload,

@@ -210,7 +210,14 @@ function saveSwapStyleToStorage() {
   }
 }
 
+function markUpgradesDirty() {
+  state.upgradesDirty = true;
+  state.upgradeSeq++;
+}
+
 function saveOsToStorage() {
+  // Never overwrite saved manual OS defaults while inspecting an empty save
+  if (state.saveData && state.saveData.os_status === "empty") return;
   try {
     localStorage.setItem("ac6_opt_os", JSON.stringify(state.osTuning));
   } catch {}
@@ -383,7 +390,7 @@ function selectArena(arenaId, { mode = "manual", triggerOptimize = true } = {}) 
   renderPresets();
   renderSliders();
   renderArenaStatus();
-  state.upgradesDirty = true;
+  markUpgradesDirty();
   if (triggerOptimize) runOptimize();
 }
 
@@ -414,7 +421,7 @@ function switchTargetMode(mode, { triggerOptimize = true } = {}) {
     briefCard.classList.add("hidden");
     briefCard.innerHTML = "";
   }
-  state.upgradesDirty = true;
+  markUpgradesDirty();
 
   if (next === "arena") {
     if (!state.arenaId && state.arenaProgress && getArenaMeta(state.arenaProgress.recommended_arena_id)) {
@@ -562,7 +569,7 @@ function selectMission(missionId, { mode = "manual", triggerOptimize = true } = 
   renderPresets();
   renderSliders();
   renderMissionStatus();
-  state.upgradesDirty = true;
+  markUpgradesDirty();
   if (triggerOptimize) runOptimize();
 }
 
@@ -590,7 +597,7 @@ function renderPresets() {
       }
       renderPresets();
       renderSliders();
-      state.upgradesDirty = true;
+      markUpgradesDirty();
       runOptimize();
     };
     grid.appendChild(btn);
@@ -622,7 +629,7 @@ function renderSliders() {
         if (state.targetMode === "arena") renderArenaStatus();
         else renderMissionStatus();
       }
-      state.upgradesDirty = true;
+      markUpgradesDirty();
     };
     wrap.appendChild(row);
   }
@@ -639,6 +646,11 @@ function renderLegTypes() {
       if (state.legTypes.has(lt)) {
         if (state.legTypes.size === 1) return; // keep at least one
         state.legTypes.delete(lt);
+        if (lt === "Tank" && state.locked.booster === "(NOTHING)") {
+          delete state.locked.booster;
+          renderLockSelectors();
+          showToast("Cleared booster lock '(NOTHING)' (Tank legs disabled).");
+        }
         if (state.locked.legs) {
           if (!state.legTypes.has(state.legMeta.get(state.locked.legs))) {
             const dropped = state.locked.legs;
@@ -651,7 +663,7 @@ function renderLegTypes() {
         state.legTypes.add(lt);
       }
       renderLegTypes();
-      state.upgradesDirty = true;
+      markUpgradesDirty();
     };
     wrap.appendChild(pill);
   }
@@ -677,7 +689,7 @@ function renderOsControls() {
       state.osTuning[k] = Number(input.value);
       num.textContent = `Lv.${input.value}`;
       saveOsToStorage();
-      state.upgradesDirty = true;
+      markUpgradesDirty();
     };
     wrap.appendChild(row);
   }
@@ -688,7 +700,7 @@ function renderOsControls() {
     saveOsToStorage();
     pruneInvalidLocks();
     renderLockSelectors();
-    state.upgradesDirty = true;
+    markUpgradesDirty();
   };
 
   const expWrap = $("osExpansions");
@@ -712,7 +724,7 @@ function renderOsControls() {
       pruneInvalidLocks();
       renderLockSelectors();
       renderInventory();
-      state.upgradesDirty = true;
+      markUpgradesDirty();
     };
     const txt = document.createElement("span");
     txt.textContent = item.name;
@@ -738,7 +750,7 @@ function getSlotOptions(slot) {
   if (["rightArm", "leftArm", "rightBack", "leftBack", "expansion"].includes(slot)) {
     list.push("(NOTHING)");
   } else if (slot === "booster") {
-    const hasTank = (state.saveData.owned.legs || []).some((n) => state.legMeta.get(n) === "Tank");
+    const hasTank = state.legTypes.has("Tank") && (state.saveData.owned.legs || []).some((n) => state.legMeta.get(n) === "Tank");
     if (hasTank) list.push("(NOTHING)");
   }
   return list;
@@ -747,7 +759,7 @@ function getSlotOptions(slot) {
 function applySlotLock(slot, value) {
   if (!value) {
     delete state.locked[slot];
-    state.upgradesDirty = true;
+    markUpgradesDirty();
     return { ok: true, message: null };
   }
   state.locked[slot] = value;
@@ -778,7 +790,7 @@ function applySlotLock(slot, value) {
     }
   }
   renderLockSelectors();
-  state.upgradesDirty = true;
+  markUpgradesDirty();
   return { ok: true, message };
 }
 
@@ -817,7 +829,7 @@ function excludePart(name) {
   }
   if (removedLock) renderLockSelectors();
   renderExcludeTags();
-  state.upgradesDirty = true;
+  markUpgradesDirty();
   return removedLock;
 }
 
@@ -835,7 +847,7 @@ function renderExcludeTags() {
     tag.querySelector("button").onclick = () => {
       state.excluded.delete(name);
       renderExcludeTags();
-      state.upgradesDirty = true;
+      markUpgradesDirty();
     };
     list.appendChild(tag);
   }
@@ -855,7 +867,7 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
   state.savePath = data.is_demo ? null : (data.source && data.source.endsWith(".sl2") && data.mtime ? data.source : null);
   state.saveMtime = data.mtime || null;
   state.saveSize = data.size || null;
-  state.upgradesDirty = true;
+  markUpgradesDirty();
 
   // Reset leg filter if the newly loaded inventory has no matching legs
   const ownedLegs = data.owned.legs || [];
@@ -1044,10 +1056,14 @@ async function runOptimize({ keepSelection = false } = {}) {
     }
   } catch (err) {
     if (seq !== state.optSeq) return;
-    state.upgradeSeq++;
-    state.upgradesDirty = true;
+    markUpgradesDirty();
     state.lastResults = null;
     $("topBuildsList").innerHTML = "";
+    const brief = $("missionBriefCard");
+    if (brief) {
+      brief.classList.add("hidden");
+      brief.innerHTML = "";
+    }
     $("baselineAnalysis").classList.add("hidden");
     $("compareSection").classList.add("hidden");
     $("optimizeError").textContent = "Optimization error: " + err.message;
@@ -1166,7 +1182,7 @@ function renderMissionBrief(mission, warnings = []) {
       state.archetype = state.archetype === aid ? "" : aid;
       const sel = $("archetypeSelect");
       if (sel) sel.value = state.archetype;
-      state.upgradesDirty = true;
+      markUpgradesDirty();
       runOptimize();
     };
   });
@@ -1240,7 +1256,7 @@ function renderArenaBrief(arena, warnings = []) {
       state.archetype = state.archetype === aid ? "" : aid;
       const sel = $("archetypeSelect");
       if (sel) sel.value = state.archetype;
-      state.upgradesDirty = true;
+      markUpgradesDirty();
       runOptimize();
     };
   });
@@ -1680,6 +1696,14 @@ function renderInventory() {
 
   const grid = $("inventoryGrid");
   grid.innerHTML = "";
+  const warnings = Array.isArray(state.saveData.warnings) ? state.saveData.warnings : [];
+  if (warnings.length) {
+    const warnBox = document.createElement("div");
+    warnBox.className = "alert alert-warn";
+    warnBox.style.gridColumn = "1 / -1";
+    warnBox.innerHTML = warnings.map((w) => escapeHtml(w)).join("<br/>");
+    grid.appendChild(warnBox);
+  }
   for (const slot of ALL_SLOTS) {
     const items = (state.saveData.owned[slot] || []).filter((n) => !q || n.toLowerCase().includes(q));
     if (q && items.length === 0) continue;
@@ -1801,7 +1825,7 @@ async function init() {
     archSel.value = state.archetype || "";
     archSel.onchange = () => {
       state.archetype = archSel.value || "";
-      state.upgradesDirty = true;
+      markUpgradesDirty();
       runOptimize();
     };
   }
@@ -1824,7 +1848,7 @@ async function init() {
       saveSwapStyleToStorage();
       pruneInvalidLocks();
       renderLockSelectors();
-      state.upgradesDirty = true;
+      markUpgradesDirty();
       runOptimize();
     };
   }
@@ -1922,12 +1946,12 @@ async function init() {
   $("btnClearLocks").onclick = () => {
     state.locked = {};
     renderLockSelectors();
-    state.upgradesDirty = true;
+    markUpgradesDirty();
   };
   $("btnClearExcludes").onclick = () => {
     state.excluded.clear();
     renderExcludeTags();
-    state.upgradesDirty = true;
+    markUpgradesDirty();
   };
   $("btnAddExclude").onclick = () => {
     const v = $("excludeSearch").value.trim();
@@ -1961,7 +1985,7 @@ async function init() {
 
   // Auto-load local Steam save when present, fallback to Demo Chapter 1 (avoids noisy 404 on fresh machines)
   const loaded = state.meta.has_local_save ? await loadLocalSave() : null;
-  if (!loaded || !loaded.ok) {
+  if (!loaded || (!loaded.ok && !loaded.stale)) {
     $("demoSelect").value = "chapter1";
     await loadDemo("chapter1");
     showToast("No Steam save found — switched to Demo mode.");

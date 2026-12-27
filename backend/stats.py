@@ -747,13 +747,17 @@ CATALOG = PartsCatalog()
 
 def normalize_os_tuning(raw: dict[str, Any] | None) -> dict[str, Any]:
     out = dict(DEFAULT_OS_TUNING)
-    if not raw:
+    if not isinstance(raw, dict):
         return out
     for k, max_lvl in OS_LEVEL_MAX.items():
-        try:
-            v = int(raw.get(k, 0))
-        except (TypeError, ValueError, OverflowError):
+        val = raw.get(k, 0)
+        if isinstance(val, bool):
             v = 0
+        else:
+            try:
+                v = int(val)
+            except (TypeError, ValueError, OverflowError):
+                v = 0
         out[k] = max(0, min(max_lvl, v))
     wb = raw.get("weapon_bay", False)
     out["weapon_bay"] = wb.strip().lower() in ("1", "true", "yes", "on") if isinstance(wb, str) else bool(wb)
@@ -879,6 +883,11 @@ def compute_ac_stats(
     os_t = os_tuning if (_pre_normalized_os and os_tuning is not None) else normalize_os_tuning(os_tuning)
     swap_key = swap_style if swap_style in SWAP_PROFILES else "balanced"
     swap_prof = SWAP_PROFILES[swap_key]
+
+    for s in ALL_SLOTS:
+        val = build.get(s)
+        if val is not None and not isinstance(val, str):
+            raise ValueError(f"Invalid non-string value in slot '{s}': {val!r}")
 
     head = CATALOG.get("Head", build.get("head"))
     core = CATALOG.get("Core", build.get("core"))
@@ -1468,7 +1477,7 @@ def compute_ac_stats(
         "swapStyle": swap_key,
         "bayPairCount": len(bay_details),
         "baySwapPerSec": round(bay_sw_per_sec, 3),
-        "bayWaitFrac": round(bay_wait_frac, 3),
+        "bayWaitFrac": round(bay_wait_frac / len(bay_details), 3) if bay_details else 0.0,
         "bayOverheatSides": bay_overheat_sides,
         "bayDetails": bay_details,
     }

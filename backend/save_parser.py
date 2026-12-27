@@ -52,7 +52,7 @@ EQ_INVENTORY_MAX_SLOTS = 1024
 UNIT_NONE_SENTINELS = {299100, 299300, 0xFFFFFFFF}
 
 # OsReinforce (80 bytes = <20I) in OsReinforce.param ID-ascending order.
-# Indices [5]=1010, [12]=5010, [16]=5050, [18]=5070 verified on real AC60000.sl2;
+# Indices [0]=10, [5]=1010, [9]=2020, [12]=5010, [13]=5020, [14]=5030, [16]=5050, [18]=5070 verified on real AC60000.sl2 + in-game UI;
 # shortcut: [1]=20 (energy) and [2]=30 (explosive) follow param ID/textId order, confirm with a save diff if ever mismatched.
 OS_REINFORCE_SIZE = 80
 OS_REINFORCE_SLOTS: tuple[tuple[str, int, str | None], ...] = (
@@ -69,8 +69,8 @@ OS_REINFORCE_SLOTS: tuple[tuple[str, int, str | None], ...] = (
     ("access_speed", 2, None),         # [10] id=3010
     ("weight_control", 1, None),       # [11] id=4010
     ("assault_armor", 3, "ASSAULT ARMOR"),       # [12] id=5010
-    ("pulse_protection", 2, "PULSE PROTECTION"), # [13] id=5020
-    ("pulse_armor", 3, "PULSE ARMOR"),           # [14] id=5030
+    ("pulse_armor", 2, "PULSE ARMOR"),           # [13] id=5020
+    ("pulse_protection", 3, "PULSE PROTECTION"), # [14] id=5030
     ("terminal_armor", 1, "TERMINAL ARMOR"),     # [15] id=5040
     ("boost_kick", 1, None),           # [16] id=5050
     ("manual_aim", 1, None),           # [17] id=5060
@@ -471,6 +471,9 @@ def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, boo
                 continue
             pm = part_meta.get(c)
             uch = pm.get("UnlockChapter") if pm else None
+            # Loghunt rewards without a chapter lock (e.g. NEBULA) can be unlocked before the mission they clue
+            if not isinstance(uch, int) and pm and pm.get("UnlockSource") == "reward_or_loghunt":
+                continue
             clue_ch = min(m["chapter"], uch) if isinstance(uch, int) else m["chapter"]
             if c not in part_earliest_ch or clue_ch < part_earliest_ch[c]:
                 part_earliest_ch[c] = clue_ch
@@ -514,10 +517,11 @@ def infer_mission_progress(
             continue
         is_cleared = any(
             (mid in mission_achieve and mission_achieve[mid] != 0xFF)
-            or (mission_flags.get(mid, 0) != 0)
+            or (mission_flags.get(mid, 0) & ~1 != 0)
             for mid in mids
         )
-        is_open = any((mid in mission_flags and mission_flags[mid] == 0) for mid in mids) and not is_cleared
+        # Flag bit 0 alone (state=1) marks an unlocked/viewed mission, not cleared until MissionAchieve or higher bits are set
+        is_open = any((mid in mission_flags and mission_flags[mid] in (0, 1)) for mid in mids) and not is_cleared
         if is_cleared and m["id"] not in seen_cleared:
             cleared_list.append(m)
             seen_cleared.add(m["id"])

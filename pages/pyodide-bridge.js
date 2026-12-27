@@ -83,7 +83,12 @@
           return r.ok ? jsonResponse(r.data, 200) : jsonResponse({ detail: r.detail }, r.status || 500);
         }
         if (method === "GET" && pathname.startsWith("/api/demo/")) {
-          const demoId = decodeURIComponent(pathname.slice("/api/demo/".length));
+          let demoId;
+          try {
+            demoId = decodeURIComponent(pathname.slice("/api/demo/".length));
+          } catch {
+            return jsonResponse({ detail: "Invalid demo preset identifier." }, 400);
+          }
           const r = await callWorker("demo", { demo_id: demoId });
           return r.ok ? jsonResponse(r.data, 200) : jsonResponse({ detail: r.detail }, r.status || 404);
         }
@@ -157,7 +162,7 @@
           msg.startsWith("Engine error")
         ) {
           el.textContent = msg;
-          el.className = cls === "warn" ? "status-pill warn" : "status-pill";
+          el.className = cls === "warn" ? "status-pill warn" : (cls === "ok" ? "status-pill ok" : "status-pill");
         }
       },
     });

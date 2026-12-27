@@ -97,8 +97,10 @@ ac6-optimizer/
 │   ├── py-worker.js     # Pyodide Web Worker + Web Crypto raw AES-128-CBC decryptor
 │   └── pyodide-bridge.js # Same-origin /api/* fetch interceptor for GitHub Pages
 ├── scripts/
-│   ├── build_arena_data.py # Extracts arena.json from game regulation data
-│   └── build_pages.py   # Assembles static dist/ bundle for GitHub Pages
+│   ├── build_arena_data.py      # Extracts arena.json from game regulation data
+│   ├── build_nexus_package.py   # Builds clean Nexus Mods source zip
+│   ├── build_pages.py           # Assembles static dist/ bundle for GitHub Pages
+│   └── capture_nexus_screenshots.py # Captures Demo screenshots (strips APPDATA)
 ├── static/
 │   ├── app.js           # Client state, API calls, save auto-watch, build comparison UI
 │   ├── index.html       # Web UI layout
@@ -150,7 +152,7 @@ The test suite covers patch 1.09 formulas, `MissileLockCorrection` & `ChargeTime
 
 ## Known Limitations
 
-- **OS Tuning `energy` vs `explosive` slot verification**: `OsReinforce` indices `[5]=mitigation`, `[12]=ASSAULT ARMOR`, `[16]=boost_kick`, and `[18]=weapon_bay` are verified on a real `AC60000.sl2` save. Indices `[1]=20 (energy)` and `[2]=30 (explosive)` follow `OsReinforce.param` ID/`textId` order and have not yet been verified via a live save diff.
+- **OS Tuning `energy` vs `explosive` slot verification**: `OsReinforce` indices `[0]=kinetic`, `[5]=mitigation`, `[9]=repair_kits`, `[12]=ASSAULT ARMOR`, `[13]=PULSE ARMOR`, `[14]=PULSE PROTECTION`, `[16]=boost_kick`, and `[18]=weapon_bay` are verified on a real `AC60000.sl2` save + in-game OS Tuning UI. Indices `[1]=20 (energy)` and `[2]=30 (explosive)` follow `OsReinforce.param` ID/`textId` order and have not yet been verified via a live save diff.
 - **Post-1.05 `PAInterference` proxy**: `parts_data.json` does not contain true post-1.05 shield-break HP multipliers, so `pulse_breaker` / `pve_shield` still use `PAInterference` as an approximate proxy.
 - **Heuristic Calibration (`D-05`)**: `pve_hit_factor` and melee cycle durations remain uncalibrated heuristics pending in-game AC Test benchmarks.
 - **Heuristic Optimization**: The optimizer uses beam search + coordinate ascent for fast interactive results (~290–560 ms on full 231-part catalogs, ~770 ms for upgrade scans) rather than exhaustive global search.

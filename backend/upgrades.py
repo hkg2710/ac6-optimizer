@@ -119,8 +119,9 @@ def compute_shop_upgrades(
     base_stats = base["stats"]
     base_arch = classify_archetype(base_stats)
     req_names = list((mission or {}).get("required_weapons") or [])
+    req_available = [r for r in req_names if r not in excluded_set]
     base_score = score_build(base_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
-    base_score += _required_weapon_bonus(base_build, req_names)
+    base_score += _required_weapon_bonus(base_build, req_available)
 
     eff_bay = bool(os_t["weapon_bay"]) and swap_style != "no_swap"
     try:
@@ -419,7 +420,7 @@ def compute_shop_upgrades(
             cur_st = compute_ac_stats(current_build, os_t, _pre_normalized_os=True, swap_style=swap_style)
             cur_arch = classify_archetype(cur_st)
             cur_score = score_build(cur_st, weights, eff_preset, archetype_id=cur_arch, mission=mission, use_mission_preset=use_mission_preset)
-            cur_score += _required_weapon_bonus(current_build, req_names)
+            cur_score += _required_weapon_bonus(current_build, req_available)
             if cur_st.get("valid"):
                 cur_leg_is_tank = CATALOG.get("Legs", current_build.get("legs")).get("LegType") == "Tank"
                 avail_boosters = [
@@ -481,7 +482,7 @@ def compute_shop_upgrades(
                             if archetype and t_arch != archetype:
                                 continue
                             t_sc = score_build(t_st, weights, eff_preset, archetype_id=t_arch, mission=mission, use_mission_preset=use_mission_preset)
-                            t_sc += _required_weapon_bonus(tr, req_names)
+                            t_sc += _required_weapon_bonus(tr, req_available)
                             if t_sc > best_swap_score:
                                 best_swap_score = t_sc
                         if best_swap_score > -1e8:

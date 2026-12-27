@@ -158,4 +158,8 @@ test("createApiBridge maps local-only endpoints and enforces 100 MB upload limit
   const badRes = await bridgeFetch("/api/saves/upload", { method: "POST", body: badFd });
   assert.equal(badRes.status, 400);
   assert.equal(worker.sent.length, 0);
+
+  const badDemo = await bridgeFetch("/api/demo/%E0%A4%A");
+  assert.equal(badDemo.status, 400);
+  assert.equal(worker.sent.length, 0);
 });

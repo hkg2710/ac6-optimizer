@@ -9,7 +9,6 @@ from .arena import summarize_arena
 from .missions import summarize_mission
 from .scoring import (
     ARCHETYPES,
-    NORM_REF,
     PRESETS,
     _MID_RIFLE_DESCS,
     _explain_build,
@@ -1382,6 +1381,19 @@ def optimize_builds(
                 "error": err_msg,
             }
 
+    if not cands["booster"] and all(CATALOG.get("Legs", n).get("LegType") != "Tank" for n in cands["legs"]):
+        return {
+            "builds": [],
+            "preset": eff_preset,
+            "weights": weights,
+            "baseline": None,
+            "mission": mission_summary,
+            "mission_warnings": mission_warnings_init,
+            "arena": arena_summary,
+            "arena_warnings": arena_warnings,
+            "error": "No valid part available for slot 'booster' (required for non-Tank legs).",
+        }
+
     req_avail, mission_warnings = _mission_required_info(mission, cands, excluded_set)
     if mission_warnings_init:
         mission_warnings = mission_warnings_init + mission_warnings
@@ -1424,38 +1436,53 @@ def optimize_builds(
             cands_nobay = None
 
     loadouts_per_arch = 4 if len(active_archetypes) >= 4 else 6
-    for aid in active_archetypes:
-        exp_name = _pick_expansion(
-            cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=aid, mission=mission, use_mission_preset=use_mission_preset
-        )
-        w_loadouts = _generate_weapon_loadouts(
-            cands, weights, max_loadouts=loadouts_per_arch, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style=swap_style
-        )
-        # Keep top dedicated-back (no-swap) loadouts in the pool so non-swap builds compete fairly under swap penalties
-        if cands_nobay is not None:
-            nb_loadouts = _generate_weapon_loadouts(
-                cands_nobay, weights, max_loadouts=3, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style="no_swap"
+    # Retry once allowing "(NOTHING)" on unlocked weapon slots if overloaded parts yield zero legal builds
+    cands_passes = [cands]
+    if owned is not None:
+        cands_empty_ok = {k: list(v) for k, v in cands.items()}
+        added_empty = False
+        for s in UNIT_SLOTS:
+            if s not in locked_clean and "(NOTHING)" not in cands_empty_ok[s]:
+                cands_empty_ok[s].append("(NOTHING)")
+                added_empty = True
+        if added_empty:
+            cands_passes.append(cands_empty_ok)
+
+    for pass_idx, pass_cands in enumerate(cands_passes):
+        if pass_idx > 0 and all_results:
+            break
+        for aid in active_archetypes:
+            exp_name = _pick_expansion(
+                pass_cands["expansion"], eff_preset, locked_clean.get("expansion"), archetype_id=aid, mission=mission, use_mission_preset=use_mission_preset
             )
-            seen_w = {_weapon_set_sig({"rightArm": w[0], "leftArm": w[1], "rightBack": w[2], "leftBack": w[3]}) for w in w_loadouts}
-            for nb in nb_loadouts:
-                nb_sig = _weapon_set_sig({"rightArm": nb[0], "leftArm": nb[1], "rightBack": nb[2], "leftBack": nb[3]})
-                if nb_sig not in seen_w:
-                    w_loadouts.append(nb)
-                    seen_w.add(nb_sig)
-        for w4 in w_loadouts:
-            arch_res = _optimize_frame_for_weapons(
-                w4, cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean, swap_style=swap_style, archetype_filter=archetype_filter
+            w_loadouts = _generate_weapon_loadouts(
+                pass_cands, weights, max_loadouts=loadouts_per_arch, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style=swap_style
             )
-            # Re-classify and re-score with canonical archetype so result scores exactly match baseline / upgrades
-            res_canon = []
-            for _, b, st, _ in arch_res:
-                real_arch = classify_archetype(st)
-                if archetype_filter and real_arch != archetype_filter:
-                    continue
-                canon_sc = score_build(st, weights, eff_preset, archetype_id=real_arch, mission=mission, use_mission_preset=use_mission_preset)
-                canon_sc = round(canon_sc + _required_weapon_bonus(b, req_avail), 2)
-                res_canon.append((canon_sc, b, st, real_arch))
-            all_results.extend(res_canon)
+            # Keep top dedicated-back (no-swap) loadouts in the pool so non-swap builds compete fairly under swap penalties
+            if pass_idx == 0 and cands_nobay is not None:
+                nb_loadouts = _generate_weapon_loadouts(
+                    cands_nobay, weights, max_loadouts=3, preset_id=eff_preset, archetype_id=aid, locked=locked_clean, mission=mission, use_mission_preset=use_mission_preset, swap_style="no_swap"
+                )
+                seen_w = {_weapon_set_sig({"rightArm": w[0], "leftArm": w[1], "rightBack": w[2], "leftBack": w[3]}) for w in w_loadouts}
+                for nb in nb_loadouts:
+                    nb_sig = _weapon_set_sig({"rightArm": nb[0], "leftArm": nb[1], "rightBack": nb[2], "leftBack": nb[3]})
+                    if nb_sig not in seen_w:
+                        w_loadouts.append(nb)
+                        seen_w.add(nb_sig)
+            for w4 in w_loadouts:
+                arch_res = _optimize_frame_for_weapons(
+                    w4, pass_cands, exp_name, weights, eff_preset, os_t, archetype_id=aid, max_results=2, mission=mission, use_mission_preset=use_mission_preset, locked=locked_clean, swap_style=swap_style, archetype_filter=archetype_filter
+                )
+                # Re-classify and re-score with canonical archetype so result scores exactly match baseline / upgrades
+                res_canon = []
+                for _, b, st, _ in arch_res:
+                    real_arch = classify_archetype(st)
+                    if archetype_filter and real_arch != archetype_filter:
+                        continue
+                    canon_sc = score_build(st, weights, eff_preset, archetype_id=real_arch, mission=mission, use_mission_preset=use_mission_preset)
+                    canon_sc = round(canon_sc + _required_weapon_bonus(b, req_avail), 2)
+                    res_canon.append((canon_sc, b, st, real_arch))
+                all_results.extend(res_canon)
 
     diverse = _select_diverse(
         all_results,
