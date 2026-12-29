@@ -16,6 +16,7 @@ from .stats import (
     STRONG_STAGGER_ACC_IPS,
     SWAP_PROFILES,
     UNIT_SLOTS,
+    is_aerial_mission,
 )
 
 _MID_RIFLE_DESCS = ("Burst Rifle", "Linear Rifle", "Assault Rifle")
@@ -157,6 +158,7 @@ def score_build(
     leg_type = stats.get("legType", "")
     is_tank = leg_type == "Tank"
     is_tetra = leg_type == "Tetrapod"
+    infinite_en = bool((mission or {}).get("infinite_en"))
 
     ap_ratio = stats["effectiveAP"] / NORM_REF["effectiveAP"]
     # Soft-compress extreme Tank AP above 1.0 so AP weight stays balanced against mobility/offense
@@ -188,7 +190,7 @@ def score_build(
     # Heavyweight and Tank builds rely on Assault Boost for primary mobility (dsaBOSS #4)
     if is_tank or stats.get("totalWeight", 0) >= 80000:
         ab_score = min(1.15, stats.get("abSpeed", 400.0) / 510.0)
-        ab_dur = min(1.15, stats.get("maxABDuration", 4.0) / 6.5)
+        ab_dur = 1.15 if infinite_en else min(1.15, stats.get("maxABDuration", 4.0) / 6.5)
         s_spd = 0.88 * s_spd + 0.08 * ab_score + 0.04 * ab_dur
 
     # Coral generators operate by redlining rather than passive Supply Efficiency
@@ -349,7 +351,7 @@ def score_build(
             adj -= 0.045
         elif archetype_id == "melee_rush":
             adj -= 0.035
-    if stats.get("homingWeaponCount", 0) >= 1:
+    if (stats.get("homingWeaponCount", 0) >= 1) or bool((mission or {}).get("stealth_enemies")):
         scan_cd = float(stats.get("scanStandbyTime") or 0.0)
         if 0.0 < scan_cd <= 5.0:
             adj += 0.015
@@ -379,6 +381,13 @@ def score_build(
                 adj -= 0.08 * stats["verticalKineticCount"]
 
         if use_mission_preset:
+            if is_aerial_mission(mission):
+                manual_cnt = int(stats.get("manualShortAoeCount", 0))
+                if manual_cnt >= 1:
+                    adj -= min(0.10, 0.05 * manual_cnt)
+                other_short_cnt = max(0, int(stats.get("shortNonTrackingCount", 0)) - manual_cnt)
+                if other_short_cnt >= 1:
+                    adj -= min(0.05, 0.025 * other_short_cnt)
             is_arena = bool(mission.get("is_arena"))
             if not is_arena:
                 ammo_imp = sp.get("ammo_importance", "medium")
@@ -401,8 +410,9 @@ def score_build(
                     adj -= 0.05
 
                 aoe_b = float(sp.get("aoe_bonus", 0.0))
-                if aoe_b > 0.0 and stats.get("aoeWeaponCount", 0) >= 1:
-                    adj += aoe_b * min(1.5, 0.7 + 0.3 * stats["aoeWeaponCount"])
+                eff_aoe_cnt = max(0, int(stats.get("aoeWeaponCount", 0)) - (int(stats.get("shortNonTrackingCount", 0)) if is_aerial_mission(mission) else 0))
+                if aoe_b > 0.0 and eff_aoe_cnt >= 1:
+                    adj += aoe_b * min(1.5, 0.7 + 0.3 * eff_aoe_cnt)
 
             sh_b = float(sp.get("shield_break_bonus", 0.0))
             if sh_b > 0.0:
@@ -510,14 +520,18 @@ def score_build(
     if archetype_id == "tetra_artillery":
         if is_tetra:
             adj += 0.03
-        # Airborne Tetrapod prefers hover cannons/rifles rather than short-lunge melee or Plasma Thrower
+        # Airborne Tetrapod prefers hover cannons/rifles rather than short-lunge melee or manual short-range throwers
         if stats.get("lungingMeleeCount", 0) >= 1:
+            adj -= 0.08
+        if stats.get("manualShortAoeCount", 0) >= 1:
             adj -= 0.08
     elif archetype_id == "missile_kite":
         if stats.get("homingWeaponCount", 0) >= 2 and eff_boost >= 325.0:
             adj += 0.06
         if stats["totalWeight"] > 75000 or eff_boost < 325.0:
             adj -= 0.12
+        if stats.get("manualShortAoeCount", 0) >= 1:
+            adj -= 0.08
     elif archetype_id == "energy_spec":
         if is_en_focused and stats.get("enFirearmSpec", 100) >= 120:
             adj += 0.08
@@ -533,19 +547,22 @@ def score_build(
             adj += 0.05
         if stats["totalWeight"] > 75000 or eff_boost < 315.0:
             adj -= 0.08
+        if stats.get("manualShortAoeCount", 0) >= 1:
+            adj -= 0.05
 
     empty_penalty = 0.0
     if stats["equippedUnitCount"] < 4:
         empty_penalty = 0.08 * (4 - stats["equippedUnitCount"])
 
-    total_w = sum(weights.values())
+    eff_w_en = 0.0 if infinite_en else weights["en"]
+    total_w = weights["ap"] + weights["stability"] + weights["speed"] + eff_w_en + weights["stagger"] + weights["damage"]
     if total_w <= 0:
         total_w = 1.0
     raw = (
         weights["ap"] * s_ap
         + weights["stability"] * s_stab
         + weights["speed"] * s_spd
-        + weights["en"] * s_en
+        + eff_w_en * s_en
         + weights["stagger"] * s_stag
         + weights["damage"] * s_dmg
     ) / total_w
@@ -610,7 +627,7 @@ def _explain_build(
     if stats.get("enWeaponRatio", 0.0) >= 0.45 and stats.get("enFirearmSpec", 100) >= 120:
         bonus_pct = round((stats["enFirearmSpec"] - 100) * 0.5)
         reasons.append(f"Gen {build.get('generator')} (+{bonus_pct}% Energy dmg) + Core {build.get('core')} (Output Adj {stats['coreOutputAdj']})")
-    elif stats.get("generatorType") == "Coral" and stats.get("coreSupplyAdj", 100) >= 106:
+    elif (not (mission or {}).get("infinite_en")) and stats.get("generatorType") == "Coral" and stats.get("coreSupplyAdj", 100) >= 106:
         reasons.append(f"Coral Gen {build.get('generator')} + Core Supply Adj {stats['coreSupplyAdj']} for fast redline recovery")
 
     if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("armsMeleeSpec", 100) >= 125:
@@ -727,9 +744,11 @@ def _unit_quick_score(
     eff_u_direct_dps = max(u["_direct_dps"], 0.5 * (u["_direct_dps"] + u.get("_chg_direct_dps", 0.0))) if use_chg_melee else u["_direct_dps"]
     s_dmg = 0.45 * u["_dps"] / 500.0 + 0.55 * eff_u_direct_dps / 850.0
     s_stag = 0.45 * u["_ips"] / 300.0 + 0.55 * u["_acc_ips"] / 180.0
+    infinite_en = bool((mission or {}).get("infinite_en"))
+    eff_w_en = 0.0 if infinite_en else weights["en"]
     cost = (u.get("Weight", 0.0) / 12000.0) * (weights["speed"] / 100.0) * 0.35 + (
         u.get("ENLoad", 0.0) / 900.0
-    ) * (weights["en"] / 100.0) * 0.35
+    ) * (eff_w_en / 100.0) * 0.35
     score = (weights["damage"] * s_dmg + weights["stagger"] * s_stag) - cost * 35.0
     # Mirror score_build's mobile single-shot stagger burst term so beam search ranks Zimmerman alongside/above Haldeman
     if (
@@ -768,12 +787,18 @@ def _unit_quick_score(
                         score -= 30.0
                     elif u.get("_is_sustain_weapon") and (not u.get("_is_melee") or archetype_id not in ("tetra_artillery", "tank_juggernaut", "missile_kite", "mid_kinetic")):
                         score += 25.0
+                aerial_m = is_aerial_mission(mission)
                 aoe_b = float(sp.get("aoe_bonus", 0.0))
-                if aoe_b > 0.0 and u.get("_has_aoe"):
+                if aoe_b > 0.0 and u.get("_has_aoe") and not (aerial_m and u.get("_is_short_non_tracking")):
                     score += 40.0 * (1.0 + aoe_b * 5.0)
                 en_res = float(sp.get("enemy_en_resist", 0.0))
                 if en_res != 0.0 and u.get("_atk_type") == "Energy":
                     score -= 120.0 * en_res
+                if aerial_m:
+                    if u.get("_is_manual_short_aoe"):
+                        score -= 70.0
+                    elif u.get("_is_short_non_tracking"):
+                        score -= 35.0
     if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
         if u.get("_is_low_ammo"):
             score -= 65.0
@@ -816,6 +841,8 @@ def _unit_quick_score(
     elif archetype_id == "mid_kinetic":
         if u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score -= 45.0
+        elif u.get("_is_manual_short_aoe"):
+            score -= 45.0
         elif desc == "Shotgun" or desc in AKIMBO_PISTOL_DESCS:
             score -= 45.0
         elif not u.get("_is_en_weapon") and u.get("_range_band") == "mid" and not u.get("_is_homing"):
@@ -835,12 +862,14 @@ def _unit_quick_score(
         else:
             score -= 45.0
     elif archetype_id == "tetra_artillery":
-        if u.get("_has_hard_stance") or u.get("_has_charge_stance"):
+        if u.get("_is_manual_short_aoe"):
+            score -= 65.0
+        elif u.get("_has_hard_stance") or u.get("_has_charge_stance"):
             score += 65.0
         if u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score -= 65.0
     elif archetype_id == "tank_juggernaut":
-        if u.get("_has_hard_stance") or u.get("Weight", 0.0) >= 4500.0:
+        if (not u.get("_is_manual_short_aoe")) and (u.get("_has_hard_stance") or u.get("Weight", 0.0) >= 4500.0):
             score += 55.0
         if u.get("_is_melee") and not u.get("_is_ranged_melee"):
             score -= 90.0
@@ -849,7 +878,7 @@ def _unit_quick_score(
             score += 95.0 - (25.0 if u.get("Weight", 0.0) >= 6000.0 else 0.0)
         elif u.get("_range_band") in ("mid", "long") and not u.get("_has_hard_stance"):
             score += 45.0
-        elif desc == "Shotgun" or (u.get("_is_melee") and not u.get("_is_ranged_melee")):
+        elif desc == "Shotgun" or u.get("_is_manual_short_aoe") or (u.get("_is_melee") and not u.get("_is_ranged_melee")):
             score -= 70.0
     elif archetype_id == "pulse_breaker":
         if u.get("_pa_interference", 0.0) >= 450.0:

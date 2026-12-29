@@ -4119,5 +4119,324 @@ class TestStaticPagesSupport(unittest.TestCase):
             self.assertAlmostEqual(sw["score"], opt_chk["baseline"]["score"], places=2)
 
 
+class TestThrowerAndSpecialMissions(unittest.TestCase):
+    def test_manual_short_aoe_flags_and_diagnostics(self) -> None:
+        from backend.missions import get_mission
+        from backend.stats import CATALOG, analyze_build, compute_ac_stats, is_aerial_mission
+
+        tai = CATALOG.get("Unit", "DF-ET-09 TAI-YANG-SHOU")
+        self.assertTrue(tai["_is_short_non_tracking"])
+        self.assertTrue(tai["_is_manual_short_aoe"])
+        self.assertAlmostEqual(tai["_pve_hit_factor"], 0.65, places=2)
+        self.assertAlmostEqual(tai["_dps"], 239.45, delta=0.1)
+        self.assertAlmostEqual(tai["_direct_dps"], 454.96, delta=0.1)
+        self.assertAlmostEqual(tai["_ips"], 174.03, delta=0.1)
+        self.assertAlmostEqual(tai["_acc_ips"], 136.29, delta=0.1)
+        self.assertNotIn("solo_reliable", tai["_pairing_tags"])
+        self.assertNotIn("stagger_setup", tai["_pairing_tags"])
+
+        cook = CATALOG.get("Unit", "WB-0000 BAD COOK")
+        self.assertTrue(cook["_is_short_non_tracking"])
+        self.assertFalse(cook["_is_manual_short_aoe"])
+        self.assertAlmostEqual(cook["_pve_hit_factor"], 1.0, places=2)
+
+        for name in ("SB-033M MORLEY", "VP-60LCD", "44-143 HMMR", "EULE/60D"):
+            u = CATALOG.get("Unit", name)
+            self.assertFalse(u["_is_short_non_tracking"], name)
+            self.assertFalse(u["_is_manual_short_aoe"], name)
+
+        base = {
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AC-2000 TOOL ARM",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "rightArm": "WB-0000 BAD COOK",
+            "leftArm": "DF-ET-09 TAI-YANG-SHOU",
+            "rightBack": None,
+            "leftBack": None,
+            "expansion": "ASSAULT ARMOR",
+        }
+        st_both = compute_ac_stats(base)
+        self.assertEqual(st_both["manualShortAoeCount"], 1)
+        self.assertEqual(st_both["shortNonTrackingCount"], 2)
+
+        # Preserve TAI-YANG-SHOU Explosive OS scaling & Melee Spec exemption
+        t_tool = compute_ac_stats({**base, "rightArm": None, "generator": "DF-GN-02 LING-TAI"})
+        t_basho = compute_ac_stats({**base, "rightArm": None, "arms": "AA-J-123 BASHO", "generator": "DF-GN-02 LING-TAI"})
+        t_os = compute_ac_stats({**base, "rightArm": None, "generator": "DF-GN-02 LING-TAI"}, {"explosive": 5})
+        self.assertAlmostEqual(t_tool["dps"], t_basho["dps"], places=1)
+        self.assertGreater(t_os["dps"], t_tool["dps"])
+        # Charge-mode DPS reflects 0.65 hit factor once (no double scaling; fallback cycle = 0.8 + 3.1s)
+        self.assertAlmostEqual(tai["_chg_dps"], (1142.0 / 3.9) * 0.65, delta=0.5)
+
+        m43 = get_mission("ch5_breach_the_karman_line")
+        m10 = get_mission("ch1_investigate_baws_arsenal_no_2")
+        self.assertTrue(is_aerial_mission(m43))
+        self.assertFalse(is_aerial_mission(m10))
+
+        # M43 suppresses EN-flow/drain tips for WLT 001, JOSO, GILLS, MULE, and low-EN-ratio VE-20B/C
+        m43_en_trap = {
+            **base,
+            "rightArm": "MA-J-200 RANSETSU-RF",
+            "leftArm": "MA-J-200 RANSETSU-RF",
+            "legs": "VP-424",
+            "core": "CC-2000 ORBITER",
+            "fcs": "IB-C03F: WLT 001",
+            "generator": "AG-J-098 JOSO",
+            "booster": "BC-0400 MULE",
+        }
+        txt_m43_a = " ".join(i["text"] for i in analyze_build(m43_en_trap, compute_ac_stats(m43_en_trap), mission=m43)["issues"])
+        self.assertNotIn("WLT 001", txt_m43_a)
+        self.assertNotIn("ORBITER", txt_m43_a)
+        self.assertNotIn("JOSO", txt_m43_a)
+        self.assertNotIn("MULE", txt_m43_a)
+
+        m43_gills_ve = {
+            **base,
+            "rightArm": "MA-J-200 RANSETSU-RF",
+            "leftArm": "MA-J-200 RANSETSU-RF",
+            "legs": "EL-TL-10 FIRMEZA",
+            "core": "NACHTREIHER/40E",
+            "arms": "EL-TA-10 FIRMEZA",
+            "booster": "IA-C01B: GILLS",
+            "generator": "VE-20C",
+        }
+        txt_m43_b = " ".join(i["text"] for i in analyze_build(m43_gills_ve, compute_ac_stats(m43_gills_ve), mission=m43)["issues"])
+        self.assertNotIn("GILLS", txt_m43_b)
+        self.assertNotIn("EN flow", txt_m43_b)
+
+        # High-EN weapon ratio with low EN Spec still warns on M43
+        m43_en_guns = {
+            **base,
+            "rightArm": "Vvc-760PR",
+            "leftArm": "Vvc-760PR",
+            "generator": "VP-20D",
+        }
+        txt_m43_en = " ".join(i["text"] for i in analyze_build(m43_en_guns, compute_ac_stats(m43_en_guns), mission=m43)["issues"])
+        self.assertIn("EN Firearm Spec", txt_m43_en)
+
+        # Aerial tips for manual short-range AoE vs ultra-short non-tracking
+        tai_m43 = {**base, "rightArm": "MA-J-200 RANSETSU-RF", "leftArm": "DF-ET-09 TAI-YANG-SHOU"}
+        txt_tai = " ".join(i["text"] for i in analyze_build(tai_m43, compute_ac_stats(tai_m43), mission=m43)["issues"]).lower()
+        self.assertIn("aerial", txt_tai)
+        self.assertIn("hard firing stance", txt_tai)
+
+        cook_m43 = {**base, "rightArm": "WB-0000 BAD COOK", "leftArm": "MA-J-200 RANSETSU-RF"}
+        txt_cook = " ".join(i["text"] for i in analyze_build(cook_m43, compute_ac_stats(cook_m43), mission=m43)["issues"]).lower()
+        self.assertIn("aerial", txt_cook)
+        self.assertIn("130m", txt_cook)
+
+    def test_thrower_aerial_stealth_and_infinite_en_scoring(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _unit_quick_score, resolve_weights, score_build
+        from backend.stats import compute_ac_stats
+
+        m43 = get_mission("ch5_breach_the_karman_line")
+        m10 = get_mission("ch1_investigate_baws_arsenal_no_2")
+
+        # infinite_en ignores custom EN weight and maxABDuration even when use_mission_preset=False
+        base_tank = {
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-022T BORNEMISSZA",
+            "booster": None,
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "rightArm": "MA-J-200 RANSETSU-RF",
+            "leftArm": "MA-J-200 RANSETSU-RF",
+            "rightBack": "SB-033M MORLEY",
+            "leftBack": "SB-033M MORLEY",
+            "expansion": "PULSE ARMOR",
+        }
+        st_tank = compute_ac_stats(base_tank)
+        st_tank_low_ab = {**st_tank, "maxABDuration": 0.5}
+        w_en0 = resolve_weights("pve_boss", {"en": 0})
+        w_en100 = resolve_weights("pve_boss", {"en": 100})
+        self.assertEqual(
+            score_build(st_tank, w_en0, "pve_boss", mission=m43, use_mission_preset=False),
+            score_build(st_tank, w_en100, "pve_boss", mission=m43, use_mission_preset=False),
+        )
+        self.assertEqual(
+            score_build(st_tank, w_en100, "pve_boss", mission=m43, use_mission_preset=False),
+            score_build(st_tank_low_ab, w_en100, "pve_boss", mission=m43, use_mission_preset=False),
+        )
+
+        # ENOutput / enShortfall is still enforced on M43
+        en_short = {
+            **base_tank,
+            "legs": "06-041 MIND ALPHA",
+            "booster": "IB-C03B: NGI 001",
+            "core": "IA-C01C: EPHEMERA",
+            "generator": "VE-20B",
+            "rightArm": "Vvc-760PR",
+            "leftArm": "Vvc-760PR",
+            "rightBack": "VP-60LCD",
+            "leftBack": "VP-60LCD",
+        }
+        st_short = compute_ac_stats(en_short)
+        self.assertTrue(st_short["enShortfall"])
+        self.assertEqual(score_build(st_short, w_en0, "pve_boss", mission=m43, use_mission_preset=True), -1e9)
+
+        # _unit_quick_score keeps artillery/mid_kinetic/missile_kite clear of TAI-YANG-SHOU and penalizes on M43
+        w_m43 = resolve_weights(m43["preset_base"], m43["weights"])
+        for arch in ("tetra_artillery", "mid_kinetic", "missile_kite"):
+            q_tai = _unit_quick_score("DF-ET-09 TAI-YANG-SHOU", w_m43, "pve_boss", arch, mission=m43, use_mission_preset=True)
+            q_mor = _unit_quick_score("SB-033M MORLEY", w_m43, "pve_boss", arch, mission=m43, use_mission_preset=True)
+            q_jvl = _unit_quick_score("44-141 JVLN ALPHA", w_m43, "pve_boss", arch, mission=m43, use_mission_preset=True)
+            self.assertGreater(max(q_mor, q_jvl), q_tai + 40.0, arch)
+        m43_ground = {**m43, "recommended_traits": ["stagger_punish", "burst_damage"], "enemies": {"tags": ["ac_duel"]}}
+        q_tai_ground = _unit_quick_score("DF-ET-09 TAI-YANG-SHOU", w_m43, "pve_boss", "melee_rush", mission=m43_ground, use_mission_preset=True)
+        q_tai_m43 = _unit_quick_score("DF-ET-09 TAI-YANG-SHOU", w_m43, "pve_boss", "melee_rush", mission=m43, use_mission_preset=True)
+        # -70 aerial penalty minus +44 aoe_bonus withheld for short non-tracking on aerial missions
+        self.assertAlmostEqual(q_tai_m43 - q_tai_ground, -114.0, places=2)
+        q_cook_ground = _unit_quick_score("WB-0000 BAD COOK", w_m43, "pve_boss", "melee_rush", mission=m43_ground, use_mission_preset=True)
+        q_cook_m43 = _unit_quick_score("WB-0000 BAD COOK", w_m43, "pve_boss", "melee_rush", mission=m43, use_mission_preset=True)
+        self.assertAlmostEqual(q_cook_m43 - q_cook_ground, -79.0, places=2)
+
+        # score_build archetype & aerial penalties (isolated deltas)
+        base_st = {**st_tank, "legType": "Tetrapod", "aoeWeaponCount": 0, "manualShortAoeCount": 0, "shortNonTrackingCount": 0}
+        self.assertAlmostEqual(
+            score_build({**base_st, "manualShortAoeCount": 1}, w_en0, "pve_boss", "tetra_artillery")
+            - score_build(base_st, w_en0, "pve_boss", "tetra_artillery"),
+            -8.0,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            score_build({**base_st, "manualShortAoeCount": 1}, w_en0, "pve_boss", "missile_kite")
+            - score_build(base_st, w_en0, "pve_boss", "missile_kite"),
+            -8.0,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            score_build({**base_st, "manualShortAoeCount": 1}, w_en0, "pve_boss", "mid_kinetic")
+            - score_build(base_st, w_en0, "pve_boss", "mid_kinetic"),
+            -5.0,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            score_build({**base_st, "manualShortAoeCount": 1, "shortNonTrackingCount": 1}, w_m43, "pve_boss", "melee_rush", mission=m43, use_mission_preset=True)
+            - score_build(base_st, w_m43, "pve_boss", "melee_rush", mission=m43, use_mission_preset=True),
+            -5.0,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            score_build({**base_st, "manualShortAoeCount": 0, "shortNonTrackingCount": 1}, w_m43, "pve_boss", "melee_rush", mission=m43, use_mission_preset=True)
+            - score_build(base_st, w_m43, "pve_boss", "melee_rush", mission=m43, use_mission_preset=True),
+            -2.5,
+            places=2,
+        )
+
+        # stealth_enemies rewards fast scan even with 0 homing weapons and use_mission_preset=False
+        st_no_msl = {**st_tank, "homingWeaponCount": 0, "scanStandbyTime": 3.6}
+        st_no_msl_slow = {**st_tank, "homingWeaponCount": 0, "scanStandbyTime": 12.0}
+        self.assertGreater(
+            score_build(st_no_msl, w_en0, "pve_mission", mission=m10, use_mission_preset=False),
+            score_build(st_no_msl_slow, w_en0, "pve_mission", mission=m10, use_mission_preset=False),
+        )
+
+    def test_optimizer_special_mission_selection(self) -> None:
+        from backend.missions import get_mission
+        from backend.optimizer import (
+            _build_candidates,
+            _matching_core_for_gen,
+            _select_frame_inner_for_weapons,
+            _weapon_profile,
+            optimize_builds,
+        )
+        from backend.scoring import resolve_weights
+        from backend.stats import CATALOG
+
+        m43 = get_mission("ch5_breach_the_karman_line")
+        m44 = get_mission("ch5_shut_down_the_closure_satellite")
+        m10 = get_mission("ch1_investigate_baws_arsenal_no_2")
+
+        res_m43 = optimize_builds(None, mission_id="ch5_breach_the_karman_line", preset_id="pve_auto", top_k=5)
+        self.assertIsNone(res_m43["error"])
+        self.assertGreaterEqual(len(res_m43["builds"]), 1)
+        for b in res_m43["builds"]:
+            self.assertNotIn("DF-ET-09 TAI-YANG-SHOU", b["build"].values())
+            self.assertFalse(b["stats"]["enShortfall"])
+
+        cands = _build_candidates(None, {}, set(), None, False)
+        wp_en = _weapon_profile(("Vvc-760PR", "Vvc-760PR", "VP-60LCS", "VP-60LCS"))
+        w_m43 = resolve_weights(m43["preset_base"], m43["weights"])
+        sel_m43 = _select_frame_inner_for_weapons(cands, wp_en, "energy_spec", w_m43, mission=m43, use_mission_preset=True)
+        self.assertIn("AG-J-098 JOSO", sel_m43["generator"])
+        self.assertIn("VE-20B", sel_m43["generator"])
+        self.assertIn("IA-C01B: GILLS", sel_m43["booster"])
+        self.assertIn("BC-0200 GRIDWALKER", sel_m43["booster"])
+        self.assertIn("IB-C03B: NGI 001", sel_m43["booster"])
+
+        # _matching_core_for_gen ignores Coral SupplyAdj on infinite_en
+        cores_sample = ["CS-5000 MAIN DISH", "DF-BD-08 TIAN-QIANG"]
+        self.assertEqual(_matching_core_for_gen("IB-C03G: NGI 000", cores_sample, infinite_en=False), "CS-5000 MAIN DISH")
+        self.assertEqual(_matching_core_for_gen("IB-C03G: NGI 000", cores_sample, infinite_en=True), "DF-BD-08 TIAN-QIANG")
+
+        # stealth_enemies retains fast-scan heads
+        wp_kin = _weapon_profile(("MA-J-200 RANSETSU-RF", "MA-J-200 RANSETSU-RF", "BML-G1/P20MLT-04", "BML-G1/P20MLT-04"))
+        w_m10 = resolve_weights(m10["preset_base"], m10["weights"])
+        sel_m10 = _select_frame_inner_for_weapons(cands, wp_kin, "mid_kinetic", w_m10, mission=m10, use_mission_preset=True)
+        fast_heads = sorted(
+            [h for h in cands["head"] if float(CATALOG.get("Head", h).get("ScanStandbyTime") or 0.0) > 0.0],
+            key=lambda h: (float(CATALOG.get("Head", h)["ScanStandbyTime"]), -float(CATALOG.get("Head", h).get("ScanDistance") or 0.0)),
+        )[:2]
+        for fh in fast_heads:
+            self.assertIn(fh, sel_m10["head"])
+
+        # aerial mission (M44) retains top UpwardThrust boosters
+        w_m44 = resolve_weights(m44["preset_base"], m44["weights"])
+        sel_m44 = _select_frame_inner_for_weapons(cands, wp_kin, "mid_kinetic", w_m44, mission=m44, use_mission_preset=True)
+        top_up = sorted(
+            [b for b in cands["booster"] if b != "(NOTHING)"],
+            key=lambda b: float(CATALOG.get("Booster", b).get("UpwardThrust") or 0.0),
+            reverse=True,
+        )[:2]
+        for ub in top_up:
+            self.assertIn(ub, sel_m44["booster"])
+
+    def test_aerial_aoe_bonus_does_not_mask_short_non_tracking_penalty(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _unit_quick_score, resolve_weights, score_build
+        from backend.stats import compute_ac_stats
+
+        m40 = get_mission("ch5_take_the_uninhabited_floating_city")  # aerial + aoe_bonus=0.08
+        w_m40 = resolve_weights(m40["preset_base"], m40["weights"])
+        m40_ground = {**m40, "recommended_traits": ["stagger_punish", "burst_damage"], "enemies": {"tags": ["ac_duel"]}}
+        for name, expected_pen in (("DF-ET-09 TAI-YANG-SHOU", -70.0), ("WB-0000 BAD COOK", -35.0)):
+            q_aer = _unit_quick_score(name, w_m40, m40["preset_base"], "melee_rush", mission=m40, use_mission_preset=True)
+            q_gnd = _unit_quick_score(name, w_m40, m40["preset_base"], "melee_rush", mission=m40_ground, use_mission_preset=True)
+            self.assertLessEqual(q_aer - q_gnd, expected_pen)
+
+        base = {
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "06-041 MIND ALPHA",
+            "booster": "IB-C03B: NGI 001",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "rightArm": "MA-J-200 RANSETSU-RF",
+            "leftArm": "MA-J-200 RANSETSU-RF",
+            "rightBack": None,
+            "leftBack": None,
+            "expansion": "PULSE ARMOR",
+        }
+        st0 = compute_ac_stats(base)
+        st_cook_aer = {**st0, "aoeWeaponCount": 1, "shortNonTrackingCount": 1, "manualShortAoeCount": 0}
+        st_tai_aer = {**st0, "aoeWeaponCount": 1, "shortNonTrackingCount": 1, "manualShortAoeCount": 1}
+        self.assertLess(
+            score_build(st_cook_aer, w_m40, m40["preset_base"], "melee_rush", mission=m40, use_mission_preset=True),
+            score_build(st0, w_m40, m40["preset_base"], "melee_rush", mission=m40, use_mission_preset=True),
+        )
+        self.assertLess(
+            score_build(st_tai_aer, w_m40, m40["preset_base"], "melee_rush", mission=m40, use_mission_preset=True),
+            score_build(st0, w_m40, m40["preset_base"], "melee_rush", mission=m40, use_mission_preset=True),
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -49,7 +49,24 @@ NON_TRACKING_DESCS = frozenset({
     "Pulse Shield Launcher",
     "Stun Bomb Launcher",
 })
+HARD_STANCE_DESCS = frozenset({
+    "Bazooka", "Detonating Bazooka", "Grenade Launcher", "Grenade Cannon",
+    "Spread Bazooka", "Stun Needle Launcher", "Explosive Thrower", "Plasma Thrower",
+    "Laser Cannon", "Diffuse Laser Cannon", "Plasma Cannon",
+    "Needle Missile Launcher", "Container Missile Launcher",
+})
 ORBIT_DESCS = frozenset({"Laser Orbit", "Bullet Orbit"})
+
+
+def is_aerial_mission(mission: dict[str, Any] | None) -> bool:
+    """Return True for missions emphasizing aerial mobility or fighting an aerial boss."""
+    if not mission:
+        return False
+    traits = set(mission.get("recommended_traits") or [])
+    enemy_tags = set((mission.get("enemies") or {}).get("tags") or [])
+    return ("aerial_mobility" in traits) or ("aerial_boss" in enemy_tags)
+
+
 RECOIL_WARN_FACTOR = 0.85
 STRONG_STAGGER_ACC_IPS = 420.0
 STRONG_PUNISH_DIRECT_DPS = 1800.0
@@ -291,6 +308,30 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     }
     is_shield = desc in shield_descs
     is_melee = desc in melee_descs or "ConsecutiveHits" in u
+    is_melee_flag = bool(u.get("IsMeleeSpec")) or is_melee
+    wtype = u.get("WeaponType") or ""
+    is_homing = wtype == "Homing"
+    if u.get("IdealRange") is not None:
+        unit_range = float(u["IdealRange"])
+    elif is_shield or is_melee_flag or is_homing:
+        unit_range = float(u.get("EffectiveRange") or 0.0)
+    elif desc == "Spread Bazooka":
+        unit_range = 125.0 if float(u.get("BlastRadius") or 0.0) <= 40.0 else 200.0
+    elif desc in COMBAT_RANGE_BY_DESC:
+        unit_range = COMBAT_RANGE_BY_DESC[desc]
+    else:
+        unit_range = min(float(u.get("EffectiveRange") or 200.0), 230.0)
+    blast_r = float(u.get("BlastRadius") or u.get("ChgBlastRadius") or 0.0)
+    has_hard_stance = desc in HARD_STANCE_DESCS
+    is_short_non_tracking = (
+        (not is_shield)
+        and (not is_homing)
+        and (not is_melee_flag)
+        and (desc in NON_TRACKING_DESCS)
+        and (desc != "Pulse Shield Launcher")
+        and (0.0 < unit_range <= 130.0)
+    )
+    is_manual_short_aoe = is_short_non_tracking and has_hard_stance and (blast_r >= 5.0)
 
     bullet_group = float(raw_atk[1]) if isinstance(raw_atk, list) else 1.0
     raw_rf_for_recoil = float(u["RapidFire"]) if u.get("RapidFire") else 0.0
@@ -383,6 +424,8 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
             pve_hit_factor = 0.72
         elif desc == "Cluster Missile Launcher":
             pve_hit_factor = 0.50
+        if is_manual_short_aoe:
+            pve_hit_factor *= 0.65
         # Ultra-short IdealRange (<100m) increases ricochet/whiff risk on moving targets; wide multi-pellet shotguns drop outer pellets
         ideal_rng = u.get("IdealRange")
         if not is_melee and u.get("WeaponType") != "Homing" and ideal_rng is not None and 0.0 < float(ideal_rng) < 100.0:
@@ -524,23 +567,14 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_fc_dh"] = fc_dh_cached
     res["_has_good_charge"] = has_good_charge
     res["_is_shield"] = is_shield
-    res["_is_melee"] = bool(u.get("IsMeleeSpec")) or is_melee
+    res["_is_melee"] = is_melee_flag
     res["_is_melee_spec"] = bool(u.get("IsMeleeSpec"))
     res["_is_ranged_melee"] = u["Name"] in ("IA-C01W2: MOONLIGHT", "IA-C01W7: ML-REDSHIFT")
     res["_is_lunging_melee"] = res["_is_melee"] and not res["_is_ranged_melee"] and desc != "Plasma Thrower"
     res["_atk_type"] = u.get("AttackType") or ""
-    res["_wtype"] = u.get("WeaponType") or ""
-    res["_is_homing"] = res["_wtype"] == "Homing"
-    if u.get("IdealRange") is not None:
-        res["_range"] = float(u["IdealRange"])
-    elif is_shield or res["_is_melee"] or res["_is_homing"]:
-        res["_range"] = float(u.get("EffectiveRange") or 0.0)
-    elif desc == "Spread Bazooka":
-        res["_range"] = 125.0 if float(u.get("BlastRadius") or 0.0) <= 40.0 else 200.0
-    elif desc in COMBAT_RANGE_BY_DESC:
-        res["_range"] = COMBAT_RANGE_BY_DESC[desc]
-    else:
-        res["_range"] = min(float(u.get("EffectiveRange") or 200.0), 230.0)
+    res["_wtype"] = wtype
+    res["_is_homing"] = is_homing
+    res["_range"] = unit_range
     # Patch 1.09 catalog provides exact IsEnergyFirearmSpec (includes Moonlight & Aurora, excludes Coral/Missiles/Drones)
     res["_is_en_weapon"] = bool(u.get("IsEnergyFirearmSpec"))
     res["_is_vertical_kinetic"] = desc == "Vertical Missile Launcher"
@@ -548,15 +582,10 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
         desc in ("Napalm Bomb Launcher", "Pulse Shield Launcher", "Jamming Bomb Launcher", "Stun Bomb Launcher")
         or u["Name"] == "MA-J-201 RANSETSU-AR"
     )
-    hard_stance_descs = {
-        "Bazooka", "Detonating Bazooka", "Grenade Launcher", "Grenade Cannon",
-        "Spread Bazooka", "Stun Needle Launcher", "Explosive Thrower", "Plasma Thrower",
-        "Laser Cannon", "Diffuse Laser Cannon", "Plasma Cannon",
-        "Needle Missile Launcher", "Container Missile Launcher",
-    }
-    res["_has_hard_stance"] = desc in hard_stance_descs
-    res["_has_charge_stance"] = (not res["_has_hard_stance"]) and (res["_wtype"] == "Charge")
-    blast_r = float(u.get("BlastRadius") or u.get("ChgBlastRadius") or 0.0)
+    res["_has_hard_stance"] = has_hard_stance
+    res["_has_charge_stance"] = (not has_hard_stance) and (wtype == "Charge")
+    res["_is_short_non_tracking"] = is_short_non_tracking
+    res["_is_manual_short_aoe"] = is_manual_short_aoe
     res["_has_aoe"] = blast_r >= 5.0 or desc in (
         "Flamethrower", "Plasma Rifle", "Plasma Missile Launcher",
         "Grenade Launcher", "Grenade Cannon", "Spread Bazooka", "Coral Rifle",
@@ -1061,6 +1090,8 @@ def compute_ac_stats(
     has_shock = False
     has_shao_wei = False
     has_chainsaw = False
+    manual_short_aoe_count = 0
+    short_non_tracking_count = 0
     tracking_firearm_count = 0
     best_charge_direct_dps = 0.0
     best_ranged_charge_direct_dps = 0.0
@@ -1180,6 +1211,10 @@ def compute_ac_stats(
             has_shao_wei = True
         elif u["Name"] == "WB-0010 DOUBLE TROUBLE":
             has_chainsaw = True
+        if u.get("_is_manual_short_aoe"):
+            manual_short_aoe_count += 1
+        if u.get("_is_short_non_tracking"):
+            short_non_tracking_count += 1
         if u.get("Description") not in NON_TRACKING_DESCS and u.get("Description") not in ORBIT_DESCS and not u.get("_is_melee") and not u.get("_is_homing"):
             tracking_firearm_count += 1
         eff_tag = u.get("_add_effect", "")
@@ -1455,6 +1490,8 @@ def compute_ac_stats(
         "hasShock": has_shock,
         "hasShaoWei": has_shao_wei,
         "hasChainsaw": has_chainsaw,
+        "manualShortAoeCount": manual_short_aoe_count,
+        "shortNonTrackingCount": short_non_tracking_count,
         "trackingFirearmCount": tracking_firearm_count,
         "scanStandbyTime": round(float(head.get("ScanStandbyTime") or 0.0), 1),
         "scanDistance": round(float(head.get("ScanDistance") or 0.0)),
@@ -1573,6 +1610,7 @@ def analyze_build(
         else:
             strengths.append("Tank legs completely negate Firing Stance lock for heavy weapons")
 
+    infinite_en = bool((mission or {}).get("infinite_en"))
     # FCS vs weapon range band
     if fcs and offensive:
         if owned_fcs is not None:
@@ -1585,7 +1623,7 @@ def analyze_build(
             )
         if fcs_warn:
             issues.append({"severity": "warn", "text": fcs_warn})
-        if fcs["Name"] == "IB-C03F: WLT 001" and stats.get("primaryRangeBand") != "long" and stats.get("enSupplyEfficiency", 0) < 6000:
+        if fcs["Name"] == "IB-C03F: WLT 001" and stats.get("primaryRangeBand") != "long" and not infinite_en and stats.get("enSupplyEfficiency", 0) < 6000:
             issues.append({
                 "severity": "tip",
                 "text": "FCS WLT 001 costs +254 EN Load over P05 — unless you need long-range assist, FCS-G2/P05 frees EN for faster recharge.",
@@ -1601,7 +1639,6 @@ def analyze_build(
             })
 
     # Energy weapon <-> Generator synergy
-    infinite_en = bool((mission or {}).get("infinite_en"))
     off_names = {u["Name"] for u in offensive}
     if stats.get("enWeaponRatio", 0.0) >= 0.45:
         if stats.get("enFirearmSpec", 100) >= 120:
@@ -1612,7 +1649,7 @@ def analyze_build(
                 "severity": "warn",
                 "text": f"Heavy Energy weapon use ({int(stats['enWeaponRatio']*100)}% DPS), but Generator {build.get('generator')} only has EN Firearm Spec {stats['enFirearmSpec']} — switch to VE-20B/VE-20C for a huge damage boost.",
             })
-    elif stats.get("enFirearmSpec", 100) >= 120 and stats.get("enWeaponRatio", 0.0) < 0.15:
+    elif (not infinite_en) and stats.get("enFirearmSpec", 100) >= 120 and stats.get("enWeaponRatio", 0.0) < 0.15:
         if stats.get("coralWeaponCount", 0) >= 1 and stats.get("enWeaponRatio", 0.0) == 0.0:
             issues.append({
                 "severity": "tip",
@@ -1676,12 +1713,12 @@ def analyze_build(
                     "severity": "tip",
                     "text": f"Holding weapon charge adds +{stats['enChargeEnLoadPeak']} EN Load, dropping Supply Efficiency to {chg_eff:,} while charging.",
                 })
-    if build.get("core") == "CC-2000 ORBITER":
+    if (not infinite_en) and build.get("core") == "CC-2000 ORBITER":
         issues.append({
             "severity": "tip",
             "text": "Core ORBITER loses on net EN to VP-40S on every generator above 875 EN Output (Patch 1.09).",
         })
-    if build.get("generator") == "AG-J-098 JOSO":
+    if (not infinite_en) and build.get("generator") == "AG-J-098 JOSO":
         issues.append({
             "severity": "tip",
             "text": "Generator JOSO is outclassed by VE-20A on EN Output (+580), Capacity, Recharge, and EN Spec for only +170 weight (VE-20A has slower redline recovery).",
@@ -1705,12 +1742,12 @@ def analyze_build(
                 "severity": "tip",
                 "text": "P06SPD QB speed barely exceeds boost speed in mid-air — QB sideways/backwards rather than straight ahead.",
             })
-        elif b_name == "IA-C01B: GILLS" and stats.get("totalWeight", 0) < 70000:
+        elif (not infinite_en) and b_name == "IA-C01B: GILLS" and stats.get("totalWeight", 0) < 70000:
             issues.append({
                 "severity": "tip",
                 "text": "GILLS rapid 0.30s QB drains EN quickly on lightweight frames (74k–75k or ALULA/NGI 001 is steadier).",
             })
-        elif b_name == "BC-0400 MULE" and leg_type == "Tetrapod":
+        elif (not infinite_en) and b_name == "BC-0400 MULE" and leg_type == "Tetrapod":
             issues.append({
                 "severity": "tip",
                 "text": "MULE's low Upward EN cost does not reduce Tetrapod hover EN drain (hover cost is fixed per leg).",
@@ -1969,6 +2006,17 @@ def analyze_build(
                 "severity": "tip",
                 "text": "Slow unguided projectiles (BulletSpeed ≤1200) can whiff agile/aerial targets — punish during stagger or close distance.",
             })
+        if is_aerial_mission(mission):
+            if stats.get("manualShortAoeCount", 0) >= 1:
+                issues.append({
+                    "severity": "tip",
+                    "text": "Manual short-range AoE throwers (≤130m, non-tracking, hard firing stance) are very hard to land on fast/aerial enemies — save for ground brawls or stagger punish.",
+                })
+            elif stats.get("shortNonTrackingCount", 0) >= 1:
+                issues.append({
+                    "severity": "tip",
+                    "text": "Ultra-short non-tracking weapons (≤130m) struggle to maintain contact against agile aerial enemies — stay aggressively close or swap to mid-range tracking guns.",
+                })
         if stats.get("totalAmmoCost", 0) >= 120000 and mission.get("s_rank_threshold"):
             issues.append({
                 "severity": "tip",

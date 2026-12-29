@@ -28,6 +28,7 @@ from .stats import (
     CATALOG,
     FRAME_SLOTS,
     INNER_SLOTS,
+    is_aerial_mission,
     NON_TRACKING_DESCS,
     ORBIT_DESCS,
     SLOT_TO_KIND,
@@ -738,8 +739,20 @@ def _select_frame_inner_for_weapons(
     wp: dict[str, Any],
     archetype_id: str,
     weights: dict[str, float],
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
 ) -> dict[str, list[str]]:
     """Select synergy-matched Frame + Inner candidates for a specific 4-weapon loadout."""
+    infinite_en = bool((mission or {}).get("infinite_en"))
+    stealth_mode = bool((mission or {}).get("stealth_enemies"))
+    aerial_mode = bool(
+        mission
+        and use_mission_preset
+        and (
+            is_aerial_mission(mission)
+            or float((mission.get("score_profile") or {}).get("vertical_bonus", 0.0)) >= 0.05
+        )
+    )
     arch_legs = ARCHETYPES[archetype_id]["leg_types"]
     leg_pool = [n for n in cands["legs"] if CATALOG.get("Legs", n).get("LegType") in arch_legs]
     if not leg_pool:
@@ -823,6 +836,11 @@ def _select_frame_inner_for_weapons(
     # Generator: Energy Spec vs Combustion vs Coral + highest ENOutput for feasibility
     def gen_key(n: str) -> float:
         g = CATALOG.get("Generator", n)
+        if infinite_en:
+            base = g["ENOutput"] / 6000.0 - g["Weight"] / 8000.0
+            if wp["en_ratio"] >= 0.35:
+                base += max(0.0, (g["EnergyFirearmSpec"] - 100.0) / 18.0)
+            return base
         base = g["ENOutput"] / 4000.0 + g["ENCapacity"] / 3500.0 + g["ENRecharge"] / 1200.0
         if wp["en_ratio"] >= 0.35:
             base += max(0.0, (g["EnergyFirearmSpec"] - 100.0) / 18.0)
@@ -832,30 +850,55 @@ def _select_frame_inner_for_weapons(
             base += 0.6
         return base
 
-    gens_picked = sorted(cands["generator"], key=gen_key, reverse=True)[:5]
-    for extra in (
-        sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"], reverse=True)[:2]
-        + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["Weight"])[:1]
-        + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"] / max(1.0, CATALOG.get("Generator", n)["Weight"]), reverse=True)[:1]
-    ):
-        if extra not in gens_picked:
-            gens_picked.append(extra)
+    if infinite_en:
+        gens_picked = sorted(cands["generator"], key=gen_key, reverse=True)[:4]
+        extras = (
+            sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"], reverse=True)[:2]
+            + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["Weight"])[:2]
+        )
+        if wp["en_ratio"] >= 0.15:
+            extras += sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n).get("EnergyFirearmSpec", 100), reverse=True)[:1]
+        for extra in extras:
+            if extra not in gens_picked:
+                gens_picked.append(extra)
+    else:
+        gens_picked = sorted(cands["generator"], key=gen_key, reverse=True)[:5]
+        for extra in (
+            sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"], reverse=True)[:2]
+            + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["Weight"])[:1]
+            + sorted(cands["generator"], key=lambda n: CATALOG.get("Generator", n)["ENOutput"] / max(1.0, CATALOG.get("Generator", n)["Weight"]), reverse=True)[:1]
+        ):
+            if extra not in gens_picked:
+                gens_picked.append(extra)
 
-    # Core: always retain OutputAdj leaders (for VE-20B/C), SupplyAdj leaders (for Coral), BoosterEff leaders, AP & light
+    # Core: always retain OutputAdj leaders (for VE-20B/C), AP & light (+ SupplyAdj / BoosterEff when EN matters)
     cores_pool = cands["core"]
     cores_picked: list[str] = []
-    for key_fn in (
-        lambda n: CATALOG.get("Core", n)["GeneratorOutputAdj"],
-        lambda n: CATALOG.get("Core", n)["GeneratorSupplyAdj"],
-        lambda n: CATALOG.get("Core", n)["BoosterEfficiencyAdj"],
-        lambda n: CATALOG.get("Core", n)["AP"] + CATALOG.get("Core", n)["AttitudeStability"] * 2.0,
-    ):
-        for n in sorted(cores_pool, key=key_fn, reverse=True)[:2]:
+    if infinite_en:
+        core_specs = (
+            (lambda n: CATALOG.get("Core", n)["GeneratorOutputAdj"], 2),
+            (lambda n: CATALOG.get("Core", n)["AP"] + CATALOG.get("Core", n)["AttitudeStability"] * 2.0, 3),
+        )
+        for key_fn, limit in core_specs:
+            for n in sorted(cores_pool, key=key_fn, reverse=True)[:limit]:
+                if n not in cores_picked:
+                    cores_picked.append(n)
+        for n in sorted(cores_pool, key=lambda n: CATALOG.get("Core", n)["Weight"])[:3]:
             if n not in cores_picked:
                 cores_picked.append(n)
-    for n in sorted(cores_pool, key=lambda n: CATALOG.get("Core", n)["Weight"])[:2]:
-        if n not in cores_picked:
-            cores_picked.append(n)
+    else:
+        for key_fn in (
+            lambda n: CATALOG.get("Core", n)["GeneratorOutputAdj"],
+            lambda n: CATALOG.get("Core", n)["GeneratorSupplyAdj"],
+            lambda n: CATALOG.get("Core", n)["BoosterEfficiencyAdj"],
+            lambda n: CATALOG.get("Core", n)["AP"] + CATALOG.get("Core", n)["AttitudeStability"] * 2.0,
+        ):
+            for n in sorted(cores_pool, key=key_fn, reverse=True)[:2]:
+                if n not in cores_picked:
+                    cores_picked.append(n)
+        for n in sorted(cores_pool, key=lambda n: CATALOG.get("Core", n)["Weight"])[:2]:
+            if n not in cores_picked:
+                cores_picked.append(n)
 
     # Booster: MeleeThrust vs Hover QBDuration vs ABThrust vs QB/Thrust
     bst_pool = cands["booster"]
@@ -878,8 +921,17 @@ def _select_frame_inner_for_weapons(
         low_en_b = min(bst_pool, key=lambda n: CATALOG.get("Booster", n).get("ENLoad", 0.0))
         if low_en_b not in boosters_picked:
             boosters_picked.append(low_en_b)
+        real_bst = [b for b in bst_pool if b != "(NOTHING)"]
+        if infinite_en and real_bst:
+            fast_qb_b = min(real_bst, key=lambda n: float(CATALOG.get("Booster", n).get("QBReloadTime") or 99.0))
+            if fast_qb_b not in boosters_picked:
+                boosters_picked.append(fast_qb_b)
+        if aerial_mode and real_bst:
+            for up_b in sorted(real_bst, key=lambda n: float(CATALOG.get("Booster", n).get("UpwardThrust") or 0.0), reverse=True)[:2]:
+                if up_b not in boosters_picked:
+                    boosters_picked.append(up_b)
 
-    # Head: balanced AP, Stability, lightweight
+    # Head: balanced AP, Stability, lightweight (+ fast scan on stealth missions)
     heads_pool = cands["head"]
     heads_picked = sorted(
         heads_pool,
@@ -889,6 +941,14 @@ def _select_frame_inner_for_weapons(
     light_h = min(heads_pool, key=lambda n: CATALOG.get("Head", n)["Weight"])
     if light_h not in heads_picked:
         heads_picked.append(light_h)
+    if stealth_mode:
+        scan_heads = [h for h in heads_pool if float(CATALOG.get("Head", h).get("ScanStandbyTime") or 0.0) > 0.0]
+        for sh in sorted(
+            scan_heads,
+            key=lambda h: (float(CATALOG.get("Head", h)["ScanStandbyTime"]), -float(CATALOG.get("Head", h).get("ScanDistance") or 0.0)),
+        )[:2]:
+            if sh not in heads_picked:
+                heads_picked.append(sh)
 
     return {
         "legs": legs_picked,
@@ -901,8 +961,12 @@ def _select_frame_inner_for_weapons(
     }
 
 
-def _matching_core_for_gen(gen_name: str, cores: list[str]) -> str:
+def _matching_core_for_gen(gen_name: str, cores: list[str], infinite_en: bool = False) -> str:
     g = CATALOG.get("Generator", gen_name)
+    if infinite_en:
+        if g.get("EnergyFirearmSpec", 100) >= 120:
+            return max(cores, key=lambda c: CATALOG.get("Core", c)["GeneratorOutputAdj"])
+        return max(cores, key=lambda c: CATALOG.get("Core", c)["AP"] + CATALOG.get("Core", c)["AttitudeStability"] * 2.0)
     if g.get("GeneratorType") == "Coral":
         return max(cores, key=lambda c: CATALOG.get("Core", c)["GeneratorSupplyAdj"])
     if g.get("EnergyFirearmSpec", 100) >= 120:
@@ -1006,7 +1070,8 @@ def _optimize_frame_for_weapons(
     weapons = _canonicalize_bay_arms(weapons, locked, os_t["weapon_bay"] and swap_style != "no_swap")
     wp = _weapon_profile(weapons)
     arch = archetype_id or "mid_kinetic"
-    sel = _select_frame_inner_for_weapons(cands, wp, arch, weights)
+    infinite_en = bool((mission or {}).get("infinite_en"))
+    sel = _select_frame_inner_for_weapons(cands, wp, arch, weights, mission=mission, use_mission_preset=use_mission_preset)
     if not sel["legs"]:
         return []
 
@@ -1027,12 +1092,15 @@ def _optimize_frame_for_weapons(
 
     # Build up to 6 unique synergistic (core, generator) seed pairs
     raw_cg_seeds: list[tuple[str, str]] = [
-        (_matching_core_for_gen(g, sel["core"]), g) for g in sel["generator"][:3]
+        (_matching_core_for_gen(g, sel["core"], infinite_en=infinite_en), g) for g in sel["generator"][:3]
     ]
     raw_cg_seeds.append((cores_out[0], gens_out[0]))
     if wp["en_ratio"] >= 0.35:
         raw_cg_seeds.append((cores_out[0], best_en_spec_gen))
-    if coral_gens:
+    if infinite_en:
+        raw_cg_seeds.append((cores_ap[0], gens_light[0]))
+        raw_cg_seeds.append((cores_light[0], gens_light[0]))
+    elif coral_gens:
         raw_cg_seeds.append((cores_sup[0], coral_gens[0]))
     cg_seeds = list(dict.fromkeys(raw_cg_seeds))[:6]
 
@@ -1148,7 +1216,11 @@ def _optimize_frame_for_weapons(
                     best_sc = cur_score
                     best_st = cur_stats
                     orig_c, orig_g = best_pair
-                    pair_cores = list(dict.fromkeys(cores_out[:2] + cores_sup[:1] + cores_light[:1] + cores_eff[:1] + cores_ap[:1]))[:6]
+                    pair_cores = list(dict.fromkeys(
+                        (cores_out[:2] + cores_ap[:2] + cores_light[:2])
+                        if infinite_en
+                        else (cores_out[:2] + cores_sup[:1] + cores_light[:1] + cores_eff[:1] + cores_ap[:1])
+                    ))[:6]
                     pair_gens = list(dict.fromkeys(sel["generator"][:3] + gens_out[:2] + gens_light[:1]))[:6]
                     for c_try in pair_cores:
                         for g_try in pair_gens:
