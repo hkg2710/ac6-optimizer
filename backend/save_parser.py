@@ -500,6 +500,31 @@ def _infer_chapter_from_inventory(owned: dict[str, list[str]]) -> tuple[int, boo
     return inferred_ch, has_clues, highest_clue_ch
 
 
+_CYCLE_RANK: dict[str, int] = {"NG": 0, "NG+": 1, "NG++": 2}
+_NG_ENDING_IDS: tuple[str, str] = (
+    "ch5_shut_down_the_closure_satellite",
+    "ch5_bring_down_the_xylem",
+)
+
+
+def _append_branch_candidates(
+    candidates: list[str],
+    rec: dict[str, Any],
+    max_cycle_rank: int,
+) -> None:
+    """Append same-branch_group missions unlocked at or below max_cycle_rank."""
+    bg = rec.get("branch_group")
+    if not bg:
+        return
+    for m in MISSIONS_LIST:
+        if (
+            m.get("branch_group") == bg
+            and _CYCLE_RANK.get(m["ng_cycle"], 0) <= max_cycle_rank
+            and m["id"] not in candidates
+        ):
+            candidates.append(m["id"])
+
+
 def infer_mission_progress(
     mission_flags: dict[int, int],
     mission_achieve: dict[int, int],
@@ -531,19 +556,26 @@ def infer_mission_progress(
 
     inferred_ch, has_clues, highest_clue_ch = _infer_chapter_from_inventory(owned)
     cleared_ids = [m["id"] for m in sorted(cleared_list, key=lambda x: x["order"])]
+    cleared_id_set = set(cleared_ids)
 
     # Use Tier 1 save_flags when flags match inventory chapter, or when NG+ / NG Ch.5 completion is present
     max_cleared_ch = max((m["chapter"] for m in cleared_list), default=0)
     max_open_ch = max((m["chapter"] for m in open_list), default=0)
     has_ngp_flags = any(m["ng_cycle"] != "NG" for m in cleared_list) or any(m["ng_cycle"] != "NG" for m in open_list)
+    has_ngpp_flags = any(m["ng_cycle"] == "NG++" for m in cleared_list) or any(m["ng_cycle"] == "NG++" for m in open_list)
     has_ng_ch5_cleared = any(m["ng_cycle"] == "NG" and m["chapter"] == 5 for m in cleared_list)
+    if has_ngpp_flags or all(eid in cleared_id_set for eid in _NG_ENDING_IDS):
+        max_cycle_rank = 2
+    elif has_ngp_flags or has_ng_ch5_cleared:
+        max_cycle_rank = 1
+    else:
+        max_cycle_rank = 0
     clues_match_open = has_clues and highest_clue_ch <= max_open_ch
     open_matches_inv = bool(open_list) and (inferred_ch <= max_open_ch or has_ngp_flags or has_ng_ch5_cleared or clues_match_open)
     cleared_matches_inv = bool(cleared_list) and not open_list and (inferred_ch <= max_cleared_ch or has_ngp_flags)
     if open_matches_inv or cleared_matches_inv:
-        cycle_rank = {"NG": 0, "NG+": 1, "NG++": 2}
-        open_sorted = sorted(open_list, key=lambda x: (-cycle_rank.get(x["ng_cycle"], 0), x["order"]))
-        cleared_sorted = sorted(cleared_list, key=lambda x: (cycle_rank.get(x["ng_cycle"], 0), x["order"]))
+        open_sorted = sorted(open_list, key=lambda x: (-_CYCLE_RANK.get(x["ng_cycle"], 0), x["order"]))
+        cleared_sorted = sorted(cleared_list, key=lambda x: (_CYCLE_RANK.get(x["ng_cycle"], 0), x["order"]))
         if open_sorted:
             rec = open_sorted[0]
         else:
@@ -559,10 +591,7 @@ def infer_mission_progress(
         for m in [rec, *open_sorted]:
             if m["id"] not in candidates:
                 candidates.append(m["id"])
-        if rec.get("branch_group"):
-            for m in MISSIONS_LIST:
-                if m.get("branch_group") == rec["branch_group"] and m["id"] not in candidates:
-                    candidates.append(m["id"])
+        _append_branch_candidates(candidates, rec, max(max_cycle_rank, _CYCLE_RANK.get(rec["ng_cycle"], 0)))
         for m in MISSIONS_LIST:
             if m["ng_cycle"] == rec["ng_cycle"] and m["order"] >= rec["order"] and m["id"] not in candidates:
                 candidates.append(m["id"])
@@ -609,10 +638,7 @@ def infer_mission_progress(
 
     rec = MISSION_CATALOG.get(rec_id) or ch_missions[-1]
     candidates = [rec["id"]]
-    if rec.get("branch_group"):
-        for m in MISSIONS_LIST:
-            if m.get("branch_group") == rec["branch_group"] and m["id"] not in candidates:
-                candidates.append(m["id"])
+    _append_branch_candidates(candidates, rec, 0)
     for m in reversed(ch_missions):
         if m["id"] not in candidates:
             candidates.append(m["id"])

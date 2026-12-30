@@ -4568,6 +4568,72 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         self.assertEqual(mp["inferred_chapter"], 1)
         self.assertEqual(mp["recommended_mission_id"], "ch3_prisoner_rescue")
 
+    def test_branch_group_candidates_filtered_by_cycle(self) -> None:
+        from backend.missions import get_mission
+        from backend.save_parser import infer_mission_progress
+
+        # All 8 exclusiveGroup pairs in MissionParam.param have matching branch_group tags
+        expected_groups = {
+            "ch1_decision_1": ("ch1_destroy_the_weaponized_mining_ship", "ch1_escort_the_weaponized_mining_ship"),
+            "ch2_decision_1": ("ch2_eliminate_the_doser_faction", "ch3_stop_the_secret_data_breach"),
+            "ch3_decision_tunnel": ("ch3_tunnel_sabotage", "ch3_prevent_corporate_salvage_of_new_tech"),
+            "ch3_decision_export": ("ch3_historic_data_recovery", "ch3_coral_export_denial"),
+            "ch3_decision_1": ("ch3_eliminate_the_enforcement_squads", "ch3_destroy_the_special_forces_craft"),
+            "ch3_decision_dam": ("ch3_defend_the_old_spaceport", "ch3_defend_the_dam_complex"),
+            "ch4_decision_1": ("ch4_intercept_the_redguns", "ch4_ambush_the_vespers", "ch4_eliminate_viii"),
+            "ch5_ending_split": ("ch5_intercept_the_corporate_forces", "ch5_eliminate_cinder_carla"),
+        }
+        for bg, mids in expected_groups.items():
+            for mid in mids:
+                self.assertEqual(get_mission(mid)["branch_group"], bg)
+
+        empty_inv = {"legs": ["2C-2000 CRAWLER"]}
+
+        # NG save: never surface [NG+] or [NG++] branch siblings
+        mp_ng_m07 = infer_mission_progress({2080: 0}, {}, empty_inv)
+        self.assertNotIn("ch1_escort_the_weaponized_mining_ship", mp_ng_m07["candidate_mission_ids"])
+        mp_ng_m13 = infer_mission_progress({7960: 0}, {}, empty_inv)
+        self.assertNotIn("ch3_stop_the_secret_data_breach", mp_ng_m13["candidate_mission_ids"])
+        mp_ng_m18 = infer_mission_progress({3420: 0}, {}, empty_inv)
+        self.assertNotIn("ch3_prevent_corporate_salvage_of_new_tech", mp_ng_m18["candidate_mission_ids"])
+        mp_ng_m27 = infer_mission_progress({7950: 0}, {}, empty_inv)
+        self.assertNotIn("ch3_defend_the_dam_complex", mp_ng_m27["candidate_mission_ids"])
+        mp_ng_m28 = infer_mission_progress({3500: 0}, {}, empty_inv)
+        self.assertNotIn("ch3_coral_export_denial", mp_ng_m28["candidate_mission_ids"])
+        mp_ng_m34 = infer_mission_progress({7930: 0}, {}, empty_inv)
+        self.assertIn("ch4_ambush_the_vespers", mp_ng_m34["candidate_mission_ids"])
+        self.assertNotIn("ch4_eliminate_viii", mp_ng_m34["candidate_mission_ids"])
+
+        # NG+ save (one Ch.5 ending cleared): show NG+ siblings, still hide NG++
+        mp_ngp_m13 = infer_mission_progress({6000: 0x13, 7960: 0}, {}, empty_inv)
+        self.assertIn("ch3_stop_the_secret_data_breach", mp_ngp_m13["candidate_mission_ids"])
+        mp_ngp_m18 = infer_mission_progress({6000: 0x13, 3420: 0}, {}, empty_inv)
+        self.assertIn("ch3_prevent_corporate_salvage_of_new_tech", mp_ngp_m18["candidate_mission_ids"])
+        mp_ngp_m27 = infer_mission_progress({6000: 0x13, 7950: 0}, {}, empty_inv)
+        self.assertIn("ch3_defend_the_dam_complex", mp_ngp_m27["candidate_mission_ids"])
+        mp_ngp_m07 = infer_mission_progress({6000: 0x13, 2080: 0}, {}, empty_inv)
+        self.assertNotIn("ch1_escort_the_weaponized_mining_ship", mp_ngp_m07["candidate_mission_ids"])
+        mp_ngp_m28 = infer_mission_progress({6000: 0x13, 3500: 0}, {}, empty_inv)
+        self.assertNotIn("ch3_coral_export_denial", mp_ngp_m28["candidate_mission_ids"])
+        mp_ngp_m34 = infer_mission_progress({6000: 0x13, 7930: 0}, {}, empty_inv)
+        self.assertNotIn("ch4_eliminate_viii", mp_ngp_m34["candidate_mission_ids"])
+
+        # NG++ save (both Ch.5 endings cleared): show NG++ siblings too
+        mp_ngpp_m07 = infer_mission_progress({6000: 0x13, 6010: 0x13, 2080: 0}, {}, empty_inv)
+        self.assertIn("ch1_escort_the_weaponized_mining_ship", mp_ngpp_m07["candidate_mission_ids"])
+        mp_ngpp_m28 = infer_mission_progress({6000: 0x13, 6010: 0x13, 3500: 0}, {}, empty_inv)
+        self.assertIn("ch3_coral_export_denial", mp_ngpp_m28["candidate_mission_ids"])
+        mp_ngpp_m34 = infer_mission_progress({6000: 0x13, 6010: 0x13, 7930: 0}, {}, empty_inv)
+        self.assertIn("ch4_eliminate_viii", mp_ngpp_m34["candidate_mission_ids"])
+
+        # Tier 2 inventory-inferred Ch.4 save (no flags) hides NG++ sibling
+        ch4_inv = {k: list(v) for k, v in DEMO_PRESETS["midgame"]["owned"].items()}
+        ch4_inv["legs"].extend([f"FAKE_PAD_{i}" for i in range(60)])
+        mp_inv_ch4 = infer_mission_progress({}, {}, ch4_inv)
+        self.assertEqual(mp_inv_ch4["detection_mode"], "inventory_inferred")
+        self.assertIn("ch4_ambush_the_vespers", mp_inv_ch4["candidate_mission_ids"])
+        self.assertNotIn("ch4_eliminate_viii", mp_inv_ch4["candidate_mission_ids"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

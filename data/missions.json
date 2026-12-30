@@ -502,7 +502,7 @@
     "code": "M07",
     "name": "Destroy the Weaponized Mining Ship",
     "ng_cycle": "NG",
-    "branch_group": null,
+    "branch_group": "ch1_decision_1",
     "save_mission_ids": [
       2080
     ],
@@ -577,7 +577,7 @@
     "code": "M07-NG2",
     "name": "Escort the Weaponized Mining Ship",
     "ng_cycle": "NG++",
-    "branch_group": null,
+    "branch_group": "ch1_decision_1",
     "save_mission_ids": [
       2250
     ],
@@ -1253,7 +1253,7 @@
     "code": "M13",
     "name": "Eliminate the Doser Faction",
     "ng_cycle": "NG",
-    "branch_group": null,
+    "branch_group": "ch2_decision_1",
     "save_mission_ids": [
       7960
     ],
@@ -1319,7 +1319,7 @@
     "code": "M13-ALT",
     "name": "Stop the Secret Data Breach",
     "ng_cycle": "NG+",
-    "branch_group": null,
+    "branch_group": "ch2_decision_1",
     "save_mission_ids": [
       2230
     ],
@@ -2367,7 +2367,7 @@
     "code": "M27",
     "name": "Defend the Old Spaceport",
     "ng_cycle": "NG",
-    "branch_group": null,
+    "branch_group": "ch3_decision_dam",
     "save_mission_ids": [
       7950
     ],
@@ -2441,7 +2441,7 @@
     "code": "M27-NG1",
     "name": "Defend the Dam Complex",
     "ng_cycle": "NG+",
-    "branch_group": null,
+    "branch_group": "ch3_decision_dam",
     "save_mission_ids": [
       2240
     ],
@@ -2516,7 +2516,7 @@
     "code": "M28",
     "name": "Historic Data Recovery",
     "ng_cycle": "NG",
-    "branch_group": null,
+    "branch_group": "ch3_decision_export",
     "save_mission_ids": [
       3500
     ],
@@ -2583,7 +2583,7 @@
     "code": "M29",
     "name": "Coral Export Denial",
     "ng_cycle": "NG++",
-    "branch_group": null,
+    "branch_group": "ch3_decision_export",
     "save_mission_ids": [
       2211
     ],
