@@ -1332,14 +1332,14 @@
         "tight_corridor",
         "vertical"
       ],
-      "summary": "Dark, narrow multi-level underground tunnels similar to BAWS Arsenal."
+      "summary": "Dark, multi-level Grid 086 corridors and side pipes filled with hacking drones and ambushers."
     },
     "enemies": {
       "tags": [
         "stealth_ghost",
         "ac_duel"
       ],
-      "summary": "Ghost mech ambushes ending with G5 Iguazu."
+      "summary": "5 hacking drones (timed breach), Ghost mech ambushes, and shielded G5 Iguazu."
     },
     "boss": {
       "name": "G5 IGUAZU & GHOSTS",
@@ -2917,7 +2917,7 @@
     "boss": {
       "name": "COLDCALL & AAP03: ENFORCER",
       "damage_profile": "energy_explosive",
-      "notes": "Coldcall plays evasively inside tight underground halls before the Enforcer duel."
+      "notes": "Coldcall pilots a fast Fortaleza wheelchair Tank inside tight underground halls before the Enforcer duel."
     },
     "required_weapons": [],
     "recommended_traits": [
@@ -4268,7 +4268,7 @@
     "enemies": {
       "tags": [
         "mt_swarm",
-        "ac_duel"
+        "gimmick_boss"
       ],
       "summary": "Xylem drones/defenses, 6 parasite modules (timed), and \"Chatty\" Stick's security lockdown terminals at the control deck."
     },

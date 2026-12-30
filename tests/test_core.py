@@ -4548,10 +4548,13 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         self.assertEqual(sb["ng_cycle"], "NG+")
         self.assertEqual(sb["code"], "M13-ALT")
         self.assertTrue(sb.get("stealth_enemies"))
+        self.assertIn("Grid 086", sb["terrain"]["summary"])
+        self.assertIn("5 hacking drones", sb["enemies"]["summary"])
 
         d2a = get_mission("ch4_underground_exploration_depth_2_alt")
         self.assertEqual(d2a["chapter"], 4)
         self.assertEqual(d2a["ng_cycle"], "NG+")
+        self.assertIn("Fortaleza", d2a["boss"]["notes"])
 
         # Chapter 3 decision pairs remain separated properly
         self.assertEqual(get_mission("ch3_tunnel_sabotage")["branch_group"], "ch3_decision_tunnel")
@@ -4559,9 +4562,10 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         self.assertEqual(get_mission("ch3_eliminate_the_enforcement_squads")["branch_group"], "ch3_decision_1")
         self.assertEqual(get_mission("ch3_destroy_the_special_forces_craft")["branch_group"], "ch3_decision_1")
 
-        # Regain Control of the Xylem does not list Carla as an active boss fight
+        # Regain Control of the Xylem does not list Carla as an active boss fight or tag ac_duel
         rx = get_mission("ch5_regain_control_of_the_xylem")
         self.assertNotIn("CARLA", rx["boss"]["name"].upper())
+        self.assertNotIn("ac_duel", rx["enemies"]["tags"])
 
         # Prisoner Rescue open flag on an early NG+ save must infer Chapter 1, not Chapter 3
         mp = infer_mission_progress({2140: 1}, {}, {"legs": ["2C-2000 CRAWLER"]})
