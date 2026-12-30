@@ -680,6 +680,7 @@ def _add_unit_derived_stats(u: dict[str, Any]) -> dict[str, Any]:
     res["_add_effect"] = u.get("AdditionalEffect") or ""
     res["_pa_interference"] = float(u.get("PAInterference") or 0.0)
     res["_bullet_speed"] = float(u.get("BulletSpeed") or 0.0)
+    res["_blast_radius"] = blast_r
     res["_bullet_cost"] = int(u.get("BulletCost") or 0)
     return res
 
@@ -822,10 +823,14 @@ def _fcs_range_warning(
         return None
     w_sum = 0.0
     rng_sum = 0.0
+    close_w = 0.0
     for u in non_homing:
         w = max(1.0, float(u.get("_dps", 0.0)) + float(u.get("_acc_ips", 0.0)))
-        rng_sum += u.get("_range", 180.0) * w
+        u_rng = float(u.get("_range", 180.0))
+        rng_sum += u_rng * w
         w_sum += w
+        if u_rng < 130.0:
+            close_w += w
     avg_rng = rng_sum / w_sum
     if any(float(u.get("_range", 0.0)) > 390.0 for u in non_homing):
         return f"Weapon range exceeds 390m (FCS {fcs['Name']} loses intercept tracking past 390m and breaks lock at 450m)."
@@ -851,6 +856,12 @@ def _fcs_range_warning(
             owned_fcs,
         )
         return f"Mid-range weapons (~{avg_rng:.0f}m) but FCS {fcs['Name']} only has Medium Assist {fcs['MediumRangeAssist']} — consider {recs}."
+    if avg_rng >= 130 and (close_w / w_sum) >= 0.35 and fcs["CloseRangeAssist"] < 55:
+        recs = _format_fcs_recs(
+            [("FC-008 TALBOT", "TALBOT"), ("FC-006 ABBOT", "ABBOT"), ("IB-C03F: WLT 001", "WLT 001")],
+            owned_fcs,
+        )
+        return f"{(close_w / w_sum) * 100:.0f}% of direct-fire firepower is close-range (<130m) but FCS {fcs['Name']} only has Close Assist {fcs['CloseRangeAssist']} — consider {recs}."
     if avg_rng >= 260 and fcs["LongRangeAssist"] < 50:
         recs = _format_fcs_recs(
             [("VE-21A", "VE-21A"), ("VE-21B", "VE-21B"), ("IB-C03F: WLT 001", "WLT 001")],
@@ -1092,6 +1103,8 @@ def compute_ac_stats(
     has_chainsaw = False
     manual_short_aoe_count = 0
     short_non_tracking_count = 0
+    slow_proj_count = 0
+    large_blast_count = 0
     tracking_firearm_count = 0
     best_charge_direct_dps = 0.0
     best_ranged_charge_direct_dps = 0.0
@@ -1215,6 +1228,11 @@ def compute_ac_stats(
             manual_short_aoe_count += 1
         if u.get("_is_short_non_tracking"):
             short_non_tracking_count += 1
+        is_tracking_proj = (not u.get("_is_homing")) and (not u.get("_is_melee")) and (u.get("Description") not in NON_TRACKING_DESCS)
+        if is_tracking_proj and (not u.get("_is_short_non_tracking")) and (0.0 < u.get("_bullet_speed", 0.0) <= 1200.0):
+            slow_proj_count += 1
+        if is_tracking_proj and u.get("_blast_radius", 0.0) >= 60.0:
+            large_blast_count += 1
         if u.get("Description") not in NON_TRACKING_DESCS and u.get("Description") not in ORBIT_DESCS and not u.get("_is_melee") and not u.get("_is_homing"):
             tracking_firearm_count += 1
         eff_tag = u.get("_add_effect", "")
@@ -1463,6 +1481,7 @@ def compute_ac_stats(
         "impactPerSec": round(total_ips, 1),
         "accImpactPerSec": round(total_acc_ips, 1),
         "targetTracking": round(target_tracking, 1),
+        "closeAssist": round(fcs["CloseRangeAssist"]),
         "fcsAvg": round(fcs_avg, 1),
         "rangeSynergy": round(avg_synergy, 3),
         **({} if _skip_warnings else {"fcsRangeWarning": fcs_range_warning}),
@@ -1492,6 +1511,8 @@ def compute_ac_stats(
         "hasChainsaw": has_chainsaw,
         "manualShortAoeCount": manual_short_aoe_count,
         "shortNonTrackingCount": short_non_tracking_count,
+        "slowProjCount": slow_proj_count,
+        "largeBlastCount": large_blast_count,
         "trackingFirearmCount": tracking_firearm_count,
         "scanStandbyTime": round(float(head.get("ScanStandbyTime") or 0.0), 1),
         "scanDistance": round(float(head.get("ScanDistance") or 0.0)),
@@ -1945,7 +1966,9 @@ def analyze_build(
             "text": "Pulse Shield Launcher (EULE/60D) blocks your own projectiles as well as enemy fire.",
         })
 
-    if stats.get("lowAmmoCount", 0) >= 2:
+    ammo_imp = ((mission or {}).get("score_profile") or {}).get("ammo_importance")
+    suppress_low_ammo_tip = bool(mission and (mission.get("is_arena") or ammo_imp == "low"))
+    if stats.get("lowAmmoCount", 0) >= 2 and not suppress_low_ammo_tip:
         issues.append({
             "severity": "tip",
             "text": "Multiple low-ammo weapons — great for short boss fights, but may run dry on long missions.",
@@ -1997,11 +2020,8 @@ def analyze_build(
                 "severity": "tip",
                 "text": "Short-range guns (Shotgun/Handgun) may ricochet or lose damage at range on this mission — stay close or consider mid-range weapons.",
             })
-        has_slow_proj = any(
-            (not u.get("_is_homing")) and (not u.get("_is_melee")) and (0.0 < u.get("_bullet_speed", 0.0) <= 1200.0)
-            for u in offensive
-        )
-        if has_slow_proj and "aerial_mobility" in traits:
+        has_slow_proj = stats.get("slowProjCount", 0) >= 1
+        if has_slow_proj and is_aerial_mission(mission):
             issues.append({
                 "severity": "tip",
                 "text": "Slow unguided projectiles (BulletSpeed ≤1200) can whiff agile/aerial targets — punish during stagger or close distance.",

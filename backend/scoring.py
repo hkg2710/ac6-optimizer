@@ -11,6 +11,7 @@ from .stats import (
     AKIMBO_PISTOL_DESCS,
     CATALOG,
     LOW_FIREARM_SPEC_THRESHOLD,
+    NON_TRACKING_DESCS,
     RECOIL_WARN_FACTOR,
     STRONG_PUNISH_DIRECT_DPS,
     STRONG_STAGGER_ACC_IPS,
@@ -347,7 +348,7 @@ def score_build(
     # Mirror _unit_quick_score's stationary Chainsaw whiff penalty in score_build (extra against aerial/vertical bosses)
     if stats.get("hasChainsaw"):
         traits = set((mission or {}).get("recommended_traits") or [])
-        if "aerial_mobility" in traits or "vertical_mobility" in traits:
+        if is_aerial_mission(mission) or "vertical_mobility" in traits:
             adj -= 0.045
         elif archetype_id == "melee_rush":
             adj -= 0.035
@@ -388,6 +389,16 @@ def score_build(
                 other_short_cnt = max(0, int(stats.get("shortNonTrackingCount", 0)) - manual_cnt)
                 if other_short_cnt >= 1:
                     adj -= min(0.05, 0.025 * other_short_cnt)
+                slow_cnt = int(stats.get("slowProjCount", 0))
+                if slow_cnt >= 1:
+                    adj -= min(0.08, 0.035 * slow_cnt)
+                blast_cnt = int(stats.get("largeBlastCount", 0))
+                if blast_cnt >= 1:
+                    adj += min(0.05, 0.02 * blast_cnt)
+                # Slow ACs cannot kite aerial bosses out of <130m melee pressure, so Close Assist matters
+                if (is_tank or eff_boost < 310.0) and stats.get("trackingFirearmCount", 0) >= 1:
+                    close_assist = float(stats.get("closeAssist", 55))
+                    adj += max(-0.02, min(0.02, 0.02 * (close_assist - 55.0) / 15.0))
             is_arena = bool(mission.get("is_arena"))
             if not is_arena:
                 ammo_imp = sp.get("ammo_importance", "medium")
@@ -799,6 +810,11 @@ def _unit_quick_score(
                         score -= 70.0
                     elif u.get("_is_short_non_tracking"):
                         score -= 35.0
+                    elif (not u.get("_is_homing")) and (not u.get("_is_melee")) and (u.get("Description") not in NON_TRACKING_DESCS):
+                        if 0.0 < u.get("_bullet_speed", 0.0) <= 1200.0:
+                            score -= 35.0
+                        if u.get("_blast_radius", 0.0) >= 60.0:
+                            score += 25.0
     if ((not mission) or (not use_mission_preset)) and preset_id == "pve_mission":
         if u.get("_is_low_ammo"):
             score -= 65.0

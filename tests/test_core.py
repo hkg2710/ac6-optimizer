@@ -4437,6 +4437,86 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
             score_build(st0, w_m40, m40["preset_base"], "melee_rush", mission=m40, use_mission_preset=True),
         )
 
+    def test_aerial_boss_slow_proj_blast_fcs_and_low_ammo(self) -> None:
+        from backend.missions import get_mission
+        from backend.optimizer import _select_frame_inner_for_weapons, _weapon_profile
+        from backend.scoring import _unit_quick_score, resolve_weights, score_build
+        from backend.stats import CATALOG, _fcs_range_warning, analyze_build, compute_ac_stats
+
+        ayre = get_mission("ch5_shut_down_the_closure_satellite")
+        w_ayre = resolve_weights(ayre["preset_base"])
+        ground = {
+            **ayre,
+            "recommended_traits": ["stagger_punish", "stability"],
+            "enemies": {"tags": ["ac_duel"]},
+            "score_profile": {**ayre["score_profile"], "ammo_importance": "medium"},
+        }
+
+        base_morley = {
+            "rightArm": "44-141 JVLN ALPHA", "leftArm": "44-141 JVLN ALPHA",
+            "rightBack": "SB-033M MORLEY", "leftBack": "SB-033M MORLEY",
+            "head": "HD-033M VERRILL", "core": "VE-40A",
+            "arms": "AR-012 MELANDER C3", "legs": "LG-022T BORNEMISSZA",
+            "fcs": "FCS-G2/P05", "generator": "VP-20D",
+            "booster": None, "expansion": "ASSAULT ARMOR",
+        }
+        base_earshot_p05 = {**base_morley, "rightBack": "EARSHOT", "leftBack": "EARSHOT"}
+        base_earshot_talbot = {**base_earshot_p05, "fcs": "FC-008 TALBOT"}
+        base_morley_talbot = {**base_morley, "fcs": "FC-008 TALBOT"}
+
+        st_mp = compute_ac_stats(base_morley)
+        st_mt = compute_ac_stats(base_morley_talbot)
+        st_ep = compute_ac_stats(base_earshot_p05)
+        st_et = compute_ac_stats(base_earshot_talbot)
+
+        # Derived fields exist and match weapon/FCS stats
+        self.assertEqual(st_mp["slowProjCount"], 2)
+        self.assertEqual(st_mp["largeBlastCount"], 0)
+        self.assertEqual(st_mp["closeAssist"], 42)
+        self.assertEqual(st_et["slowProjCount"], 0)
+        self.assertEqual(st_et["largeBlastCount"], 2)
+        self.assertEqual(st_et["closeAssist"], 65)
+
+        # Mixed close+mid FCS warning catches P05 (Close 42) when close weapons >= 35%
+        self.assertTrue(st_mp["fcsRangeWarning"])
+        self.assertIsNone(st_mt["fcsRangeWarning"])
+        self.assertIsNone(_fcs_range_warning(CATALOG.get("FCS", "FC-008 TALBOT"), [CATALOG.get("Unit", "44-141 JVLN ALPHA"), CATALOG.get("Unit", "SB-033M MORLEY")]))
+
+        # Ayre diagnostics: warn slow projectile on aerial_boss; suppress low-ammo tip when ammo_importance=low
+        an_mp = analyze_build(base_morley, st_mp, mission=ayre)
+        self.assertTrue(any("BulletSpeed ≤1200" in it["text"] for it in an_mp["issues"]))
+        an_et = analyze_build(base_earshot_talbot, st_et, mission=ayre)
+        self.assertFalse(any("Multiple low-ammo" in it["text"] for it in an_et["issues"]))
+        an_et_no_mission = analyze_build(base_earshot_talbot, st_et, mission=None)
+        self.assertTrue(any("Multiple low-ammo" in it["text"] for it in an_et_no_mission["issues"]))
+
+        # Beam quick score prefers EARSHOT over MORLEY on Ayre, while keeping MORLEY ahead on ground duels
+        q_ear_ayre = _unit_quick_score("EARSHOT", w_ayre, ayre["preset_base"], "tank_juggernaut", ayre, True)
+        q_mor_ayre = _unit_quick_score("SB-033M MORLEY", w_ayre, ayre["preset_base"], "tank_juggernaut", ayre, True)
+        self.assertGreater(q_ear_ayre, q_mor_ayre)
+        q_ear_gnd = _unit_quick_score("EARSHOT", w_ayre, ground["preset_base"], "tank_juggernaut", ground, True)
+        q_mor_gnd = _unit_quick_score("SB-033M MORLEY", w_ayre, ground["preset_base"], "tank_juggernaut", ground, True)
+        self.assertGreater(q_mor_gnd, q_ear_gnd)
+
+        # Composite score on Ayre prefers EARSHOT+TALBOT over MORLEY+P05 and TALBOT over P05 on slow tank
+        sc_mp = score_build(st_mp, w_ayre, ayre["preset_base"], "tank_juggernaut", ayre, True)
+        sc_ep = score_build(st_ep, w_ayre, ayre["preset_base"], "tank_juggernaut", ayre, True)
+        sc_et = score_build(st_et, w_ayre, ayre["preset_base"], "tank_juggernaut", ayre, True)
+        self.assertGreater(sc_et, sc_mp)
+        self.assertGreater(sc_et, sc_ep)
+
+        # FCS candidate selection retains TALBOT for slow tank vs aerial boss even with all endgame FCS owned
+        cands = {
+            slot: [p["Name"] for p in CATALOG.by_kind[kind]]
+            for slot, kind in (
+                ("head", "Head"), ("core", "Core"), ("arms", "Arms"), ("legs", "Legs"),
+                ("fcs", "FCS"), ("generator", "Generator"), ("booster", "Booster"),
+            )
+        }
+        wp = _weapon_profile(("44-141 JVLN ALPHA", "44-141 JVLN ALPHA", "EARSHOT", "EARSHOT"))
+        sel = _select_frame_inner_for_weapons(cands, wp, "tank_juggernaut", w_ayre, mission=ayre, use_mission_preset=True)
+        self.assertIn("FC-008 TALBOT", sel["fcs"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

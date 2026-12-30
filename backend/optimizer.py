@@ -818,6 +818,13 @@ def _select_frame_inner_for_weapons(
     w_msl_eff = wp["w_msl"] * msl_scale
     tot_r = max(1.0, wp["w_close"] + wp["w_mid"] + wp["w_long"] + w_msl_eff)
     fc, fm, fl, fmsl = wp["w_close"] / tot_r, wp["w_mid"] / tot_r, wp["w_long"] / tot_r, w_msl_eff / tot_r
+    # Slow tanks facing aerial bosses get pushed into close range (<130m); keep hybrid FCS like TALBOT competitive
+    if aerial_mode and archetype_id == "tank_juggernaut" and fc < 0.40:
+        rem = fm + fl + fmsl
+        if rem > 0.0:
+            scale = (1.0 - 0.40) / rem
+            fm, fl, fmsl = fm * scale, fl * scale, fmsl * scale
+        fc = 0.40
 
     def fcs_key(n: str) -> float:
         f = CATALOG.get("FCS", n)
