@@ -1782,15 +1782,16 @@ class TestLogicAuditRegressions(unittest.TestCase):
         self.assertEqual(get_mission("ch1_attack_the_watchpoint")["score_profile"]["enemy_en_resist"], -0.07)
         self.assertEqual(get_mission("ch1_destroy_the_weaponized_mining_ship")["score_profile"]["enemy_en_resist"], 0.21)
 
-        # F-03: all 56/56 campaign missions have unique save_mission_ids from MissionParam.param
-        # F-05: all 40/40 boss missions have enemy_en_resist (NpcParam + CharaInitParam)
+        # F-03: all 59/59 campaign missions have unique save_mission_ids from MissionParam.param
+        # F-05: all 43/43 boss missions have enemy_en_resist (NpcParam + CharaInitParam)
         from backend.missions import MISSIONS_LIST
         all_sids = [sid for m in MISSIONS_LIST for sid in (m.get("save_mission_ids") or [])]
+        self.assertEqual(len(MISSIONS_LIST), 59)
         self.assertEqual(sum(1 for m in MISSIONS_LIST if m.get("save_mission_ids")), len(MISSIONS_LIST))
         self.assertEqual(len(all_sids), len(set(all_sids)))
         boss_ms = [m for m in MISSIONS_LIST if m.get("boss")]
-        self.assertEqual(len(boss_ms), 40)
-        self.assertEqual(sum(1 for m in boss_ms if "enemy_en_resist" in (m.get("score_profile") or {})), 40)
+        self.assertEqual(len(boss_ms), 43)
+        self.assertEqual(sum(1 for m in boss_ms if "enemy_en_resist" in (m.get("score_profile") or {})), 43)
 
         # D-02: parts_data.json provides BulletSpeed (87/107 units) exposed as _bullet_speed
         self.assertGreater(CATALOG.get("Unit", "LR-037 HARRIS")["_bullet_speed"], 2000.0)
@@ -4516,6 +4517,56 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         wp = _weapon_profile(("44-141 JVLN ALPHA", "44-141 JVLN ALPHA", "EARSHOT", "EARSHOT"))
         sel = _select_frame_inner_for_weapons(cands, wp, "tank_juggernaut", w_ayre, mission=ayre, use_mission_preset=True)
         self.assertIn("FC-008 TALBOT", sel["fcs"])
+
+    def test_missions_ng_cycle_chapter_order_and_branch_groups(self) -> None:
+        from backend.missions import MISSIONS_LIST, get_mission, validate_missions_catalog
+        from backend.save_parser import infer_mission_progress
+
+        self.assertEqual(validate_missions_catalog(), [])
+        self.assertEqual(len(MISSIONS_LIST), 59)
+        self.assertEqual([m["order"] for m in MISSIONS_LIST], list(range(1, 60)))
+
+        # Three newly added NG++ missions from MissionParam.param
+        insp = get_mission("ch1_obstruct_the_mandatory_inspection")
+        self.assertEqual((insp["chapter"], insp["ng_cycle"], insp["save_mission_ids"], insp["base_reward"]), (1, "NG++", [2200], 550000))
+        wp_alt = get_mission("ch1_attack_the_watchpoint_alt")
+        self.assertEqual((wp_alt["chapter"], wp_alt["ng_cycle"], wp_alt["save_mission_ids"], wp_alt["base_reward"]), (1, "NG++", [2055], 380000))
+        self.assertTrue(wp_alt.get("stealth_enemies"))
+        sc_alt = get_mission("ch3_survey_the_uninhabited_floating_city_alt")
+        self.assertEqual((sc_alt["chapter"], sc_alt["ng_cycle"], sc_alt["save_mission_ids"], sc_alt["base_reward"]), (3, "NG++", [5105], 380000))
+
+        pr = get_mission("ch3_prisoner_rescue")
+        self.assertEqual(pr["chapter"], 1)
+        self.assertEqual(pr["ng_cycle"], "NG+")
+        self.assertEqual(pr["code"], "M09-NG1")
+        self.assertNotIn("G6 Red", pr["enemies"]["summary"])
+        self.assertNotIn("Tank", pr["enemies"]["summary"])
+        self.assertNotIn("Tank", pr["boss"]["notes"])
+
+        sb = get_mission("ch3_stop_the_secret_data_breach")
+        self.assertEqual(sb["chapter"], 2)
+        self.assertEqual(sb["ng_cycle"], "NG+")
+        self.assertEqual(sb["code"], "M13-ALT")
+        self.assertTrue(sb.get("stealth_enemies"))
+
+        d2a = get_mission("ch4_underground_exploration_depth_2_alt")
+        self.assertEqual(d2a["chapter"], 4)
+        self.assertEqual(d2a["ng_cycle"], "NG+")
+
+        # Chapter 3 decision pairs remain separated properly
+        self.assertEqual(get_mission("ch3_tunnel_sabotage")["branch_group"], "ch3_decision_tunnel")
+        self.assertEqual(get_mission("ch3_prevent_corporate_salvage_of_new_tech")["branch_group"], "ch3_decision_tunnel")
+        self.assertEqual(get_mission("ch3_eliminate_the_enforcement_squads")["branch_group"], "ch3_decision_1")
+        self.assertEqual(get_mission("ch3_destroy_the_special_forces_craft")["branch_group"], "ch3_decision_1")
+
+        # Regain Control of the Xylem does not list Carla as an active boss fight
+        rx = get_mission("ch5_regain_control_of_the_xylem")
+        self.assertNotIn("CARLA", rx["boss"]["name"].upper())
+
+        # Prisoner Rescue open flag on an early NG+ save must infer Chapter 1, not Chapter 3
+        mp = infer_mission_progress({2140: 1}, {}, {"legs": ["2C-2000 CRAWLER"]})
+        self.assertEqual(mp["inferred_chapter"], 1)
+        self.assertEqual(mp["recommended_mission_id"], "ch3_prisoner_rescue")
 
 
 if __name__ == "__main__":

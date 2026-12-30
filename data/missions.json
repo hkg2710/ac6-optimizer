@@ -785,9 +785,83 @@
     "repair_cost_coef": 2.0
   },
   {
+    "id": "ch3_prisoner_rescue",
+    "order": 12,
+    "chapter": 1,
+    "code": "M09-NG1",
+    "name": "Prisoner Rescue",
+    "ng_cycle": "NG+",
+    "branch_group": null,
+    "save_mission_ids": [
+      2140
+    ],
+    "clue_parts": [
+      "BML-G2/P03MLT-06"
+    ],
+    "length": "medium",
+    "terrain": {
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Open valley construction site where you clear the route ahead of a transport helicopter."
+    },
+    "enemies": {
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "MTs, turrets, a hidden Tetrapod MT (Combat Log), and G2 Nile (Deep Down) at the extraction zone."
+    },
+    "boss": {
+      "name": "G2 NILE",
+      "damage_profile": "explosive_kinetic",
+      "notes": "G2 Nile pilots a heavy bipedal AC (Tian-Qiang) with explosive weapons; clear surrounding MTs first to protect the helicopter."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "aoe_clear",
+      "mobility",
+      "stagger_punish"
+    ],
+    "preset_base": "pve_mission",
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 85,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "mid_kinetic",
+      "missile_kite",
+      "melee_rush"
+    ],
+    "score_profile": {
+      "ammo_importance": "medium",
+      "aoe_bonus": 0.04,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.03,
+      "tank_penalty": 0.03,
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.15,
+        "explosive": 0.45
+      },
+      "enemy_en_resist": 0.0
+    },
+    "tactical_summary": "Escort mission requiring you to push ahead, clear missile turrets/MTs fast, then burst down G2 Nile.",
+    "base_reward": 250000,
+    "s_rank_threshold": -35546,
+    "max_clear_time": 968.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch1_investigate_baws_arsenal_no_2",
     "stealth_enemies": true,
-    "order": 12,
+    "order": 13,
     "chapter": 1,
     "code": "M10",
     "name": "Investigate BAWS Arsenal No. 2",
@@ -853,8 +927,81 @@
     "repair_cost_coef": 2.0
   },
   {
+    "id": "ch1_obstruct_the_mandatory_inspection",
+    "order": 14,
+    "chapter": 1,
+    "code": "M10-NG2",
+    "name": "Obstruct the Mandatory Inspection",
+    "ng_cycle": "NG++",
+    "branch_group": null,
+    "save_mission_ids": [
+      2200
+    ],
+    "clue_parts": [],
+    "length": "medium",
+    "terrain": {
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Dark BAWS Arsenal No. 2 corridors leading out to an open water-basin ambush."
+    },
+    "enemies": {
+      "tags": [
+        "mt_swarm",
+        "lc_hc",
+        "gimmick_boss"
+      ],
+      "summary": "PCA inspection squads, 2 Ekdromoi LC units, and boss CATAPHRACT fighting alongside Kate Markson."
+    },
+    "boss": {
+      "name": "CATAPHRACT & EKDROMOI DUO",
+      "damage_profile": "kinetic_explosive",
+      "notes": "Burst down the agile Ekdromoi LCs first to avoid crossfire, then flank or punch straight into Cataphract's exposed front core."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "stagger_punish",
+      "burst_damage",
+      "mobility"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 70,
+      "speed": 80,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "pulse_breaker"
+    ],
+    "score_profile": {
+      "ammo_importance": "medium",
+      "aoe_bonus": 0.02,
+      "shield_break_bonus": 0.04,
+      "vertical_bonus": 0.03,
+      "tank_penalty": 0.02,
+      "defense_bias": {
+        "kinetic": 0.45,
+        "energy": 0.2,
+        "explosive": 0.35
+      },
+      "enemy_en_resist": -0.07
+    },
+    "tactical_summary": "NG++ BAWS Arsenal gauntlet replacing Investigate BAWS Arsenal No. 2. Pack burst Stagger to delete the Ekdromoi quickly before focusing Cataphract.",
+    "base_reward": 550000,
+    "s_rank_threshold": -2310,
+    "max_clear_time": 1486.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch1_attack_the_watchpoint",
-    "order": 13,
+    "order": 15,
     "chapter": 1,
     "code": "M11",
     "name": "Attack the Watchpoint",
@@ -931,8 +1078,82 @@
     "repair_cost_coef": 2.0
   },
   {
+    "id": "ch1_attack_the_watchpoint_alt",
+    "order": 16,
+    "chapter": 1,
+    "code": "M11-ALT",
+    "name": "Attack the Watchpoint (ALT)",
+    "ng_cycle": "NG++",
+    "branch_group": null,
+    "save_mission_ids": [
+      2055
+    ],
+    "stealth_enemies": true,
+    "clue_parts": [],
+    "length": "long",
+    "terrain": {
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Coastal Watchpoint bridge ambush leading down to a wide open basin against Balteus."
+    },
+    "enemies": {
+      "tags": [
+        "stealth_ghost",
+        "ac_duel",
+        "pulse_shield"
+      ],
+      "summary": "4 cloaked Ghost MTs ambushing alongside Sulla (Entangle), followed by Pulse-shielded boss AAP07: BALTEUS."
+    },
+    "boss": {
+      "name": "SULLA, GHOSTS & AAP07: BALTEUS",
+      "damage_profile": "explosive_energy",
+      "notes": "Clear the rear Ghost MTs immediately on the bridge before dueling Sulla, then break Balteus's Pulse Shield and punish."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "pulse_shield_break",
+      "stagger_punish",
+      "mobility"
+    ],
+    "preset_base": "pve_shield",
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "pulse_breaker",
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "high",
+      "aoe_bonus": 0.02,
+      "shield_break_bonus": 0.1,
+      "vertical_bonus": 0.04,
+      "tank_penalty": 0.02,
+      "defense_bias": {
+        "kinetic": 0.2,
+        "energy": 0.35,
+        "explosive": 0.45
+      },
+      "enemy_en_resist": -0.07
+    },
+    "tactical_summary": "NG++ variant adding 4 stealth Ghosts to Sulla's bridge ambush before Balteus. Fast-scan Heads help track Ghosts, and PA Interference melts Balteus.",
+    "base_reward": 380000,
+    "s_rank_threshold": 6716,
+    "max_clear_time": 1602.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch2_infiltrate_grid_086",
-    "order": 14,
+    "order": 17,
     "chapter": 2,
     "code": "M12",
     "name": "Infiltrate Grid 086",
@@ -1027,7 +1248,7 @@
   },
   {
     "id": "ch2_eliminate_the_doser_faction",
-    "order": 15,
+    "order": 18,
     "chapter": 2,
     "code": "M13",
     "name": "Eliminate the Doser Faction",
@@ -1091,8 +1312,83 @@
     "repair_cost_coef": 2.0
   },
   {
+    "id": "ch3_stop_the_secret_data_breach",
+    "stealth_enemies": true,
+    "order": 19,
+    "chapter": 2,
+    "code": "M13-ALT",
+    "name": "Stop the Secret Data Breach",
+    "ng_cycle": "NG+",
+    "branch_group": null,
+    "save_mission_ids": [
+      2230
+    ],
+    "clue_parts": [
+      "IA-C01F: OCELLUS"
+    ],
+    "length": "medium",
+    "terrain": {
+      "tags": [
+        "tight_corridor",
+        "vertical"
+      ],
+      "summary": "Dark, narrow multi-level underground tunnels similar to BAWS Arsenal."
+    },
+    "enemies": {
+      "tags": [
+        "stealth_ghost",
+        "ac_duel"
+      ],
+      "summary": "Ghost mech ambushes ending with G5 Iguazu."
+    },
+    "boss": {
+      "name": "G5 IGUAZU & GHOSTS",
+      "damage_profile": "kinetic_energy",
+      "notes": "Cloaked sniper Ghosts alongside shielded Iguazu apply intense pressure in tight corridors."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "close_range",
+      "burst_stagger",
+      "pulse_shield_break"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 85,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "pulse_breaker",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "medium",
+      "aoe_bonus": 0.02,
+      "shield_break_bonus": 0.08,
+      "vertical_bonus": 0.02,
+      "tank_penalty": 0.02,
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.45,
+        "explosive": 0.15
+      },
+      "enemy_en_resist": -0.07
+    },
+    "tactical_summary": "NG+ / NG++ Grid 086 data-breach mission: scan and destroy 5 hacking drones fast, then clear stealth Ghosts and shielded G5 Iguazu.",
+    "base_reward": 380000,
+    "s_rank_threshold": 2961,
+    "max_clear_time": 1128.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch2_ocean_crossing",
-    "order": 16,
+    "order": 20,
     "chapter": 2,
     "code": "M14",
     "name": "Ocean Crossing",
@@ -1168,7 +1464,7 @@
   },
   {
     "id": "ch3_steal_the_survey_data",
-    "order": 17,
+    "order": 21,
     "chapter": 3,
     "code": "M15",
     "name": "Steal the Survey Data",
@@ -1238,7 +1534,7 @@
   },
   {
     "id": "ch3_attack_the_refueling_base",
-    "order": 18,
+    "order": 22,
     "chapter": 3,
     "code": "M16",
     "name": "Attack the Refueling Base",
@@ -1314,7 +1610,7 @@
   },
   {
     "id": "ch3_eliminate_vvii",
-    "order": 19,
+    "order": 23,
     "chapter": 3,
     "code": "M17",
     "name": "Eliminate V.VII",
@@ -1387,12 +1683,12 @@
   },
   {
     "id": "ch3_tunnel_sabotage",
-    "order": 20,
+    "order": 24,
     "chapter": 3,
     "code": "M18",
     "name": "Tunnel Sabotage",
     "ng_cycle": "NG",
-    "branch_group": null,
+    "branch_group": "ch3_decision_tunnel",
     "save_mission_ids": [
       3420
     ],
@@ -1459,8 +1755,82 @@
     ]
   },
   {
+    "id": "ch3_prevent_corporate_salvage_of_new_tech",
+    "order": 25,
+    "chapter": 3,
+    "code": "M23-NG1",
+    "name": "Prevent Corporate Salvage of New Tech",
+    "ng_cycle": "NG+",
+    "branch_group": "ch3_decision_tunnel",
+    "save_mission_ids": [
+      7910
+    ],
+    "clue_parts": [
+      "VE-66LRA",
+      "SONGBIRDS"
+    ],
+    "length": "medium",
+    "terrain": {
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Open-roofed underground excavation shaft lined with machinery platforms."
+    },
+    "enemies": {
+      "tags": [
+        "mt_swarm",
+        "lc_hc",
+        "ac_duel"
+      ],
+      "summary": "PCA forces and high-mobility ambush units."
+    },
+    "boss": {
+      "name": "PCA SPECIAL FORCES / LC",
+      "damage_profile": "energy_kinetic",
+      "notes": "Burst Stagger quickly before getting surrounded."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "stagger_punish",
+      "mobility"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 65,
+      "speed": 75,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "medium",
+      "aoe_bonus": 0.02,
+      "shield_break_bonus": 0.03,
+      "vertical_bonus": 0.03,
+      "tank_penalty": 0.02,
+      "defense_bias": {
+        "kinetic": 0.4,
+        "energy": 0.4,
+        "explosive": 0.2
+      },
+      "enemy_en_resist": 0.21
+    },
+    "tactical_summary": "NG+ alternate decision mission in Chapter 3. Bring solid armor-breaking burst and agile dodging.",
+    "base_reward": 260000,
+    "s_rank_threshold": -980,
+    "max_clear_time": 1034.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch3_survey_the_uninhabited_floating_city",
-    "order": 21,
+    "order": 26,
     "chapter": 3,
     "code": "M19",
     "name": "Survey the Uninhabited Floating City",
@@ -1532,8 +1902,80 @@
     ]
   },
   {
+    "id": "ch3_survey_the_uninhabited_floating_city_alt",
+    "order": 27,
+    "chapter": 3,
+    "code": "M19-ALT",
+    "name": "Survey the Uninhabited Floating City (ALT)",
+    "ng_cycle": "NG++",
+    "branch_group": null,
+    "save_mission_ids": [
+      5105
+    ],
+    "clue_parts": [],
+    "length": "medium",
+    "terrain": {
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Foggy floating city rooftops and skyscrapers offering plenty of cover."
+    },
+    "enemies": {
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "Survey drones/MTs followed by a close-to-mid AC duel against Thumb Dolmayan (Astghik)."
+    },
+    "boss": {
+      "name": "THUMB DOLMAYAN (ASTGHIK)",
+      "damage_profile": "kinetic_explosive",
+      "notes": "Aggressive AC duel among Xylem buildings; high Kinetic defense and burst Stagger punish Astghik cleanly."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "stagger_punish",
+      "mobility",
+      "burst_damage"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 65,
+      "speed": 80,
+      "stagger": 90,
+      "damage": 90,
+      "en": 75,
+      "stability": 65
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic",
+      "energy_spec"
+    ],
+    "score_profile": {
+      "ammo_importance": "medium",
+      "aoe_bonus": 0.02,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.03,
+      "tank_penalty": 0.02,
+      "defense_bias": {
+        "kinetic": 0.55,
+        "energy": 0.15,
+        "explosive": 0.3
+      },
+      "enemy_en_resist": -0.12
+    },
+    "tactical_summary": "NG++ Xylem survey replacing the standard ending fight with Thumb Dolmayan (Astghik). Stay aggressive and use the rooftops to control range.",
+    "base_reward": 380000,
+    "s_rank_threshold": 10294,
+    "max_clear_time": 1386.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch3_heavy_missile_launch_support",
-    "order": 22,
+    "order": 28,
     "chapter": 3,
     "code": "M20",
     "name": "Heavy Missile Launch Support",
@@ -1602,7 +2044,7 @@
   },
   {
     "id": "ch3_eliminate_the_enforcement_squads",
-    "order": 23,
+    "order": 29,
     "chapter": 3,
     "code": "M21",
     "name": "Eliminate the Enforcement Squads",
@@ -1680,7 +2122,7 @@
   },
   {
     "id": "ch3_destroy_the_special_forces_craft",
-    "order": 24,
+    "order": 30,
     "chapter": 3,
     "code": "M22",
     "name": "Destroy the Special Forces Craft",
@@ -1753,231 +2195,8 @@
     "repair_cost_coef": 2.0
   },
   {
-    "id": "ch3_prevent_corporate_salvage_of_new_tech",
-    "order": 25,
-    "chapter": 3,
-    "code": "M23-NG1",
-    "name": "Prevent Corporate Salvage of New Tech",
-    "ng_cycle": "NG+",
-    "branch_group": "ch3_decision_1",
-    "save_mission_ids": [
-      7910
-    ],
-    "clue_parts": [
-      "VE-66LRA",
-      "SONGBIRDS"
-    ],
-    "length": "medium",
-    "terrain": {
-      "tags": [
-        "open_sky",
-        "vertical"
-      ],
-      "summary": "Open-roofed underground excavation shaft lined with machinery platforms."
-    },
-    "enemies": {
-      "tags": [
-        "mt_swarm",
-        "lc_hc",
-        "ac_duel"
-      ],
-      "summary": "PCA forces and high-mobility ambush units."
-    },
-    "boss": {
-      "name": "PCA SPECIAL FORCES / LC",
-      "damage_profile": "energy_kinetic",
-      "notes": "Burst Stagger quickly before getting surrounded."
-    },
-    "required_weapons": [],
-    "recommended_traits": [
-      "stagger_punish",
-      "mobility"
-    ],
-    "preset_base": "pve_boss",
-    "weights": {
-      "ap": 65,
-      "speed": 75,
-      "stagger": 90,
-      "damage": 90,
-      "en": 75,
-      "stability": 65
-    },
-    "preferred_archetypes": [
-      "melee_rush",
-      "mid_kinetic"
-    ],
-    "score_profile": {
-      "ammo_importance": "medium",
-      "aoe_bonus": 0.02,
-      "shield_break_bonus": 0.03,
-      "vertical_bonus": 0.03,
-      "tank_penalty": 0.02,
-      "defense_bias": {
-        "kinetic": 0.4,
-        "energy": 0.4,
-        "explosive": 0.2
-      },
-      "enemy_en_resist": 0.21
-    },
-    "tactical_summary": "NG+ alternate decision mission in Chapter 3. Bring solid armor-breaking burst and agile dodging.",
-    "base_reward": 260000,
-    "s_rank_threshold": -980,
-    "max_clear_time": 1034.0,
-    "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
-  },
-  {
-    "id": "ch3_stop_the_secret_data_breach",
-    "stealth_enemies": true,
-    "order": 26,
-    "chapter": 3,
-    "code": "M23-NG2",
-    "name": "Stop the Secret Data Breach",
-    "ng_cycle": "NG++",
-    "branch_group": null,
-    "save_mission_ids": [
-      2230
-    ],
-    "clue_parts": [
-      "IA-C01F: OCELLUS"
-    ],
-    "length": "medium",
-    "terrain": {
-      "tags": [
-        "tight_corridor",
-        "vertical"
-      ],
-      "summary": "Dark, narrow multi-level underground tunnels similar to BAWS Arsenal."
-    },
-    "enemies": {
-      "tags": [
-        "stealth_ghost",
-        "ac_duel"
-      ],
-      "summary": "Ghost mech ambushes ending with G5 Iguazu."
-    },
-    "boss": {
-      "name": "G5 IGUAZU & GHOSTS",
-      "damage_profile": "kinetic_energy",
-      "notes": "Cloaked sniper Ghosts alongside shielded Iguazu apply intense pressure in tight corridors."
-    },
-    "required_weapons": [],
-    "recommended_traits": [
-      "close_range",
-      "burst_stagger",
-      "pulse_shield_break"
-    ],
-    "preset_base": "pve_boss",
-    "weights": {
-      "ap": 65,
-      "speed": 80,
-      "stagger": 85,
-      "damage": 90,
-      "en": 75,
-      "stability": 65
-    },
-    "preferred_archetypes": [
-      "melee_rush",
-      "pulse_breaker",
-      "mid_kinetic"
-    ],
-    "score_profile": {
-      "ammo_importance": "medium",
-      "aoe_bonus": 0.02,
-      "shield_break_bonus": 0.08,
-      "vertical_bonus": 0.02,
-      "tank_penalty": 0.02,
-      "defense_bias": {
-        "kinetic": 0.4,
-        "energy": 0.45,
-        "explosive": 0.15
-      },
-      "enemy_en_resist": -0.07
-    },
-    "tactical_summary": "NG++ dark corridor mission pairing stealth Ghosts with Iguazu. Close-range Stagger and shield-breaking weapons end threats early.",
-    "base_reward": 380000,
-    "s_rank_threshold": 2961,
-    "max_clear_time": 1128.0,
-    "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
-  },
-  {
-    "id": "ch3_prisoner_rescue",
-    "order": 27,
-    "chapter": 3,
-    "code": "M24",
-    "name": "Prisoner Rescue",
-    "ng_cycle": "NG",
-    "branch_group": null,
-    "save_mission_ids": [
-      2140
-    ],
-    "clue_parts": [
-      "BML-G2/P03MLT-06"
-    ],
-    "length": "medium",
-    "terrain": {
-      "tags": [
-        "open_sky",
-        "vertical"
-      ],
-      "summary": "Open valley construction site where you clear the route ahead of a transport helicopter."
-    },
-    "enemies": {
-      "tags": [
-        "mt_swarm",
-        "ac_duel"
-      ],
-      "summary": "MTs plus 2 ACs (G6 Red / heavy Tank G2 Nile) at the extraction zone."
-    },
-    "boss": {
-      "name": "G2 NILE",
-      "damage_profile": "explosive_kinetic",
-      "notes": "G2 Nile's Tank is very durable with heavy explosives; clear surrounding MTs first to protect the helicopter."
-    },
-    "required_weapons": [],
-    "recommended_traits": [
-      "aoe_clear",
-      "mobility",
-      "stagger_punish"
-    ],
-    "preset_base": "pve_mission",
-    "weights": {
-      "ap": 65,
-      "speed": 80,
-      "stagger": 85,
-      "damage": 85,
-      "en": 75,
-      "stability": 65
-    },
-    "preferred_archetypes": [
-      "mid_kinetic",
-      "missile_kite",
-      "melee_rush"
-    ],
-    "score_profile": {
-      "ammo_importance": "medium",
-      "aoe_bonus": 0.04,
-      "shield_break_bonus": 0.0,
-      "vertical_bonus": 0.03,
-      "tank_penalty": 0.03,
-      "defense_bias": {
-        "kinetic": 0.4,
-        "energy": 0.15,
-        "explosive": 0.45
-      },
-      "enemy_en_resist": 0.0
-    },
-    "tactical_summary": "Escort mission requiring you to push ahead, clear missile turrets/MTs fast, then burst down G2 Nile.",
-    "base_reward": 250000,
-    "s_rank_threshold": -35546,
-    "max_clear_time": 968.0,
-    "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
-  },
-  {
     "id": "ch3_attack_the_old_spaceport",
-    "order": 28,
+    "order": 31,
     "chapter": 3,
     "code": "M25",
     "name": "Attack the Old Spaceport",
@@ -2053,7 +2272,7 @@
   },
   {
     "id": "ch3_eliminate_honest_brute",
-    "order": 29,
+    "order": 32,
     "chapter": 3,
     "code": "M26",
     "name": "Eliminate \"Honest\" Brute",
@@ -2143,7 +2362,7 @@
   },
   {
     "id": "ch3_defend_the_old_spaceport",
-    "order": 30,
+    "order": 33,
     "chapter": 3,
     "code": "M27",
     "name": "Defend the Old Spaceport",
@@ -2217,7 +2436,7 @@
   },
   {
     "id": "ch3_defend_the_dam_complex",
-    "order": 31,
+    "order": 34,
     "chapter": 3,
     "code": "M27-NG1",
     "name": "Defend the Dam Complex",
@@ -2292,7 +2511,7 @@
   },
   {
     "id": "ch3_historic_data_recovery",
-    "order": 32,
+    "order": 35,
     "chapter": 3,
     "code": "M28",
     "name": "Historic Data Recovery",
@@ -2359,7 +2578,7 @@
   },
   {
     "id": "ch3_coral_export_denial",
-    "order": 33,
+    "order": 36,
     "chapter": 3,
     "code": "M29",
     "name": "Coral Export Denial",
@@ -2428,7 +2647,7 @@
   },
   {
     "id": "ch3_destroy_the_ice_worm",
-    "order": 34,
+    "order": 37,
     "chapter": 3,
     "code": "M30",
     "name": "Destroy the Ice Worm",
@@ -2504,7 +2723,7 @@
   },
   {
     "id": "ch4_underground_exploration_depth_1",
-    "order": 35,
+    "order": 38,
     "chapter": 4,
     "code": "M31",
     "name": "Underground Exploration - Depth 1",
@@ -2582,7 +2801,7 @@
   },
   {
     "id": "ch4_underground_exploration_depth_2",
-    "order": 36,
+    "order": 39,
     "chapter": 4,
     "code": "M32",
     "name": "Underground Exploration - Depth 2",
@@ -2668,11 +2887,11 @@
   },
   {
     "id": "ch4_underground_exploration_depth_2_alt",
-    "order": 37,
+    "order": 40,
     "chapter": 4,
     "code": "M32-ALT",
     "name": "Underground Exploration - Depth 2 (ALT)",
-    "ng_cycle": "NG++",
+    "ng_cycle": "NG+",
     "branch_group": null,
     "save_mission_ids": [
       4015
@@ -2732,7 +2951,7 @@
       },
       "enemy_en_resist": -0.07
     },
-    "tactical_summary": "NG++ variant swapping Iguazu for the trickier Coldcall. Use a responsive close-range FCS and high Direct Hit combos.",
+    "tactical_summary": "NG+ / NG++ variant swapping Iguazu for the trickier Coldcall. Use a responsive close-range FCS and high Direct Hit combos.",
     "base_reward": 300000,
     "s_rank_threshold": 9737,
     "max_clear_time": 1662.0,
@@ -2741,7 +2960,7 @@
   },
   {
     "id": "ch4_underground_exploration_depth_3",
-    "order": 38,
+    "order": 41,
     "chapter": 4,
     "code": "M33",
     "name": "Underground Exploration - Depth 3",
@@ -2825,7 +3044,7 @@
   },
   {
     "id": "ch4_intercept_the_redguns",
-    "order": 39,
+    "order": 42,
     "chapter": 4,
     "code": "M34",
     "name": "Intercept the Redguns",
@@ -2903,7 +3122,7 @@
   },
   {
     "id": "ch4_ambush_the_vespers",
-    "order": 40,
+    "order": 43,
     "chapter": 4,
     "code": "M35",
     "name": "Ambush the Vespers",
@@ -2976,7 +3195,7 @@
   },
   {
     "id": "ch4_eliminate_viii",
-    "order": 41,
+    "order": 44,
     "chapter": 4,
     "code": "M36-NG2",
     "name": "Eliminate V.III",
@@ -3047,7 +3266,7 @@
   },
   {
     "id": "ch4_unknown_territory_survey",
-    "order": 42,
+    "order": 45,
     "chapter": 4,
     "code": "M37",
     "name": "Unknown Territory Survey",
@@ -3126,7 +3345,7 @@
   },
   {
     "id": "ch4_unknown_territory_survey_alt",
-    "order": 43,
+    "order": 46,
     "chapter": 4,
     "code": "M37-ALT",
     "name": "Unknown Territory Survey (ALT)",
@@ -3199,7 +3418,7 @@
   },
   {
     "id": "ch4_reach_the_coral_convergence",
-    "order": 44,
+    "order": 47,
     "chapter": 4,
     "code": "M38",
     "name": "Reach the Coral Convergence",
@@ -3287,7 +3506,7 @@
   },
   {
     "id": "ch4_reach_the_coral_convergence_alt",
-    "order": 45,
+    "order": 48,
     "chapter": 4,
     "code": "M38-ALT",
     "name": "Reach the Coral Convergence (ALT)",
@@ -3363,7 +3582,7 @@
   {
     "id": "ch5_escape",
     "preset_ac": "JAILBREAK",
-    "order": 46,
+    "order": 49,
     "chapter": 5,
     "code": "M39",
     "name": "Escape",
@@ -3428,7 +3647,7 @@
   },
   {
     "id": "ch5_take_the_uninhabited_floating_city",
-    "order": 47,
+    "order": 50,
     "chapter": 5,
     "code": "M40",
     "name": "Take the Uninhabited Floating City",
@@ -3498,7 +3717,7 @@
   },
   {
     "id": "ch5_intercept_the_corporate_forces",
-    "order": 48,
+    "order": 51,
     "chapter": 5,
     "code": "M41",
     "name": "Intercept the Corporate Forces",
@@ -3572,83 +3791,9 @@
     "repair_cost_coef": 2.0
   },
   {
-    "id": "ch5_eliminate_cinder_carla",
-    "order": 49,
-    "chapter": 5,
-    "code": "M42",
-    "name": "Eliminate \"Cinder\" Carla",
-    "ng_cycle": "NG",
-    "branch_group": "ch5_ending_split",
-    "save_mission_ids": [
-      5050
-    ],
-    "clue_parts": [
-      "WS-5000 APERITIF",
-      "WS-5001 SOUP"
-    ],
-    "length": "medium",
-    "terrain": {
-      "tags": [
-        "open_sky",
-        "vertical"
-      ],
-      "summary": "Wide Xylem deck with pillars to break missile locks."
-    },
-    "enemies": {
-      "tags": [
-        "mt_swarm",
-        "ac_duel"
-      ],
-      "summary": "2v1 AC duel against \"Cinder\" Carla (Aperitif/Soup missile barrages) and Chatty Stick."
-    },
-    "boss": {
-      "name": "\"CINDER\" CARLA & CHATTY STICK",
-      "damage_profile": "explosive_kinetic",
-      "notes": "Both flood the sky with missiles; bursting down Chatty or pressuring Carla aggressively relieves the pressure fast."
-    },
-    "required_weapons": [],
-    "recommended_traits": [
-      "burst_damage",
-      "mobility",
-      "stability"
-    ],
-    "preset_base": "pve_boss",
-    "weights": {
-      "ap": 70,
-      "speed": 85,
-      "stagger": 90,
-      "damage": 95,
-      "en": 80,
-      "stability": 75
-    },
-    "preferred_archetypes": [
-      "melee_rush",
-      "mid_kinetic"
-    ],
-    "score_profile": {
-      "ammo_importance": "medium",
-      "aoe_bonus": 0.01,
-      "shield_break_bonus": 0.0,
-      "vertical_bonus": 0.04,
-      "tank_penalty": 0.03,
-      "defense_bias": {
-        "kinetic": 0.25,
-        "energy": 0.15,
-        "explosive": 0.6
-      },
-      "enemy_en_resist": -0.03
-    },
-    "tactical_summary": "Liberator of Rubicon branch: nonstop missile rain from Carla and Chatty. Favor Explosive defense, Boost/QB speed, and quick single-target bursts.",
-    "base_reward": 81000,
-    "s_rank_threshold": 6406,
-    "max_clear_time": 1364.0,
-    "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
-  },
-  {
     "id": "ch5_breach_the_karman_line",
     "infinite_en": true,
-    "order": 50,
+    "order": 52,
     "chapter": 5,
     "code": "M43",
     "name": "Breach the Karman Line",
@@ -3724,7 +3869,7 @@
   },
   {
     "id": "ch5_shut_down_the_closure_satellite",
-    "order": 51,
+    "order": 53,
     "chapter": 5,
     "code": "M44",
     "name": "Shut Down the Closure Satellite",
@@ -3799,8 +3944,82 @@
     "repair_cost_coef": 2.0
   },
   {
+    "id": "ch5_eliminate_cinder_carla",
+    "order": 54,
+    "chapter": 5,
+    "code": "M42",
+    "name": "Eliminate \"Cinder\" Carla",
+    "ng_cycle": "NG",
+    "branch_group": "ch5_ending_split",
+    "save_mission_ids": [
+      5050
+    ],
+    "clue_parts": [
+      "WS-5000 APERITIF",
+      "WS-5001 SOUP"
+    ],
+    "length": "medium",
+    "terrain": {
+      "tags": [
+        "open_sky",
+        "vertical"
+      ],
+      "summary": "Wide Xylem deck with pillars to break missile locks."
+    },
+    "enemies": {
+      "tags": [
+        "mt_swarm",
+        "ac_duel"
+      ],
+      "summary": "2v1 AC duel against \"Cinder\" Carla (Aperitif/Soup missile barrages) and Chatty Stick."
+    },
+    "boss": {
+      "name": "\"CINDER\" CARLA & CHATTY STICK",
+      "damage_profile": "explosive_kinetic",
+      "notes": "Both flood the sky with missiles; bursting down Chatty or pressuring Carla aggressively relieves the pressure fast."
+    },
+    "required_weapons": [],
+    "recommended_traits": [
+      "burst_damage",
+      "mobility",
+      "stability"
+    ],
+    "preset_base": "pve_boss",
+    "weights": {
+      "ap": 70,
+      "speed": 85,
+      "stagger": 90,
+      "damage": 95,
+      "en": 80,
+      "stability": 75
+    },
+    "preferred_archetypes": [
+      "melee_rush",
+      "mid_kinetic"
+    ],
+    "score_profile": {
+      "ammo_importance": "medium",
+      "aoe_bonus": 0.01,
+      "shield_break_bonus": 0.0,
+      "vertical_bonus": 0.04,
+      "tank_penalty": 0.03,
+      "defense_bias": {
+        "kinetic": 0.25,
+        "energy": 0.15,
+        "explosive": 0.6
+      },
+      "enemy_en_resist": -0.03
+    },
+    "tactical_summary": "Liberator of Rubicon branch: nonstop missile rain from Carla and Chatty. Favor Explosive defense, Boost/QB speed, and quick single-target bursts.",
+    "base_reward": 81000,
+    "s_rank_threshold": 6406,
+    "max_clear_time": 1364.0,
+    "bullet_cost_rate": 1.0,
+    "repair_cost_coef": 2.0
+  },
+  {
     "id": "ch5_destroy_the_drive_block",
-    "order": 52,
+    "order": 55,
     "chapter": 5,
     "code": "M45",
     "name": "Destroy the Drive Block",
@@ -3877,7 +4096,7 @@
   },
   {
     "id": "ch5_bring_down_the_xylem",
-    "order": 53,
+    "order": 56,
     "chapter": 5,
     "code": "M46",
     "name": "Bring Down the Xylem",
@@ -3952,7 +4171,7 @@
   },
   {
     "id": "ch5_mia",
-    "order": 54,
+    "order": 57,
     "chapter": 5,
     "code": "M47-NG2",
     "name": "MIA",
@@ -4026,7 +4245,7 @@
   },
   {
     "id": "ch5_regain_control_of_the_xylem",
-    "order": 55,
+    "order": 58,
     "chapter": 5,
     "code": "M48-NG2",
     "name": "Regain Control of the Xylem",
@@ -4051,12 +4270,12 @@
         "mt_swarm",
         "ac_duel"
       ],
-      "summary": "Xylem drone/aircraft swarms plus \"Cinder\" Carla and Chatty Stick at the control deck."
+      "summary": "Xylem drones/defenses, 6 parasite modules (timed), and \"Chatty\" Stick's security lockdown terminals at the control deck."
     },
     "boss": {
-      "name": "CHATTY STICK & CARLA",
+      "name": "\"CHATTY\" STICK (LOCKDOWN)",
       "damage_profile": "explosive_kinetic",
-      "notes": "Heavy missile pressure at the end; destroy the jamming towers fast, then focus down one AC at a time."
+      "notes": "Destroy the 6 parasite modules under the time limit, then override Chatty's lockdown terminals while dodging sweeping security fire. (Carla and Walter are handled off-screen.)"
     },
     "required_weapons": [],
     "recommended_traits": [
@@ -4090,7 +4309,7 @@
       },
       "enemy_en_resist": -0.03
     },
-    "tactical_summary": "Sprint through the jamming towers then finish Chatty/Carla across mixed terrain. Speed and Explosive defense make it smooth.",
+    "tactical_summary": "Timed Xylem run to destroy 6 parasite modules and override Chatty's security lockdown. Prioritize speed, mobility, and Explosive/Energy survivability.",
     "base_reward": 380000,
     "s_rank_threshold": 10276,
     "max_clear_time": 1084.0,
@@ -4109,7 +4328,7 @@
   },
   {
     "id": "ch5_coral_release",
-    "order": 56,
+    "order": 59,
     "chapter": 5,
     "code": "M49-NG2",
     "name": "Coral Release",

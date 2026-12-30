@@ -17,7 +17,7 @@ A web app for **Armored Core VI: Fires of Rubicon** (PC Steam) — available bot
   - Decrypts `BND4` / AES-128-CBC and verifies the MD5 checksum; tracks Right/Left hand ownership separately (`R-Arm`, `L-Arm`, `R-Back`, `L-Back`).
   - Local server binds to `127.0.0.1:8765`, with no permissive CORS, and only reads auto-discovered paths inside the default AC6 Steam directory.
 - **Demo / Sandbox Mode**: Try the tool without a save file using 3 inventory presets: `Early Game (Chapter 1)`, `Mid Game (Chapter 3-4)`, and `Full 231 Parts`.
-- **Campaign & Arena Build Advisor**: Covers 56 campaign missions (NG, NG+, and NG++) with exact `MissionParam` save IDs, base COAM rewards, S-Rank thresholds, 40/40 boss `enemy_en_resist` profiles (with weak-spot/phase caveat), plus Arena opponent profiles and clickable recommended-archetype filter pills.
+- **Campaign & Arena Build Advisor**: Covers all 59 campaign missions (NG, NG+, and NG++) with exact `MissionParam` save IDs, base COAM rewards, S-Rank thresholds, 43/43 boss `enemy_en_resist` profiles (with weak-spot/phase caveat), plus Arena opponent profiles and clickable recommended-archetype filter pills.
 - **Current Build Diagnosis**: Identifies your current archetype, synergy strengths, owned FCS parts, and common build pitfalls (75k–80k deadweight zone with exact kg delta, Firing Stance locks with Tetrapod hover caveat, `MissileLockCorrection` & `ChargeTime`/`FullChg*` scaling, `enChargeSupplyEff` trap, Coral defense-ignore & `Burn`/`Shock` status effects, 7-shield mechanics, booster `QBReloadIdealWeight` traps, Core/Head `SupplyAdj`/`Scan`/`SystemRecovery` traps, etc.).
 - **Direct-Fire Pairing & Top 5 Diversity**: Weights direct-fire guns above auto-locking missiles for FCS synergy, rewards akimbo handguns/shotguns/MGs, flags mismatched primary arm ranges, and diversifies Top 5 builds across both archetypes and weapon sets.
 - **5 PvE Presets**:
@@ -91,7 +91,7 @@ ac6-optimizer/
 ├── data/
 │   ├── arena.json       # Arena opponent profiles
 │   ├── id_map.json      # Internal part ID -> part name mapping (227/227 non-expansion parts)
-│   ├── missions.json    # 56-mission tactical profiles (NG / NG+ / NG++)
+│   ├── missions.json    # 59-mission tactical profiles (NG / NG+ / NG++)
 │   └── parts_data.json  # Patch 1.09 stats for 231 parts
 ├── pages/
 │   ├── py-worker.js     # Pyodide Web Worker + Web Crypto raw AES-128-CBC decryptor
