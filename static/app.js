@@ -1285,16 +1285,59 @@ function renderResults() {
 
   if (res.baseline && res.baseline.analysis) {
     const bst = res.baseline.stats || {};
+    const baseScore = res.baseline.score;
+    const topScore = (res.builds && res.builds[0] && typeof res.builds[0].score === "number") ? res.builds[0].score : null;
+    let scoreHtml = "";
+    if (typeof baseScore === "number") {
+      let deltaHtml = "";
+      if (topScore !== null) {
+        const diff = baseScore - topScore;
+        const sign = diff > 0 ? "+" : "";
+        const cls = diff >= 0 ? "good" : (diff >= -5 ? "warn" : "bad");
+        deltaHtml = ` <span class="score-delta ${cls}">${sign}${fmt(diff, 1)} vs #1</span>`;
+      }
+      scoreHtml = `<span class="score-badge">Score ${fmt(baseScore, 1)}</span>${deltaHtml}`;
+    } else {
+      scoreHtml = `<span class="score-badge score-badge-invalid">Invalid build</span>`;
+    }
+    const bd = res.baseline.score_breakdown;
+    let bdHtml = "";
+    if (bd && typeof bd === "object") {
+      const enOff = bd.weights && bd.weights.en === 0;
+      const cats = [
+        ["AP", bd.ap, false],
+        ["Stab", bd.stability, false],
+        ["Speed", bd.speed, false],
+        [enOff ? "EN (off)" : "EN", bd.en, enOff],
+        ["Stagger", bd.stagger, false],
+        ["Dmg", bd.damage, false],
+      ];
+      const fmtSigned = (v) => `${v > 0 ? "+" : ""}${fmt(v, 1)}`;
+      const adjChips = [`<span class="score-adj-chip">Adjustments: <strong>${fmtSigned(bd.adjustments || 0)}</strong></span>`];
+      if (bd.required_bonus) adjChips.push(`<span class="score-adj-chip">Required weapon: <strong>${fmtSigned(bd.required_bonus)}</strong></span>`);
+      if (bd.empty_penalty) adjChips.push(`<span class="score-adj-chip bad">Empty slots: <strong>${fmtSigned(bd.empty_penalty)}</strong></span>`);
+      bdHtml = `
+        <div class="score-breakdown">
+          <div class="score-bd-grid">
+            ${cats.map(([label, val, muted]) => `<div class="score-bd-cell${muted ? " muted" : ""}"><span>${escapeHtml(label)}</span><strong>${fmt(val, 1)}</strong></div>`).join("")}
+          </div>
+          <div class="score-adj-chips">${adjChips.join("")}</div>
+        </div>
+      `;
+    }
     const archList = (res.analyzed_archetypes || []).map((a) => `<span class="arch-pill">${escapeHtml(a)}</span>`).join("");
     const ownedFcs = (state.saveData && state.saveData.owned && Array.isArray(state.saveData.owned.fcs)) ? state.saveData.owned.fcs : [];
     const fcsSummary = ownedFcs.length
       ? `<div class="hint-text" style="margin-top:6px">Owned FCS (${ownedFcs.length}): ${escapeHtml(ownedFcs.join(", "))}</div>`
       : "";
+    const expLabel = bst.expansion || "(NOTHING)";
     basePanel.innerHTML = `
       <div class="panel-title">
         <span>Current Build Diagnosis</span>
-        <span class="hint-text">${escapeHtml(bst.legType || "")} • ${escapeHtml(bst.weightClass || "")} (${fmt(bst.totalWeight)})</span>
+        <span class="baseline-score-wrap">${scoreHtml}</span>
       </div>
+      <div class="hint-text" style="margin:2px 0 8px">${escapeHtml(bst.legType || "")} • ${escapeHtml(bst.weightClass || "")} (${fmt(bst.totalWeight)}) • Expansion: <strong>${escapeHtml(expLabel)}</strong></div>
+      ${bdHtml}
       ${renderAnalysisBlock(res.baseline.analysis, "Detected Archetype")}
       ${archList ? `<div class="arch-pills"><span>Scanned archetypes:</span>${archList}</div>` : ""}
       ${fcsSummary}
@@ -2021,6 +2064,7 @@ if (typeof module !== "undefined" && module.exports) {
     isPartOwned,
     renderHiddenPartsHtml,
     renderMissionBrief,
+    renderResults,
     renderPresets,
     renderSliders,
     checkWatchedSaveOnce,

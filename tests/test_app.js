@@ -889,3 +889,92 @@ test("renderMissionBrief shows hidden part progress, hides collected hints, and 
   app.renderMissionBrief({ ...baseMission, hidden_parts: [] });
   assert.ok(!card.innerHTML.includes("hidden-parts-block"));
 });
+
+test("renderResults shows current build score, delta vs #1, expansion, and breakdown strip", () => {
+  const { elements } = setupGlobals();
+  delete require.cache[require.resolve("../static/app.js")];
+  const app = require("../static/app.js");
+
+  const mkBuild = (score) => ({
+    rank: 1,
+    score,
+    archetype_label: "Melee Rush",
+    build: { expansion: "ASSAULT ARMOR" },
+    stats: { legType: "Bipedal", weightClass: "Midweight", totalWeight: 70000, effectiveAP: 14000, attitudeStability: 2000, boostSpeed: 350, accImpactPerSec: 400, directDps: 2000, enSupplyEfficiency: 6000 },
+    reasons: [],
+    analysis: { archetype_label: "Melee Rush", strengths: [], issues: [] },
+  });
+
+  const emptySlots = { rightArm: null, leftArm: null, rightBack: null, leftBack: null, head: null, core: null, arms: null, legs: null, booster: null, fcs: null, generator: null, expansion: null };
+
+  // Case 1: valid baseline with score_breakdown and Top #1
+  app.state.lastResults = {
+    baseline: {
+      score: 103.8,
+      build: { ...emptySlots, expansion: "PULSE ARMOR" },
+      stats: { legType: "Bipedal", weightClass: "Midweight", totalWeight: 72400, expansion: "PULSE ARMOR" },
+      score_breakdown: {
+        ap: 78.0, stability: 84.0, speed: 92.0, en: 88.0, stagger: 96.0, damage: 104.0,
+        weights: { ap: 60, stability: 60, speed: 65, en: 70, stagger: 85, damage: 90 },
+        weighted_raw: 97.3, adjustments: 6.5, empty_penalty: 0.0, required_bonus: 0.0, total: 103.8,
+      },
+      analysis: { archetype_label: "Melee Rush", strengths: [], issues: [] },
+    },
+    builds: [mkBuild(112.2)],
+    analyzed_archetypes: ["melee_rush"],
+  };
+  app.renderResults();
+  let html = elements.get("baselineAnalysis").innerHTML;
+  assert.match(html, /Score 103\.8/);
+  assert.match(html, /-8\.4 vs #1/);
+  assert.match(html, /PULSE ARMOR/);
+  for (const label of ["AP", "Stab", "Speed", "EN", "Stagger", "Dmg", "Adjustments"]) {
+    assert.ok(html.includes(label), `missing ${label}`);
+  }
+  assert.match(html, /78\.0/);
+  assert.match(html, /104\.0/);
+  assert.match(html, /\+6\.5/);
+
+  // Case 2: invalid baseline (score === null)
+  app.state.lastResults = {
+    baseline: {
+      score: null,
+      build: { ...emptySlots, expansion: "(NOTHING)" },
+      stats: { legType: "Bipedal", weightClass: "Heavyweight", totalWeight: 90000, expansion: "(NOTHING)" },
+      score_breakdown: null,
+      analysis: { archetype_label: "Melee Rush", strengths: [], issues: [{ severity: "error", text: "Overburdened" }] },
+    },
+    builds: [mkBuild(112.2)],
+    analyzed_archetypes: [],
+  };
+  app.renderResults();
+  html = elements.get("baselineAnalysis").innerHTML;
+  assert.match(html, /Invalid build/);
+  assert.match(html, /\(NOTHING\)/);
+  assert.ok(!html.includes("NaN"));
+  assert.ok(!html.includes("score-breakdown"));
+
+  // Case 3: valid baseline with empty builds list omits vs #1 delta
+  app.state.lastResults = {
+    baseline: {
+      score: 95.0,
+      build: { ...emptySlots, expansion: "ASSAULT ARMOR" },
+      stats: { legType: "Bipedal", weightClass: "Midweight", totalWeight: 70000, expansion: "ASSAULT ARMOR" },
+      score_breakdown: {
+        ap: 90.0, stability: 90.0, speed: 90.0, en: 90.0, stagger: 90.0, damage: 90.0,
+        weights: { ap: 60, stability: 60, speed: 65, en: 0, stagger: 85, damage: 90 },
+        weighted_raw: 90.0, adjustments: 5.0, empty_penalty: -8.0, required_bonus: 8.0, total: 95.0,
+      },
+      analysis: { archetype_label: "Melee Rush", strengths: [], issues: [] },
+    },
+    builds: [],
+    analyzed_archetypes: [],
+  };
+  app.renderResults();
+  html = elements.get("baselineAnalysis").innerHTML;
+  assert.match(html, /Score 95\.0/);
+  assert.ok(!html.includes("vs #1"));
+  assert.match(html, /EN \(off\)/);
+  assert.match(html, /Empty slots/);
+  assert.match(html, /Required weapon/);
+});

@@ -19,6 +19,7 @@ from .scoring import (
     _unit_quick_score,
     resolve_weights,
     score_build,
+    score_build_breakdown,
 )
 from .stats import (
     AKIMBO_PAIR_DESCS,
@@ -1491,13 +1492,19 @@ def optimize_builds(
             baseline_stats = compute_ac_stats(current_build, os_t, swap_style=swap_style)
             base_arch = classify_archetype(baseline_stats)
             base_sc = None
+            base_bd = None
             if baseline_stats["valid"]:
-                base_sc = score_build(baseline_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
-                base_sc = round(base_sc + _required_weapon_bonus(current_build, req_avail), 2)
+                base_bd = score_build_breakdown(baseline_stats, weights, eff_preset, archetype_id=base_arch, mission=mission, use_mission_preset=use_mission_preset)
+                req_bonus = _required_weapon_bonus(current_build, req_avail)
+                base_sc = round((base_bd["total"] if base_bd else 0.0) + req_bonus, 2)
+                if base_bd is not None:
+                    base_bd["required_bonus"] = round(req_bonus, 1)
+                    base_bd["total"] = base_sc
             baseline = {
                 "build": current_build,
                 "stats": baseline_stats,
                 "score": base_sc,
+                "score_breakdown": base_bd,
                 "analysis": analyze_build(current_build, baseline_stats, os_t, owned_fcs=owned_fcs, mission=mission),
             }
         except ValueError:

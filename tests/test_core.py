@@ -209,6 +209,37 @@ class TestSaveParser(unittest.TestCase):
         self.assertIn("BST-G1/P10", parsed["owned"]["booster"])
         self.assertIn("FCS-G1/P01", parsed["owned"]["fcs"])
 
+    def test_parse_save_reads_equipped_expansion(self) -> None:
+        import hashlib
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.save_parser import CHECKSUM_TAIL, SL2_AES_KEY
+
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        def build_with_exp(exp_id: int) -> dict[str, Any]:
+            eq = bytearray(0x2E0)
+            struct.pack_into("<I", eq, 0x118, exp_id)
+            pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", sec("EquipData", bytes(eq))))
+            pt.extend(b"\x00" * ((-len(pt) - CHECKSUM_TAIL) % 16))
+            pt.extend(hashlib.md5(pt[4:]).digest() + b"\x00" * 0x0C)
+            iv = b"\x02" * 16
+            enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+            blob = iv + enc.update(bytes(pt)) + enc.finalize()
+            hdr = bytearray(0x60)
+            hdr[:4] = b"BND4"
+            struct.pack_into("<i", hdr, 0x0C, 1)
+            struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+            return parse_save_bytes(bytes(hdr) + blob, source_label="exp.sl2")
+
+        self.assertEqual(build_with_exp(75000000)["equipped"]["expansion"], "ASSAULT ARMOR")
+        self.assertEqual(build_with_exp(75010000)["equipped"]["expansion"], "PULSE ARMOR")
+        self.assertEqual(build_with_exp(75020000)["equipped"]["expansion"], "PULSE PROTECTION")
+        self.assertEqual(build_with_exp(75030000)["equipped"]["expansion"], "TERMINAL ARMOR")
+        self.assertIsNone(build_with_exp(0xFFFFFFFF)["equipped"]["expansion"])
+        self.assertIsNone(build_with_exp(0)["equipped"]["expansion"])
+        self.assertIsNone(build_with_exp(75999999)["equipped"]["expansion"])
+
     def test_os_reinforce_parsing_and_fallback(self) -> None:
         from backend.save_parser import parse_os_reinforce
         import struct
@@ -2953,6 +2984,76 @@ class TestArenaScoring(unittest.TestCase):
             score_build(st_coral, weights, "pve_boss", mission=synth, use_mission_preset=True),
             score_build(st_nocoral, weights, "pve_boss", mission=synth, use_mission_preset=True),
         )
+
+    def test_score_build_breakdown_matches_score_build_and_baseline(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import score_build, score_build_breakdown
+
+        weights = {"ap": 55, "speed": 75, "stagger": 88, "damage": 90, "en": 72, "stability": 60}
+        valid_build = {
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G1/P20MLT-04",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        }
+        st_valid = compute_ac_stats(valid_build)
+        bd = score_build_breakdown(st_valid, weights, "pve_boss")
+        sc = score_build(st_valid, weights, "pve_boss")
+        self.assertIsNotNone(bd)
+        expected_keys = (
+            "ap", "stability", "speed", "en", "stagger", "damage",
+            "weights", "weighted_raw", "adjustments", "empty_penalty",
+            "required_bonus", "total",
+        )
+        for key in expected_keys:
+            self.assertIn(key, bd)
+        self.assertEqual(bd["total"], sc)
+
+        # Invalid stats return None
+        self.assertIsNone(score_build_breakdown({**st_valid, "valid": False}, weights, "pve_boss"))
+
+        # Infinite EN mission zeroes effective EN weight
+        inf_m = get_mission("ch1_destroy_the_weaponized_mining_ship")
+        inf_mission = {**(inf_m or {"id": "inf", "score_profile": {}}), "infinite_en": True}
+        bd_inf = score_build_breakdown(st_valid, weights, "pve_boss", mission=inf_mission, use_mission_preset=True)
+        self.assertEqual(bd_inf["weights"]["en"], 0.0)
+
+        # Valid baseline in optimize_builds carries matching score_breakdown
+        res_ok = optimize_builds(owned=None, preset_id="pve_auto", current_build=valid_build, top_k=2)
+        self.assertIsNotNone(res_ok["baseline"]["score"])
+        self.assertEqual(res_ok["baseline"]["score_breakdown"]["total"], res_ok["baseline"]["score"])
+
+        # Overburdened baseline sets score and score_breakdown to None
+        heavy_build = {
+            **valid_build,
+            "rightArm": "44-142 KRSV",
+            "leftArm": "44-142 KRSV",
+            "rightBack": "VE-60LCA",
+            "leftBack": "VE-60LCA",
+            "legs": "EL-TL-10 FIRMEZA",
+            "generator": "AG-J-098 JOSO",
+        }
+        res_bad = optimize_builds(owned=None, preset_id="pve_auto", current_build=heavy_build, top_k=2)
+        self.assertIsNotNone(res_bad["baseline"])
+        self.assertIsNone(res_bad["baseline"]["score"])
+        self.assertIsNone(res_bad["baseline"]["score_breakdown"])
+
+        # Required mission weapon adds required_bonus into both score and breakdown.total
+        req_m = get_mission("ch3_destroy_the_ice_worm")
+        req_name = req_m["required_weapons"][0]
+        req_build = {**valid_build, "rightBack": req_name, "generator": "IB-C03G: NGI 000", "legs": "LG-022T BORNEMISSZA", "booster": "(NOTHING)"}
+        res_req = optimize_builds(owned=None, preset_id="pve_auto", current_build=req_build, mission_id=req_m["id"], top_k=2)
+        req_bd = res_req["baseline"]["score_breakdown"]
+        self.assertGreater(req_bd["required_bonus"], 0.0)
+        self.assertEqual(req_bd["total"], res_req["baseline"]["score"])
 
     def test_resolve_mission_context_rejects_both_ids(self) -> None:
         from backend.scoring import _resolve_mission_context

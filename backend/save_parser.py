@@ -32,6 +32,13 @@ LEGS_IDS: dict[int, str] = {int(k): v for k, v in ID_MAP["Legs"].items()}
 BOOSTER_IDS: dict[int, str] = {int(k): v for k, v in ID_MAP["Booster"].items()}
 FCS_IDS: dict[int, str] = {int(k): v for k, v in ID_MAP["FCS"].items()}
 GENERATOR_IDS: dict[int, str] = {int(k): v for k, v in ID_MAP["Generator"].items()}
+# Verified against param/EquipParamWeapon.param (matches scripts/build_arena_data.py)
+EXPANSION_IDS: dict[int, str] = {
+    75000000: "ASSAULT ARMOR",
+    75010000: "PULSE ARMOR",
+    75020000: "PULSE PROTECTION",
+    75030000: "TERMINAL ARMOR",
+}
 
 # EquipData offsets (relative to EquipData payload start) verified against AC60000.sl2
 EQ_SLOT_OFFSETS: list[tuple[str, int, dict[int, str]]] = [
@@ -46,6 +53,7 @@ EQ_SLOT_OFFSETS: list[tuple[str, int, dict[int, str]]] = [
     ("booster", 0x148, BOOSTER_IDS),
     ("generator", 0x14C, GENERATOR_IDS),
     ("fcs", 0x150, FCS_IDS),
+    ("expansion", 0x118, EXPANSION_IDS),
 ]
 EQ_INVENTORY_OFFSET = 0x290
 EQ_INVENTORY_MAX_SLOTS = 1024

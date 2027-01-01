@@ -158,17 +158,17 @@ def _arena_coral_advantage(mission: dict[str, Any] | None) -> float:
     return max(-0.25, min(0.25, (avg_eap - ap) / avg_eap))
 
 
-def score_build(
+def _score_components(
     stats: dict[str, Any],
     weights: dict[str, float],
     preset_id: str = "pve_mission",
     archetype_id: str | None = None,
     mission: dict[str, Any] | None = None,
     use_mission_preset: bool = True,
-) -> float:
-    """Compute a normalized PvE composite score accounting for synergies, breakpoints, and stance."""
+) -> tuple[float, dict[str, Any] | None]:
+    """Compute a normalized PvE composite score and its per-category breakdown."""
     if not stats["valid"]:
-        return -1e9
+        return -1e9, None
 
     leg_type = stats.get("legType", "")
     is_tank = leg_type == "Tank"
@@ -594,7 +594,47 @@ def score_build(
         + weights["damage"] * s_dmg
     ) / total_w
 
-    return round((raw + adj - empty_penalty) * 100.0, 2)
+    total = round((raw + adj - empty_penalty) * 100.0, 2)
+    eff_weights = {**weights, "en": eff_w_en}
+    breakdown = {
+        "ap": round(s_ap * 100.0, 1),
+        "stability": round(s_stab * 100.0, 1),
+        "speed": round(s_spd * 100.0, 1),
+        "en": round(s_en * 100.0, 1),
+        "stagger": round(s_stag * 100.0, 1),
+        "damage": round(s_dmg * 100.0, 1),
+        "weights": eff_weights,
+        "weighted_raw": round(raw * 100.0, 1),
+        "adjustments": round(adj * 100.0, 1),
+        "empty_penalty": round(-empty_penalty * 100.0, 1),
+        "required_bonus": 0.0,
+        "total": total,
+    }
+    return total, breakdown
+
+
+def score_build(
+    stats: dict[str, Any],
+    weights: dict[str, float],
+    preset_id: str = "pve_mission",
+    archetype_id: str | None = None,
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
+) -> float:
+    """Compute a normalized PvE composite score accounting for synergies, breakpoints, and stance."""
+    return _score_components(stats, weights, preset_id, archetype_id, mission, use_mission_preset)[0]
+
+
+def score_build_breakdown(
+    stats: dict[str, Any],
+    weights: dict[str, float],
+    preset_id: str = "pve_mission",
+    archetype_id: str | None = None,
+    mission: dict[str, Any] | None = None,
+    use_mission_preset: bool = True,
+) -> dict[str, Any] | None:
+    """Return the per-category score breakdown matching score_build, or None if invalid."""
+    return _score_components(stats, weights, preset_id, archetype_id, mission, use_mission_preset)[1]
 
 
 def _explain_build(
