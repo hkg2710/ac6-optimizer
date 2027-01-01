@@ -1076,6 +1076,7 @@ def compute_ac_stats(
     energy_dps = 0.0
     kinetic_dps = 0.0
     explosive_dps = 0.0
+    coral_dps = 0.0
     recoil_load = 0.0
     melee_count = 0
     lunging_melee_count = 0
@@ -1220,6 +1221,7 @@ def compute_ac_stats(
             explosive_dps += u_dps_scaled
         if u.get("_is_coral"):
             coral_weapon_count += 1
+            coral_dps += u_dps_scaled
         if u["Name"] == "DF-GA-09 SHAO-WEI":
             has_shao_wei = True
         elif u["Name"] == "WB-0010 DOUBLE TROUBLE":
@@ -1383,6 +1385,7 @@ def compute_ac_stats(
     energy_weapon_ratio = (energy_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
     kinetic_weapon_ratio = (kinetic_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
     explosive_weapon_ratio = (explosive_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
+    coral_weapon_ratio = (coral_dps / raw_dps_sum) if raw_dps_sum > 0 else 0.0
 
     # Weight class breakpoints aligned with BOOST_BP & Patch 1.03.1+ curve (62.5k / 75k / 80k)
     if total_weight < 62500.0:
@@ -1528,6 +1531,7 @@ def compute_ac_stats(
         "energyWeaponRatio": round(energy_weapon_ratio, 2),
         "kineticWeaponRatio": round(kinetic_weapon_ratio, 2),
         "explosiveWeaponRatio": round(explosive_weapon_ratio, 2),
+        "coralWeaponRatio": round(coral_weapon_ratio, 2),
         "recoilLoad": round(recoil_load, 1),
         "primaryRangeBand": primary_band,
         "maxPAInterference": round(max_pa_interference, 0),

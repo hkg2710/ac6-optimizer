@@ -2898,6 +2898,62 @@ class TestArenaScoring(unittest.TestCase):
             score_build(st_kin, weights, "pve_boss", mission=weak_en, use_mission_preset=True),
         )
 
+    def test_arena_coral_bypasses_high_enemy_defense(self) -> None:
+        from backend.arena import get_arena
+        from backend.scoring import _unit_quick_score, score_build
+
+        weights = {"ap": 55, "speed": 75, "stagger": 88, "damage": 90, "en": 72, "stability": 60}
+        st_coral = compute_ac_stats({
+            "rightArm": "IA-C01W6: NB-REDSHIFT",
+            "leftArm": None,
+            "rightBack": None,
+            "leftBack": None,
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        })
+        self.assertEqual(st_coral["coralWeaponRatio"], 1.0)
+        self.assertEqual(st_coral["energyWeaponRatio"], 0.0)
+        self.assertEqual(st_coral["kineticWeaponRatio"], 0.0)
+        self.assertEqual(st_coral["explosiveWeaponRatio"], 0.0)
+
+        st_nocoral = {**st_coral, "coralWeaponRatio": 0.0}
+        tank_arena = get_arena("arena_123")  # V.II Snail (high defense: ap=13940, avg eAP=20224)
+        light_arena = get_arena("arena_120")  # V.IV Rusty (low defense: ap=8540, avg eAP=8648)
+        self.assertIsNotNone(tank_arena)
+        self.assertIsNotNone(light_arena)
+
+        delta_tank = (
+            score_build(st_coral, weights, "pve_boss", mission=tank_arena, use_mission_preset=True)
+            - score_build(st_nocoral, weights, "pve_boss", mission=tank_arena, use_mission_preset=True)
+        )
+        delta_light = (
+            score_build(st_coral, weights, "pve_boss", mission=light_arena, use_mission_preset=True)
+            - score_build(st_nocoral, weights, "pve_boss", mission=light_arena, use_mission_preset=True)
+        )
+        self.assertGreater(delta_tank, 3.0)
+        self.assertGreater(delta_tank, delta_light + 2.5)
+
+        # Quick score also credits Coral defense-bypass against high-def Arena AC
+        qs_tank = _unit_quick_score("IA-C01W6: NB-REDSHIFT", weights, "pve_boss", mission=tank_arena, use_mission_preset=True)
+        qs_light = _unit_quick_score("IA-C01W6: NB-REDSHIFT", weights, "pve_boss", mission=light_arena, use_mission_preset=True)
+        self.assertGreater(qs_tank, qs_light + 20.0)
+
+        # Missing enemy_stats falls back safely to 0 bonus
+        synth = {
+            "id": "synth_no_es", "is_arena": True, "length": "duel", "threat_flags": [],
+            "score_profile": {"ammo_importance": "none", "aoe_bonus": 0.0, "shield_break_bonus": 0.0},
+        }
+        self.assertEqual(
+            score_build(st_coral, weights, "pve_boss", mission=synth, use_mission_preset=True),
+            score_build(st_nocoral, weights, "pve_boss", mission=synth, use_mission_preset=True),
+        )
+
     def test_resolve_mission_context_rejects_both_ids(self) -> None:
         from backend.scoring import _resolve_mission_context
 

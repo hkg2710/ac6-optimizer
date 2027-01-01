@@ -144,6 +144,20 @@ def resolve_weights(preset_id: str, custom_weights: dict[str, Any] | None = None
     return w
 
 
+def _arena_coral_advantage(mission: dict[str, Any] | None) -> float:
+    """Return Coral defense-bypass advantage vs average Arena enemy defenses (clamped to [-0.25, 0.25])."""
+    es = (mission or {}).get("enemy_stats") or {}
+    ap = float(es.get("ap") or 0.0)
+    ek = float(es.get("effectiveAPKinetic") or 0.0)
+    ee = float(es.get("effectiveAPEnergy") or 0.0)
+    ex = float(es.get("effectiveAPExplosive") or 0.0)
+    if ap <= 0.0 or ek <= 0.0 or ee <= 0.0 or ex <= 0.0:
+        return 0.0
+    avg_eap = (ek + ee + ex) / 3.0
+    # Coral ignores defense (1.0x), matching enemy_defense_weakness scale centered on avg_eap
+    return max(-0.25, min(0.25, (avg_eap - ap) / avg_eap))
+
+
 def score_build(
     stats: dict[str, Any],
     weights: dict[str, float],
@@ -454,11 +468,13 @@ def score_build(
 
             if is_arena:
                 wk = sp.get("enemy_defense_weakness") or {}
-                if wk:
+                coral_adv = _arena_coral_advantage(mission)
+                if wk or coral_adv != 0.0:
                     adj += 0.18 * (
                         float(wk.get("kinetic", 0.0)) * stats.get("kineticWeaponRatio", 0.0)
                         + float(wk.get("energy", 0.0)) * stats.get("energyWeaponRatio", stats.get("enWeaponRatio", 0.0))
                         + float(wk.get("explosive", 0.0)) * stats.get("explosiveWeaponRatio", 0.0)
+                        + coral_adv * stats.get("coralWeaponRatio", 0.0)
                     )
                 threats = set(mission.get("threat_flags") or [])
                 if "is_melee_rush" in threats and stats.get("attitudeStability", 0) >= 1800:
@@ -610,6 +626,8 @@ def _explain_build(
             }
             if wk_def and ratio_map.get(wk_def, 0.0) >= 0.45:
                 reasons.append(f"{wk_def} weapons exploit {opp_name}'s weakest defense ({wk_def})")
+            if _arena_coral_advantage(mission) >= 0.12 and stats.get("coralWeaponRatio", 0.0) >= 0.25:
+                reasons.append(f"Coral weapons bypass {opp_name}'s high defenses")
         else:
             req_w = [w for w in mission.get("required_weapons", []) if w in build.values()]
             if req_w:
@@ -786,10 +804,13 @@ def _unit_quick_score(
             score += 240.0
         if use_mission_preset:
             if mission.get("is_arena"):
-                wk = sp.get("enemy_defense_weakness") or {}
-                atk_key = (u.get("_atk_type") or "").lower()
-                if atk_key in wk:
-                    score += 120.0 * float(wk[atk_key])
+                if u.get("_is_coral"):
+                    score += 120.0 * _arena_coral_advantage(mission)
+                else:
+                    wk = sp.get("enemy_defense_weakness") or {}
+                    atk_key = (u.get("_atk_type") or "").lower()
+                    if atk_key in wk:
+                        score += 120.0 * float(wk[atk_key])
             else:
                 if sp.get("ammo_importance") == "high" or mission.get("length") == "long":
                     if u.get("_is_low_ammo"):
