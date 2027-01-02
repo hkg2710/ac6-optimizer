@@ -304,9 +304,11 @@ def _score_components(
     if stats.get("lungingMeleeCount", 0) >= 1:
         if stats.get("armsMeleeSpec", 100) >= 135:
             adj += 0.03
-        if stats.get("meleeBoost", 0.0) >= 350.0:
-            adj += 0.03
-        elif not is_tank and stats.get("meleeBoost", 0.0) < 280.0:
+        mb = float(stats.get("meleeBoost", 0.0))
+        if mb >= 350.0:
+            # Keep the old +0.03 ceiling while scaling smoothly so FLUEGEL/GRIDWALKER/KIKAKU beat ALULA on melee builds
+            adj += 0.03 * min(1.0, (mb - 350.0) / 370.0)
+        elif not is_tank and mb < 280.0:
             adj -= 0.02
 
     non_melee_firearms = stats.get("trackingFirearmCount")
@@ -380,10 +382,9 @@ def _score_components(
             adj -= 0.035
     if (stats.get("homingWeaponCount", 0) >= 1) or bool((mission or {}).get("stealth_enemies")):
         scan_cd = float(stats.get("scanStandbyTime") or 0.0)
-        if 0.0 < scan_cd <= 5.0:
-            adj += 0.015
-        elif scan_cd >= 10.0:
-            adj -= 0.015
+        if scan_cd > 0.0:
+            # Smoothly ramp from +0.015 (<=4.5s) to -0.015 (>=10.2s) to avoid the old 5.0s cliff vs VERRILL (5.4s)
+            adj += max(-0.015, min(0.015, 0.015 - 0.03 * max(0.0, (scan_cd - 4.5) / 5.7)))
     sys_rec = float(stats.get("systemRecovery") or 100.0)
     if 0.0 < sys_rec < 80.0:
         adj -= 0.015
@@ -594,8 +595,8 @@ def _score_components(
             adj += 0.06
         if stats["totalWeight"] > 75000 or eff_boost < 325.0:
             adj -= 0.14
-        elif eff_boost >= 340.0:
-            adj += 0.04
+        elif eff_boost > 325.0:
+            adj += 0.04 * min(1.0, (eff_boost - 325.0) / 25.0)
     elif archetype_id == "mid_kinetic":
         if stats.get("primaryRangeBand") == "mid" and not is_tank:
             adj += 0.05
@@ -731,7 +732,12 @@ def _explain_build(
 
     if stats.get("lungingMeleeCount", 0) >= 1 and stats.get("armsMeleeSpec", 100) >= 125:
         booster_name = build.get("booster")
-        if stats.get("legType") != "Tank" and booster_name and booster_name != "(NOTHING)":
+        booster_melee_thrust = (
+            float(CATALOG.get("Booster", booster_name).get("MeleeAttackThrust") or 0.0)
+            if (booster_name and booster_name != "(NOTHING)")
+            else 0.0
+        )
+        if stats.get("legType") != "Tank" and booster_melee_thrust >= 12000.0:
             reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) + Booster {booster_name} amplify melee strikes")
         else:
             reasons.append(f"Arms {build.get('arms')} (Melee {stats['armsMeleeSpec']}) amplify melee strikes")

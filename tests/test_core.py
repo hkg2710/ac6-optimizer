@@ -5295,6 +5295,47 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         self.assertIsNone(run_optimize_payload({"weights": {"ap": 10**400}})["error"])
         self.assertIsNone(run_optimize_payload({"mission_id": "ch1_illegal_entry", "weights": {"ap": 10**400}})["error"])
 
+    def test_melee_boost_scaling_booster_reason_gate_and_smooth_scan_cd(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _explain_build, resolve_weights, score_build
+        from backend.stats import compute_ac_stats
+
+        m = get_mission("ch5_coral_release")
+        w = resolve_weights(m["preset_base"])
+        base = {
+            "rightArm": "SG-027 ZIMMERMAN", "leftArm": "Vvc-770LB",
+            "rightBack": "SB-033M MORLEY", "leftBack": "Vvc-703PM",
+            "head": "VE-44B", "core": "NACHTREIHER/40E",
+            "arms": "VP-46D", "legs": "2C-3000 WRECKER",
+            "fcs": "IA-C01F: OCELLUS", "generator": "IB-C03G: NGI 000",
+            "booster": "ALULA/21E", "expansion": "ASSAULT ARMOR",
+        }
+        st_alula = compute_ac_stats(base)
+        st_fluegel = compute_ac_stats({**base, "booster": "FLUEGEL/21Z"})
+        st_verrill = compute_ac_stats({**base, "head": "HD-033M VERRILL"})
+
+        # 1. Higher meleeBoost must strictly outscore lower meleeBoost when other stats are equal
+        sc_mb_low = score_build({**st_alula, "meleeBoost": 500.0}, w, m["preset_base"], "melee_rush", m, True)
+        sc_mb_high = score_build({**st_alula, "meleeBoost": 680.0}, w, m["preset_base"], "melee_rush", m, True)
+        self.assertGreater(sc_mb_high, sc_mb_low)
+
+        # 2. Scan CD curve must be smooth between 4.8s (VE-44B) and 5.4s (VERRILL), no cliff
+        sc_48 = score_build({**st_alula, "scanStandbyTime": 4.8}, w, m["preset_base"], "melee_rush", m, True)
+        sc_54 = score_build({**st_alula, "scanStandbyTime": 5.4}, w, m["preset_base"], "melee_rush", m, True)
+        self.assertGreater(sc_48, sc_54)
+        self.assertLess(sc_48 - sc_54, 0.5)
+
+        # 3. Explanation only praises Booster for melee when MeleeAttackThrust >= 12000
+        reasons_alula = _explain_build(base, st_alula, m["preset_base"], "melee_rush", mission=m)
+        reasons_fluegel = _explain_build({**base, "booster": "FLUEGEL/21Z"}, st_fluegel, m["preset_base"], "melee_rush", mission=m)
+        self.assertFalse(any("+ Booster ALULA/21E" in r for r in reasons_alula))
+        self.assertTrue(any("+ Booster FLUEGEL/21Z" in r for r in reasons_fluegel))
+
+        # 4. VERRILL outscores VE-44B on Coral Release instead of losing to the old 5.0s scan cliff
+        sc_ve44b = score_build(st_alula, w, m["preset_base"], "melee_rush", m, True)
+        sc_verrill = score_build(st_verrill, w, m["preset_base"], "melee_rush", m, True)
+        self.assertGreater(sc_verrill, sc_ve44b)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
