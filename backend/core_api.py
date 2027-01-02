@@ -162,66 +162,75 @@ def make_demo_payload(demo_id: str) -> dict[str, Any]:
     }
 
 
-def _validate_target_and_swap(payload: dict[str, Any]) -> str:
+def _validate_common_payload(payload: dict[str, Any], *, require_owned: bool) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("Request payload must be a JSON object.")
     if payload.get("mission_id") and payload.get("arena_id"):
         raise ValueError("Specify either mission_id or arena_id, not both.")
     swap_style = payload.get("swap_style", "balanced")
-    if swap_style not in VALID_SWAP_STYLES:
+    if not isinstance(swap_style, str) or swap_style not in VALID_SWAP_STYLES:
         raise ValueError(f"Invalid swap_style: {swap_style!r}.")
-    return str(swap_style)
+    owned = payload.get("owned")
+    if require_owned and owned is None:
+        raise ValueError("owned must be an object mapping slots to part name lists.")
+    if owned is not None:
+        if (
+            not isinstance(owned, dict)
+            or not all(isinstance(v, list) and all(isinstance(x, str) for x in v) for v in owned.values())
+        ):
+            raise ValueError("owned must be an object mapping slots to part name lists.")
+    preset = payload.get("preset", "pve_auto")
+    if preset is not None and not isinstance(preset, str):
+        raise ValueError("preset must be a string.")
+    locked = payload.get("locked")
+    if locked is not None and (
+        not isinstance(locked, dict) or not all(v is None or isinstance(v, str) for v in locked.values())
+    ):
+        raise ValueError("locked must be an object mapping slots to part names or null.")
+    for key in ("current_build", "weights", "os_tuning"):
+        val = payload.get(key)
+        if val is not None and not isinstance(val, dict):
+            raise ValueError(f"{key} must be an object.")
+    for key in ("excluded", "leg_types"):
+        val = payload.get(key)
+        if val is not None and (not isinstance(val, list) or not all(isinstance(x, str) for x in val)):
+            raise ValueError(f"{key} must be a list of strings.")
+    for key in ("mission_id", "arena_id", "archetype"):
+        val = payload.get(key)
+        if val is not None and not isinstance(val, str):
+            raise ValueError(f"{key} must be a string.")
+    return {
+        "owned": owned,
+        "preset_id": preset if preset is not None else "pve_auto",
+        "custom_weights": payload.get("weights"),
+        "locked": payload.get("locked") if payload.get("locked") is not None else {},
+        "excluded": payload.get("excluded") if payload.get("excluded") is not None else [],
+        "leg_types": payload.get("leg_types"),
+        "os_tuning": payload.get("os_tuning") if payload.get("os_tuning") is not None else dict(DEFAULT_OS_TUNING),
+        "current_build": payload.get("current_build"),
+        "mission_id": payload.get("mission_id"),
+        "use_mission_preset": bool(payload.get("use_mission_preset", True)),
+        "archetype": payload.get("archetype"),
+        "arena_id": payload.get("arena_id"),
+        "swap_style": swap_style,
+    }
 
 
 def run_optimize_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    swap_style = _validate_target_and_swap(payload)
+    common = _validate_common_payload(payload, require_owned=False)
     top_k = payload.get("top_k", 5)
     if not isinstance(top_k, int) or isinstance(top_k, bool):
         raise ValueError("top_k must be an integer.")
-    return optimize_builds(
-        owned=payload.get("owned"),
-        preset_id=payload.get("preset", "pve_auto"),
-        custom_weights=payload.get("weights"),
-        locked=payload.get("locked") if payload.get("locked") is not None else {},
-        excluded=payload.get("excluded") if payload.get("excluded") is not None else [],
-        leg_types=payload.get("leg_types"),
-        os_tuning=payload.get("os_tuning") if payload.get("os_tuning") is not None else dict(DEFAULT_OS_TUNING),
-        current_build=payload.get("current_build"),
-        top_k=top_k,
-        mission_id=payload.get("mission_id"),
-        use_mission_preset=bool(payload.get("use_mission_preset", True)),
-        archetype=payload.get("archetype"),
-        arena_id=payload.get("arena_id"),
-        swap_style=swap_style,
-    )
+    return optimize_builds(**common, top_k=top_k)
 
 
 def run_upgrades_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    swap_style = _validate_target_and_swap(payload)
-    owned = payload.get("owned")
-    if not isinstance(owned, dict):
-        raise ValueError("owned must be an object mapping slots to part name lists.")
+    common = _validate_common_payload(payload, require_owned=True)
     max_chapter = payload.get("max_chapter")
     if max_chapter is not None:
         if not isinstance(max_chapter, int) or isinstance(max_chapter, bool) or not (1 <= max_chapter <= 5):
             raise ValueError("max_chapter must be an integer between 1 and 5.")
     sort_by = payload.get("sort_by", "score")
-    if sort_by not in VALID_SORT_BY:
+    if not isinstance(sort_by, str) or sort_by not in VALID_SORT_BY:
         raise ValueError(f"Invalid sort_by: {sort_by!r}.")
-    return compute_shop_upgrades(
-        owned=owned,
-        preset_id=payload.get("preset", "pve_auto"),
-        custom_weights=payload.get("weights"),
-        locked=payload.get("locked") if payload.get("locked") is not None else {},
-        excluded=payload.get("excluded") if payload.get("excluded") is not None else [],
-        leg_types=payload.get("leg_types"),
-        os_tuning=payload.get("os_tuning") if payload.get("os_tuning") is not None else dict(DEFAULT_OS_TUNING),
-        mission_id=payload.get("mission_id"),
-        use_mission_preset=bool(payload.get("use_mission_preset", True)),
-        archetype=payload.get("archetype"),
-        max_chapter=max_chapter,
-        sort_by=sort_by,
-        current_build=payload.get("current_build"),
-        arena_id=payload.get("arena_id"),
-        swap_style=swap_style,
-    )
+    return compute_shop_upgrades(**common, max_chapter=max_chapter, sort_by=sort_by)

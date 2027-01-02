@@ -47,3 +47,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run Playwright E2E smoke test
         run: python tests/test_e2e_smoke.py
+      - name: Run Pages Pyodide E2E smoke test
+        run: python tests/test_pages_e2e.py

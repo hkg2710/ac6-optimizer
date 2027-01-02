@@ -1079,3 +1079,24 @@ test("renderMissionBrief shows S-Rank Budget block and handles bonus/zero-ammo e
   assert.match(html, /2:00/);
   assert.ok(!html.includes("1:60"));
 });
+
+test("runOptimize only refreshes active upgrades tab when upgradesDirty is true", async () => {
+  const { elements } = setupGlobals();
+  const calls = [];
+  global.fetch = async (url) => {
+    calls.push(url);
+    return { ok: true, json: async () => (url === "/api/upgrades" ? { single_upgrades: [], combo_upgrades: [], note: "" } : { builds: [] }) };
+  };
+  const app = require("../static/app.js");
+  app.state.saveData = { owned: {} };
+  global.document.getElementById("tab-upgrades").classList.contains = (cls) => cls === "active";
+
+  app.state.upgradesDirty = false;
+  await app.runOptimize();
+  assert.deepEqual(calls, ["/api/optimize"]);
+
+  calls.length = 0;
+  app.state.upgradesDirty = true;
+  await app.runOptimize();
+  assert.deepEqual(calls, ["/api/optimize", "/api/upgrades"]);
+});

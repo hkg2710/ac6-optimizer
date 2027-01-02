@@ -163,3 +163,60 @@ test("createApiBridge maps local-only endpoints and enforces 100 MB upload limit
   assert.equal(badDemo.status, 400);
   assert.equal(worker.sent.length, 0);
 });
+
+test("decryptUserData0 rejects malformed BND4 headers and out-of-bounds offsets", async () => {
+  await assert.rejects(() => decryptUserData0(new Uint8Array(0x40), crypto.webcrypto.subtle), /truncated/i);
+  const badMagic = new Uint8Array(0x60);
+  await assert.rejects(() => decryptUserData0(badMagic, crypto.webcrypto.subtle), /BND4/i);
+  const badCount = Buffer.alloc(0x60);
+  badCount.write("BND4", 0, "ascii");
+  badCount.writeInt32LE(0, 0x0C);
+  await assert.rejects(() => decryptUserData0(new Uint8Array(badCount), crypto.webcrypto.subtle), /entry count/i);
+  const badBounds = Buffer.alloc(0x60);
+  badBounds.write("BND4", 0, "ascii");
+  badBounds.writeInt32LE(1, 0x0C);
+  badBounds.writeBigInt64LE(64n, 0x48);
+  badBounds.writeUInt32LE(0x60, 0x50);
+  await assert.rejects(() => decryptUserData0(new Uint8Array(badBounds), crypto.webcrypto.subtle), /exceeds file bounds/i);
+});
+
+test("createApiBridge rejects invalid JSON, forwards uploads with transfer list, and handles worker crash", async () => {
+  const transfers = [];
+  const worker = makeFakeWorker();
+  worker.postMessage = (msg, transfer) => {
+    worker.sent.push(msg);
+    transfers.push(transfer || null);
+  };
+  const bridgeFetch = createApiBridge({
+    workerFactory: () => worker,
+    origFetch: async () => new Response("unexpected", { status: 500 }),
+    origin: "https://hkg2710.github.io",
+  });
+  worker.emit({ type: "ready" });
+
+  const badJson = await bridgeFetch("/api/optimize", { method: "POST", body: "{broken" });
+  assert.equal(badJson.status, 400);
+  assert.equal(worker.sent.length, 0);
+
+  const sample = new Uint8Array([1, 2, 3, 4]);
+  const fd = { get: (n) => (n === "file" ? { name: "ok.sl2", size: 4, arrayBuffer: async () => sample.buffer } : null) };
+  const upPromise = bridgeFetch("/api/saves/upload", { method: "POST", body: fd });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(worker.sent.length, 1);
+  assert.equal(worker.sent[0].action, "upload_save");
+  assert.deepEqual(transfers[0], [sample.buffer]);
+  worker.emit({ id: worker.sent[0].id, ok: true, status: 200, data: { source: "ok.sl2" } });
+  const upRes = await upPromise;
+  assert.equal(upRes.status, 200);
+  assert.equal((await upRes.json()).source, "ok.sl2");
+
+  const inflight = bridgeFetch("/api/meta");
+  worker.emit({ type: "error", detail: "boot failed" });
+  const errRes = await inflight;
+  assert.equal(errRes.status, 500);
+  assert.match((await errRes.json()).detail, /boot failed/);
+
+  const afterFatal = await bridgeFetch("/api/meta");
+  assert.equal(afterFatal.status, 500);
+  assert.match((await afterFatal.json()).detail, /boot failed/);
+});

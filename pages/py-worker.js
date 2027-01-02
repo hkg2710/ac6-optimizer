@@ -111,28 +111,30 @@ from backend.core_api import (
     run_optimize_payload,
     run_upgrades_payload,
 )
-from backend.save_parser import parse_save_bytes
+from backend.save_parser import parse_decrypted_user_data0
 
-def _dispatch(action, payload_json, raw_buf=None, decrypted_pt=None, filename="uploaded.sl2"):
+def _dispatch(action, payload_json, decrypted_pt=None, filename="uploaded.sl2"):
     try:
         if action == "meta":
             data = make_meta_payload(has_local_save=False, is_static_pages=True)
         elif action == "demo":
-            demo_id = json.loads(payload_json)["demo_id"]
-            data = make_demo_payload(demo_id)
+            body = json.loads(payload_json)
+            if not isinstance(body, dict) or not isinstance(body.get("demo_id"), str):
+                return json.dumps({"ok": False, "status": 400, "detail": "demo_id must be a string."})
+            try:
+                data = make_demo_payload(body["demo_id"])
+            except KeyError as exc:
+                return json.dumps({"ok": False, "status": 404, "detail": str(exc).strip("'\\"")})
         elif action == "optimize":
             data = run_optimize_payload(json.loads(payload_json))
         elif action == "upgrades":
             data = run_upgrades_payload(json.loads(payload_json))
         elif action == "upload_save":
-            raw_bytes = bytes(raw_buf.to_py()) if hasattr(raw_buf, "to_py") else bytes(raw_buf)
             pt_bytes = bytes(decrypted_pt.to_py()) if hasattr(decrypted_pt, "to_py") else bytes(decrypted_pt)
-            data = parse_save_bytes(raw_bytes, source_label=filename, decrypt_fn=lambda _r: pt_bytes)
+            data = parse_decrypted_user_data0(pt_bytes, source_label=filename)
         else:
             return json.dumps({"ok": False, "status": 400, "detail": f"Unknown action: {action}"})
         return json.dumps({"ok": True, "status": 200, "data": data})
-    except KeyError as exc:
-        return json.dumps({"ok": False, "status": 404, "detail": str(exc).strip("'\\"")})
     except ValueError as exc:
         return json.dumps({"ok": False, "status": 400, "detail": str(exc)})
     except Exception as exc:
@@ -174,9 +176,9 @@ if (typeof self !== "undefined" && typeof module === "undefined") {
           self.postMessage({ id, ok: false, status: 400, detail: String(err && err.message ? err.message : err) });
           return;
         }
-        rawJson = pyDispatch(action, "{}", bytes, decryptedPt, (payload && payload.filename) || "uploaded.sl2");
+        rawJson = pyDispatch(action, "{}", decryptedPt, (payload && payload.filename) || "uploaded.sl2");
       } else {
-        rawJson = pyDispatch(action, JSON.stringify(payload || {}));
+        rawJson = pyDispatch(action, JSON.stringify(payload === undefined ? {} : payload));
       }
       const parsed = JSON.parse(rawJson);
       self.postMessage({ id, ...parsed });

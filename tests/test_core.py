@@ -3810,6 +3810,9 @@ class TestStaticPagesSupport(unittest.TestCase):
             build_nexus_package,
         )
 
+        from scripts import build_pages as pages_mod
+        self.assertEqual(set(RUNTIME_BACKEND_FILES), set(pages_mod.RUNTIME_BACKEND_FILES) | {"main.py"})
+        self.assertEqual(RUNTIME_DATA_FILES, pages_mod.RUNTIME_DATA_FILES)
         with tempfile.TemporaryDirectory() as tmp:
             zip_path = build_nexus_package(version="1.0.0", out_dir=Path(tmp))
             self.assertTrue(zip_path.is_file())
@@ -5112,6 +5115,185 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         )
         self.assertIsNone(up["error"])
         self.assertTrue(any("VE-60SNA" in msg for msg in up["mission_warnings"]))
+
+    def test_pass1_adversarial_audit_fixes(self) -> None:
+        import hashlib
+        import struct
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.core_api import run_optimize_payload, run_upgrades_payload
+        from backend.optimizer import _build_diff_count
+        from backend.save_parser import CHECKSUM_TAIL, EQ_INVENTORY_MAX_SLOTS, EQ_INVENTORY_OFFSET, SL2_AES_KEY, parse_decrypted_user_data0
+        from backend.scoring import score_build_breakdown
+        from backend.stats import classify_archetype
+
+        # 1. primaryRangeBand and _fcs_range_warning both respect Weapon Bay duty-cycle scaling (bay_mult)
+        bay_build = {
+            "rightArm": "SG-027 ZIMMERMAN",
+            "leftArm": "HML-G2/P19MLT-04",
+            "rightBack": "LR-037 HARRIS",
+            "leftBack": "BML-G2/P05MLT-10",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FCS-G2/P10SLT",
+            "generator": "VP-20D",
+            "expansion": "PULSE ARMOR",
+        }
+        st_bay = compute_ac_stats(bay_build, {"weapon_bay": True}, swap_style="casual")
+        self.assertEqual(st_bay["primaryRangeBand"], "missile")
+        self.assertEqual(classify_archetype(st_bay), "missile_kite")
+
+        pair_only = {**bay_build, "leftArm": "(NOTHING)", "leftBack": "(NOTHING)", "fcs": "FCS-G2/P05"}
+        st_pair = compute_ac_stats(pair_only, {"weapon_bay": True}, swap_style="casual")
+        self.assertIsNone(st_pair["fcsRangeWarning"])
+        an_pair = analyze_build(pair_only, st_pair, {"weapon_bay": True}, owned_fcs={"FCS-G2/P05"})
+        self.assertFalse(any("close-range (<130m)" in it["text"] for it in an_pair["issues"]))
+
+        # 2. owns_all_catalog dream_build recomputes analysis/reasons after picking expansion
+        full_no_exp = {**DEMO_PRESETS["full"]["owned"], "expansion": []}
+        up_sh = compute_shop_upgrades(full_no_exp, preset_id="pve_tank", locked={"leftBack": "VP-61PS"})
+        db = up_sh["dream_build"]
+        self.assertIsNotNone(db)
+        self.assertEqual(db["build"]["expansion"], "TERMINAL ARMOR")
+        self.assertTrue(any("do NOT stack" in it["text"] for it in db["analysis"]["issues"]))
+
+        # 3. infinite_en mission with EN-only custom_weights falls back to non-EN categories (not weighted_raw=0)
+        from backend.missions import get_mission
+        st_full = compute_ac_stats(DEMO_PRESETS["full"]["equipped"])
+        bd_inf = score_build_breakdown(
+            st_full,
+            {"ap": 0.0, "stability": 0.0, "speed": 0.0, "en": 100.0, "stagger": 0.0, "damage": 0.0},
+            "pve_boss",
+            mission=get_mission("ch5_breach_the_karman_line"),
+        )
+        self.assertGreater(bd_inf["weighted_raw"], 10.0)
+        self.assertEqual(bd_inf["weights"]["en"], 0.0)
+
+        # 4. _build_diff_count normalizes None vs "(NOTHING)"
+        a_none = {**bay_build, "rightBack": None, "leftBack": None}
+        b_noth = {**bay_build, "rightBack": "(NOTHING)", "leftBack": "(NOTHING)"}
+        self.assertEqual(_build_diff_count(a_none, b_noth), 0)
+
+        # 5. core_api rejects unhashable swap_style/sort_by and non-dict owned cleanly with ValueError
+        with self.assertRaises(ValueError):
+            run_optimize_payload({"swap_style": []})
+        with self.assertRaises(ValueError):
+            run_optimize_payload({"owned": ["bad"]})
+        with self.assertRaises(ValueError):
+            run_upgrades_payload({"owned": {}, "sort_by": []})
+
+        # 6. save_parser detects occupied slot past 1024 even with a hole before 1024, and parse_decrypted_user_data0 matches
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        eq = bytearray(EQ_INVENTORY_OFFSET + (EQ_INVENTORY_MAX_SLOTS + 1) * 16)
+        for i in range(EQ_INVENTORY_MAX_SLOTS):
+            if i == 0:
+                struct.pack_into("<IIII", eq, EQ_INVENTORY_OFFSET + i * 16, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0)
+            else:
+                struct.pack_into("<IIII", eq, EQ_INVENTORY_OFFSET + i * 16, 0x08000001, 10010100, 1, i)
+        struct.pack_into("<IIII", eq, EQ_INVENTORY_OFFSET + EQ_INVENTORY_MAX_SLOTS * 16, 0x18000002, 0x10000000 | 50000000, 1, 9999)
+        pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", sec("EquipData", bytes(eq))))
+        pt.extend(b"\x00" * ((-len(pt) - CHECKSUM_TAIL) % 16))
+        pt.extend(hashlib.md5(pt[4:]).digest() + b"\x00" * 0x0C)
+        parsed_pt = parse_decrypted_user_data0(bytes(pt), source_label="hole_trunc.sl2")
+        self.assertTrue(parsed_pt["md5_ok"])
+        self.assertTrue(any("1024-slot" in w for w in parsed_pt["warnings"]))
+        self.assertNotIn("HD-011 MELANDER", parsed_pt["owned"]["head"])
+
+        iv = b"\x07" * 16
+        enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+        blob = iv + enc.update(bytes(pt)) + enc.finalize()
+        hdr = bytearray(0x60)
+        hdr[:4] = b"BND4"
+        struct.pack_into("<i", hdr, 0x0C, 1)
+        struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+        parsed_full = parse_save_bytes(bytes(hdr) + blob, source_label="hole_trunc.sl2")
+        self.assertEqual(parsed_pt["warnings"], parsed_full["warnings"])
+        self.assertEqual(parsed_pt["owned"], parsed_full["owned"])
+
+    def test_pass2_audit_fixes(self) -> None:
+        from backend.optimizer import _build_candidates
+        from backend.scoring import resolve_weights, score_build
+        from backend.stats import classify_archetype
+
+        # 1. owned_swaps replaces stale Tank booster with locked/owned booster when swapping to non-Tank legs
+        cur_tank = {
+            "rightArm": "RF-024 TURNER",
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "BML-G1/P20MLT-04",
+            "leftBack": "BML-G1/P31DUO-02",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-022T BORNEMISSZA",
+            "booster": "BST-G1/P10",  # stale ignored booster on Tank
+            "fcs": "FCS-G2/P05",
+            "generator": "VP-20C",
+            "expansion": "PULSE ARMOR",
+        }
+        owned_sw = {
+            **{k: [v] for k, v in cur_tank.items()},
+            "legs": ["LG-022T BORNEMISSZA", "VP-422"],
+            "booster": ["ALULA/21E"],
+        }
+        expected_st = compute_ac_stats({**cur_tank, "legs": "VP-422", "booster": "ALULA/21E"})
+        expected_sc = round(score_build(expected_st, resolve_weights("pve_boss"), "pve_boss", classify_archetype(expected_st)), 2)
+
+        up_excl = compute_shop_upgrades(owned_sw, preset_id="pve_boss", excluded=["BST-G1/P10"], current_build=cur_tank)
+        vp_sw = next((s for s in up_excl["owned_swaps"] if s["slot"] == "legs" and s["to_part"] == "VP-422"), None)
+        self.assertIsNotNone(vp_sw)
+        self.assertEqual(vp_sw["score"], expected_sc)
+
+        up_lock = compute_shop_upgrades(owned_sw, preset_id="pve_boss", locked={"booster": "ALULA/21E"}, current_build=cur_tank)
+        vp_lock_sw = next((s for s in up_lock["owned_swaps"] if s["slot"] == "legs" and s["to_part"] == "VP-422"), None)
+        self.assertIsNotNone(vp_lock_sw)
+        self.assertEqual(vp_lock_sw["score"], expected_sc)
+
+        up_none = compute_shop_upgrades(owned_sw, preset_id="pve_boss", excluded=["BST-G1/P10"], current_build={**cur_tank, "booster": None})
+        self.assertEqual(up_excl["owned_swaps"], up_none["owned_swaps"])
+
+        # 2. _build_candidates treats locked[slot]=None as unlocked for Weapon Bay (NOTHING) fallback
+        cands = _build_candidates(
+            {"rightArm": ["SG-027 ZIMMERMAN"], "rightBack": []},
+            {"rightArm": "SG-027 ZIMMERMAN", "rightBack": None},
+            set(),
+            None,
+            weapon_bay=True,
+        )
+        self.assertIn("(NOTHING)", cands["rightBack"])
+
+        # 3. core_api validates non-Pydantic Pyodide payloads cleanly with ValueError (incl. nested types & huge weight ints)
+        from backend.core_api import run_optimize_payload, run_upgrades_payload
+        for bad_payload in (
+            {"locked": "bad"},
+            {"locked": {"head": ["HD-011 MELANDER"]}},
+            {"locked": {"head": {"k": "v"}}},
+            {"excluded": 123},
+            {"excluded": "RF-024 TURNER"},
+            {"excluded": [["RF-024 TURNER"]]},
+            {"leg_types": "Bipedal"},
+            {"leg_types": [{}]},
+            {"preset": []},
+            {"current_build": "bad"},
+            {"owned": {"head": "HD-011 MELANDER"}},
+            {"owned": {"head": [["HD-011 MELANDER"]]}},
+            {"mission_id": []},
+            {"archetype": []},
+        ):
+            with self.assertRaises(ValueError, msg=f"Expected ValueError for {bad_payload}"):
+                run_optimize_payload(bad_payload)
+        with self.assertRaises(ValueError):
+            run_upgrades_payload({"owned": {"head": "HD-011 MELANDER"}})
+        with self.assertRaises(ValueError):
+            run_upgrades_payload({"owned": {"fcs": [{}]}})
+        with self.assertRaises(ValueError):
+            run_upgrades_payload({"owned": {}, "locked": {"head": ["x"]}})
+        # Huge JSON int weights must not raise OverflowError
+        self.assertIsNone(run_optimize_payload({"weights": {"ap": 10**400}})["error"])
+        self.assertIsNone(run_optimize_payload({"mission_id": "ch1_illegal_entry", "weights": {"ap": 10**400}})["error"])
 
 
 if __name__ == "__main__":

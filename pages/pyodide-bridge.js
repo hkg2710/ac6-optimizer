@@ -38,7 +38,8 @@
         if (typeof onStatus === "function") onStatus("Python engine ready", "ok");
         while (queue.length) {
           const item = queue.shift();
-          worker.postMessage(item.msg);
+          if (item.transfer && item.transfer.length) worker.postMessage(item.msg, item.transfer);
+          else worker.postMessage(item.msg);
         }
         return;
       }
@@ -61,16 +62,17 @@
       failAll(detail);
     });
 
-    function callWorker(action, payload) {
+    function callWorker(action, payload, transfer) {
       if (fatalError) return Promise.reject(new Error(fatalError));
       const id = nextId++;
       const msg = { id, action, payload };
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
         if (ready) {
-          worker.postMessage(msg);
+          if (transfer && transfer.length) worker.postMessage(msg, transfer);
+          else worker.postMessage(msg);
         } else {
-          queue.push({ msg, resolve, reject });
+          queue.push({ msg, transfer, resolve, reject });
         }
       });
     }
@@ -113,7 +115,7 @@
           }
           if (file.size > MAX_UPLOAD_BYTES) return jsonResponse({ detail: "File too large (> 100 MB)." }, 400);
           const bytes = new Uint8Array(await file.arrayBuffer());
-          const r = await callWorker("upload_save", { filename: file.name || "uploaded.sl2", bytes });
+          const r = await callWorker("upload_save", { filename: file.name || "uploaded.sl2", bytes }, [bytes.buffer]);
           return r.ok ? jsonResponse(r.data, 200) : jsonResponse({ detail: r.detail }, r.status || 400);
         }
         if (method === "GET" && pathname === "/api/saves/load") {

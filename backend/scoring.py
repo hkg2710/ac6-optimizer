@@ -137,7 +137,7 @@ def resolve_weights(preset_id: str, custom_weights: dict[str, Any] | None = None
                     val = float(custom_weights[k])
                     if math.isfinite(val):
                         w[k] = max(0.0, min(100.0, val))
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     pass
     if sum(w.values()) <= 0:
         w = {k: 50.0 for k in w}
@@ -609,22 +609,23 @@ def _score_components(
         empty_penalty = 0.08 * (4 - stats["equippedUnitCount"])
 
     eff_w_en = 0.0 if infinite_en else weights["en"]
-    total_w = weights["ap"] + weights["stability"] + weights["speed"] + eff_w_en + weights["stagger"] + weights["damage"]
+    eff_weights = {**weights, "en": eff_w_en}
+    total_w = sum(eff_weights.values())
     if total_w <= 0:
-        total_w = 1.0
+        eff_weights = {k: (0.0 if (infinite_en and k == "en") else 50.0) for k in weights}
+        total_w = sum(eff_weights.values()) or 1.0
     raw = (
-        weights["ap"] * s_ap
-        + weights["stability"] * s_stab
-        + weights["speed"] * s_spd
-        + eff_w_en * s_en
-        + weights["stagger"] * s_stag
-        + weights["damage"] * s_dmg
+        eff_weights["ap"] * s_ap
+        + eff_weights["stability"] * s_stab
+        + eff_weights["speed"] * s_spd
+        + eff_weights["en"] * s_en
+        + eff_weights["stagger"] * s_stag
+        + eff_weights["damage"] * s_dmg
     ) / total_w
 
     total = round((raw + adj - empty_penalty) * 100.0, 2)
     if not need_breakdown:
         return total, None
-    eff_weights = {**weights, "en": eff_w_en}
     breakdown = {
         "ap": round(s_ap * 100.0, 1),
         "stability": round(s_stab * 100.0, 1),
@@ -1046,7 +1047,7 @@ def _resolve_mission_context(
                     continue
                 try:
                     fv = float(v)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     continue
                 if math.isfinite(fv):
                     base_w[k] = fv

@@ -74,8 +74,8 @@ def get_meta() -> dict[str, Any]:
     return make_meta_payload(has_local_save=bool(discover_save_files()), is_static_pages=False)
 
 
-def _validate_discovered_save(path: str | None) -> str:
-    saves = discover_save_files()
+def _validate_discovered_save(path: str | None, saves: list[dict[str, Any]] | None = None) -> str:
+    saves = discover_save_files() if saves is None else saves
     if not saves:
         raise HTTPException(status_code=404, detail="AC60000.sl2 not found in %APPDATA%\\ArmoredCore6.")
     if not path:
@@ -104,9 +104,10 @@ def api_load_save(path: str | None = None) -> dict[str, Any]:
 def api_check_save(path: str) -> dict[str, Any]:
     if not path or not path.strip():
         raise HTTPException(status_code=400, detail="Save path is required.")
-    if not discover_save_files():
+    saves = discover_save_files()
+    if not saves:
         return {"exists": False, "mtime": None, "size": None}
-    target = Path(_validate_discovered_save(path))
+    target = Path(_validate_discovered_save(path, saves=saves))
     try:
         if not target.is_file():
             return {"exists": False, "mtime": None, "size": None}

@@ -121,10 +121,10 @@ def _build_candidates(
 
     if weapon_bay and owned is not None:
         for arm_s, back_s in (("rightArm", "rightBack"), ("leftArm", "leftBack")):
-            if back_s not in locked and "(NOTHING)" not in cands[back_s]:
+            if locked.get(back_s) is None and "(NOTHING)" not in cands[back_s]:
                 if not owned.get(back_s) or set(cands[back_s]).issubset(set(cands[arm_s])):
                     cands[back_s].append("(NOTHING)")
-            if arm_s not in locked and "(NOTHING)" not in cands[arm_s]:
+            if locked.get(arm_s) is None and "(NOTHING)" not in cands[arm_s]:
                 if len(cands[arm_s]) <= 1 and set(cands[arm_s]).issubset(set(cands[back_s])):
                     cands[arm_s].append("(NOTHING)")
     if locked.get("booster") == "(NOTHING)":
@@ -1297,10 +1297,10 @@ def _build_signature(b: dict[str, str | None]) -> tuple[Any, ...]:
 
 def _build_diff_count(a: dict[str, str | None], b: dict[str, str | None]) -> int:
     """Count meaningful part differences ignoring weapon-bay arm/back swaps and pure L/R mirrors."""
-    a_r = {a.get("rightArm"), a.get("rightBack")}
-    b_r = {b.get("rightArm"), b.get("rightBack")}
-    a_l = {a.get("leftArm"), a.get("leftBack")}
-    b_l = {b.get("leftArm"), b.get("leftBack")}
+    a_r = {a.get("rightArm") or "(NOTHING)", a.get("rightBack") or "(NOTHING)"}
+    b_r = {b.get("rightArm") or "(NOTHING)", b.get("rightBack") or "(NOTHING)"}
+    a_l = {a.get("leftArm") or "(NOTHING)", a.get("leftBack") or "(NOTHING)"}
+    b_l = {b.get("leftArm") or "(NOTHING)", b.get("leftBack") or "(NOTHING)"}
     diff_direct = (len(a_r ^ b_r) + 1) // 2 + (len(a_l ^ b_l) + 1) // 2
     diff_mirror = (len(a_r ^ b_l) + 1) // 2 + (len(a_l ^ b_r) + 1) // 2
     diff = min(diff_direct, diff_mirror)

@@ -18,7 +18,7 @@ SL2_AES_KEY = bytes([
     0x70, 0x05, 0xC4, 0x87, 0x00, 0xAE, 0xF8, 0x79,
 ])
 IV_SIZE = 0x10
-CHECKSUM_TAIL = 0x0C + 0x10  # 12 bytes padding + 16 bytes MD5
+CHECKSUM_TAIL = 0x0C + 0x10  # 16 bytes MD5 + 12 bytes padding
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 with (DATA_DIR / "id_map.json").open(encoding="utf-8") as _f:
@@ -245,6 +245,19 @@ def _unit_slot_for_id(unit_id: int) -> str | None:
     }.get(prefix)
 
 
+def parse_decrypted_user_data0(pt: bytes, source_label: str = "uploaded.sl2") -> dict[str, Any]:
+    """Parse an already-decrypted USER_DATA000 payload (verifies MD5 tail, read-only)."""
+    if len(pt) < CHECKSUM_TAIL + 16:
+        raise ValueError("Decrypted USER_DATA payload is too short or corrupted.")
+    checksum_end = len(pt) - CHECKSUM_TAIL
+    expected_md5 = pt[checksum_end : checksum_end + 16]
+    actual_md5 = hashlib.md5(pt[4:checksum_end]).digest()
+    try:
+        return _parse_decrypted_user_data0(pt, expected_md5 == actual_md5, source_label)
+    except struct.error as exc:
+        raise ValueError("Corrupted or malformed AC6 save data.") from exc
+
+
 def parse_save_bytes(
     buf: bytes,
     source_label: str = "uploaded.sl2",
@@ -252,17 +265,13 @@ def parse_save_bytes(
 ) -> dict[str, Any]:
     """Parse an AC60000.sl2 byte buffer without modifying anything."""
     try:
-        return _parse_save_bytes_inner(buf, source_label=source_label, decrypt_fn=decrypt_fn)
+        pt, md5_ok = _extract_user_data0(buf, decrypt_fn=decrypt_fn)
+        return _parse_decrypted_user_data0(pt, md5_ok, source_label)
     except struct.error as exc:
         raise ValueError("Corrupted or malformed AC6 save data.") from exc
 
 
-def _parse_save_bytes_inner(
-    buf: bytes,
-    source_label: str = "uploaded.sl2",
-    decrypt_fn: Callable[[bytes], bytes] | None = None,
-) -> dict[str, Any]:
-    pt, md5_ok = _extract_user_data0(buf, decrypt_fn=decrypt_fn)
+def _parse_decrypted_user_data0(pt: bytes, md5_ok: bool, source_label: str) -> dict[str, Any]:
     gdm = _find_section(pt, "GameDataMan", start=4)
     if gdm is None:
         raise ValueError("GameDataMan section not found in USER_DATA000.")
@@ -341,10 +350,21 @@ def _parse_save_bytes_inner(
     raw_arena_cleared = parse_arena_section(pt)
     arena_progress = infer_arena_progress(raw_arena_cleared)
 
+    inventory_truncated = False
+    for i in range(EQ_INVENTORY_MAX_SLOTS, raw_slots_avail):
+        off = EQ_INVENTORY_OFFSET + i * 16
+        tag, raw_id, qty, order = struct.unpack_from("<IIII", equip_data, off)
+        if tag == 0xFFFFFFFF and raw_id == 0xFFFFFFFF:
+            continue
+        if qty == 0 and order == 0:
+            continue
+        inventory_truncated = True
+        break
+
     warnings: list[str] = []
     if not md5_ok:
         warnings.append("Warning: USER_DATA000 MD5 checksum mismatch.")
-    if occupied_slots >= EQ_INVENTORY_MAX_SLOTS:
+    if occupied_slots >= EQ_INVENTORY_MAX_SLOTS or inventory_truncated:
         warnings.append(
             f"Warning: Save inventory reached the {EQ_INVENTORY_MAX_SLOTS}-slot scan limit; later parts may be omitted."
         )

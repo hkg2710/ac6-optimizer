@@ -437,8 +437,8 @@ def _loadout_from_chara(cv: dict[str, Any], all_ids: dict[int, str]) -> dict[str
     legs_name = map_id(cv["equip_Leg"])
     is_tank = False
     if legs_name:
-        leg_obj = CATALOG.get("Legs", legs_name)
-        is_tank = leg_obj.get("LegType") == "Tank"
+        leg_obj = CATALOG.by_kind_name.get(("Legs", legs_name))
+        is_tank = bool(leg_obj and leg_obj.get("LegType") == "Tank")
     return {
         "rightArm": map_id(cv["equip_Wep_Right"]),
         "leftArm": map_id(cv["equip_Wep_Left"]),

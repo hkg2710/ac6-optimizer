@@ -1014,13 +1014,17 @@ async function parseUploadedFile(file, { isAutoWatch = false, handle = null } = 
 
 async function loadDemo(demoId) {
   const seq = ++state.saveSeq;
+  const ds = $("demoSelect");
+  const prevDemo = state.saveData && state.saveData.is_demo ? (state.saveData.demo_id || "") : "";
   try {
     const data = await fetchJson(`/api/demo/${encodeURIComponent(demoId)}`);
     if (seq !== state.saveSeq) return;
+    data.demo_id = demoId;
     state.saveHandle = null;
     applySaveData(data);
   } catch (err) {
     if (seq !== state.saveSeq) return;
+    if (ds) ds.value = prevDemo;
     showToast("Failed to load demo: " + err.message);
   }
 }
@@ -1068,7 +1072,7 @@ async function runOptimize({ keepSelection = false } = {}) {
     const keptIdx = prevSig ? (res.builds || []).findIndex((b) => buildSig(b.build) === prevSig) : -1;
     state.selectedRank = keptIdx >= 0 ? keptIdx : 0;
     renderResults();
-    if ($("tab-upgrades").classList.contains("active")) {
+    if ($("tab-upgrades").classList.contains("active") && state.upgradesDirty) {
       loadUpgrades();
     }
   } catch (err) {
@@ -1673,7 +1677,6 @@ async function loadUpgrades() {
       }),
     });
     if (seq !== state.upgradeSeq) return;
-    state.upgradesDirty = false;
     const mPrefix = res.arena
       ? `[Analyzing for Arena ${res.arena.rank_label}: ${res.arena.pilot_name}] `
       : (res.mission ? `[Analyzing for ${res.mission.name}] ` : "");
@@ -1683,6 +1686,7 @@ async function loadUpgrades() {
       wrap.innerHTML = `<div class="alert alert-warn">${escapeHtml(res.error)}</div>`;
       return;
     }
+    state.upgradesDirty = false;
 
     const warnHtml = [...(res.mission_warnings || []), ...(res.arena_warnings || [])]
       .map((w) => `<div class="alert alert-warn">${escapeHtml(w)}</div>`)
@@ -1709,7 +1713,7 @@ async function loadUpgrades() {
       };
       const rows = res.single_upgrades.map((u) => `
         <tr>
-          <td>${SLOT_LABELS[u.slot] || u.slot}</td>
+          <td>${escapeHtml(SLOT_LABELS[u.slot] || u.slot)}</td>
           <td><strong>${escapeHtml(u.part)}</strong><div class="hint-text" style="margin:0">${escapeHtml(u.description || u.manufacturer)} • ${escapeHtml(fmtUnlock(u))}</div></td>
           <td>${escapeHtml(u.replaces || "—")}</td>
           <td class="num">${typeof u.price_coam === "number" ? fmt(u.price_coam) : "—"}</td>
@@ -1744,7 +1748,7 @@ async function loadUpgrades() {
 
     if (comboWrap && Array.isArray(res.combo_upgrades) && res.combo_upgrades.length > 0) {
       const crows = res.combo_upgrades.map((c) => {
-        const pairTxt = (c.parts || []).map((p) => `${SLOT_LABELS[p.slot] || p.slot}: <strong>${escapeHtml(p.part)}</strong>`).join("<br/>");
+        const pairTxt = (c.parts || []).map((p) => `${escapeHtml(SLOT_LABELS[p.slot] || p.slot)}: <strong>${escapeHtml(p.part)}</strong>`).join("<br/>");
         const repTxt = (c.parts || []).map((p) => escapeHtml(p.replaces || "—")).join("<br/>");
         return `
           <tr>
@@ -1800,7 +1804,7 @@ async function loadUpgrades() {
             </div>
           `).join("")}
         </div>
-        ${missing.length ? `<div><strong style="font-size:12px">Missing parts (${missing.length}):</strong><br/>${missing.map((m) => `<span class="missing-chip">${SLOT_LABELS[m.slot]}: ${escapeHtml(m.part)}</span>`).join("")}</div>` : `<p class="hint-text" style="color:var(--good)">You already own every part in this Dream Build!</p>`}
+        ${missing.length ? `<div><strong style="font-size:12px">Missing parts (${missing.length}):</strong><br/>${missing.map((m) => `<span class="missing-chip">${escapeHtml(SLOT_LABELS[m.slot] || m.slot)}: ${escapeHtml(m.part)}</span>`).join("")}</div>` : `<p class="hint-text" style="color:var(--good)">You already own every part in this Dream Build!</p>`}
       `;
     }
   } catch (err) {

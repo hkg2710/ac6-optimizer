@@ -45,7 +45,6 @@ RUNTIME_ROOT_FILES: tuple[str, ...] = (
 
 def build_nexus_package(version: str = "1.0.0", out_dir: Path | None = None) -> Path:
     dest_dir = Path(out_dir) if out_dir is not None else ROOT / "release"
-    dest_dir.mkdir(parents=True, exist_ok=True)
     zip_path = dest_dir / f"ac6-build-optimizer-v{version}.zip"
 
     entries: list[tuple[Path, str]] = []
@@ -58,10 +57,13 @@ def build_nexus_package(version: str = "1.0.0", out_dir: Path | None = None) -> 
     for name in RUNTIME_ROOT_FILES:
         entries.append((ROOT / name, f"{ARCHIVE_ROOT}/{name}"))
 
+    missing = [src for src, _ in entries if not src.is_file()]
+    if missing:
+        raise FileNotFoundError(f"Required release file missing: {missing[0]}")
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for src, arcname in entries:
-            if not src.is_file():
-                raise FileNotFoundError(f"Required release file missing: {src}")
             zf.write(src, arcname=arcname)
 
     return zip_path

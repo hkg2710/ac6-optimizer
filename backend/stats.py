@@ -812,13 +812,15 @@ def _fcs_range_warning(
     offensive: list[dict[str, Any]],
     owned_fcs: set[str] | None = None,
     arms_firearm_spec: float | None = None,
+    offensive_scales: list[float] | None = None,
 ) -> str | None:
     """Return a warning if the FCS lacks assist for the build's non-homing, non-melee firearms."""
     if not fcs or not offensive:
         return None
     # Non-tracking utility/thrower/turret/jammer weapons do not rely on red-reticle FCS assist
     non_homing = [
-        u for u in offensive
+        (u, offensive_scales[i] if (offensive_scales is not None and i < len(offensive_scales)) else 1.0)
+        for i, u in enumerate(offensive)
         if not u.get("_is_homing") and not u.get("_is_melee") and u.get("Description") not in NON_TRACKING_DESCS
     ]
     if not non_homing:
@@ -826,15 +828,15 @@ def _fcs_range_warning(
     w_sum = 0.0
     rng_sum = 0.0
     close_w = 0.0
-    for u in non_homing:
-        w = max(1.0, float(u.get("_dps", 0.0)) + float(u.get("_acc_ips", 0.0)))
+    for u, scale in non_homing:
+        w = max(1.0, (float(u.get("_dps", 0.0)) + float(u.get("_acc_ips", 0.0))) * scale)
         u_rng = float(u.get("_range", 180.0))
         rng_sum += u_rng * w
         w_sum += w
         if u_rng < 130.0:
             close_w += w
     avg_rng = rng_sum / w_sum
-    if any(float(u.get("_range", 0.0)) > 390.0 for u in non_homing):
+    if any(float(u.get("_range", 0.0)) > 390.0 for u, _ in non_homing):
         return f"Weapon range exceeds 390m (FCS {fcs['Name']} loses intercept tracking past 390m and breaks lock at 450m)."
     # Mixed-tracking strategy (Chrightt #7): missile FCS paired with high Firearm Spec arms
     if (
@@ -1138,6 +1140,7 @@ def compute_ac_stats(
     band_msl = 0.0
     equipped_unit_count = 0
     offensive_units: list[dict[str, Any]] = []
+    offensive_scales: list[float] = []
 
     # Precompute Weapon Bay shared-trigger duty-cycle scaling per side (Right: 0/2, Left: 1/3)
     bay_mult: dict[int, tuple[float, float]] = {}
@@ -1226,7 +1229,9 @@ def compute_ac_stats(
                 u_ips = (u["_imp"] / eff_cycle) * hf
                 u_acc = (u["_acc"] / eff_cycle) * hf
             u_direct_dps = u_dps * (u["_dh_adj"] / 100.0)
-        u_dps_scaled = u_dps * (bay_mult[unit_idx][0] if unit_idx in bay_mult else 1.0)
+        u_bay_sus = bay_mult[unit_idx][0] if unit_idx in bay_mult else 1.0
+        offensive_scales.append(u_bay_sus)
+        u_dps_scaled = u_dps * u_bay_sus
         raw_dps_sum += u_dps_scaled
         if u.get("_is_en_weapon"):
             dmg_mult *= en_spec_mult
@@ -1370,7 +1375,7 @@ def compute_ac_stats(
             if tr > 0:
                 total_ammo_cost += int(u.get("_bullet_cost", 0)) * int(tr)
         b = u.get("_range_band", "mid")
-        bw = u_dps + u_acc
+        bw = (u_dps + u_acc) * u_bay_sus
         if b == "close" or b == "melee":
             band_close += bw
         elif b == "long":
@@ -1383,7 +1388,7 @@ def compute_ac_stats(
     avg_synergy = (syn_weighted / syn_w_sum) if syn_w_sum > 0 else 0.75
     fcs_avg = (fcs["CloseRangeAssist"] + fcs["MediumRangeAssist"] + fcs["LongRangeAssist"]) / 3.0
     fcs_range_warning = None if _skip_warnings else _fcs_range_warning(
-        fcs, offensive_units, arms_firearm_spec=arms["FirearmSpecialization"]
+        fcs, offensive_units, arms_firearm_spec=arms["FirearmSpecialization"], offensive_scales=offensive_scales
     )
     en_charge_supply_eff = 100.0 if (total_en_load + max_chg_en_delta > en_output) else piecewise_linear(
         en_output - (total_en_load + max_chg_en_delta),
@@ -1660,13 +1665,26 @@ def analyze_build(
     infinite_en = bool((mission or {}).get("infinite_en"))
     # FCS vs weapon range band
     if fcs and offensive:
+        bay_slot_scale: dict[str, float] = {}
+        for d in (stats.get("bayDetails") or ()):
+            if d.get("side") == "R":
+                bay_slot_scale["rightArm"] = float(d.get("uArm", 1.0))
+                bay_slot_scale["rightBack"] = float(d.get("uBack", 1.0))
+            elif d.get("side") == "L":
+                bay_slot_scale["leftArm"] = float(d.get("uArm", 1.0))
+                bay_slot_scale["leftBack"] = float(d.get("uBack", 1.0))
+        offensive_scales = [
+            bay_slot_scale.get(s, 1.0)
+            for s, u in zip(UNIT_SLOTS, units)
+            if u["Name"] != "(NOTHING)" and not u.get("_is_shield")
+        ]
         if owned_fcs is not None:
             fcs_warn = _fcs_range_warning(
-                fcs, offensive, owned_fcs=owned_fcs, arms_firearm_spec=stats.get("armsFirearmSpec")
+                fcs, offensive, owned_fcs=owned_fcs, arms_firearm_spec=stats.get("armsFirearmSpec"), offensive_scales=offensive_scales
             )
         else:
             fcs_warn = stats["fcsRangeWarning"] if "fcsRangeWarning" in stats else _fcs_range_warning(
-                fcs, offensive, arms_firearm_spec=stats.get("armsFirearmSpec")
+                fcs, offensive, arms_firearm_spec=stats.get("armsFirearmSpec"), offensive_scales=offensive_scales
             )
         if fcs_warn:
             issues.append({"severity": "warn", "text": fcs_warn})

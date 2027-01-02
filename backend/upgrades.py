@@ -374,6 +374,9 @@ def compute_shop_upgrades(
             )
             dream_build["build"]["expansion"] = picked_exp
             dream_build["stats"] = {**dream_build["stats"], "expansion": picked_exp}
+            owned_fcs = set(owned.get("fcs", []))
+            dream_build["reasons"] = _explain_build(dream_build["build"], dream_build["stats"], eff_preset, base_arch, base_stats, mission=mission)
+            dream_build["analysis"] = analyze_build(dream_build["build"], dream_build["stats"], os_t, owned_fcs=owned_fcs, mission=mission)
     else:
         dream_res = optimize_builds(
             owned=None,
@@ -463,7 +466,7 @@ def compute_shop_upgrades(
                                 trial["booster"] = None
                             elif locked_b == "(NOTHING)":
                                 continue
-                            elif not trial.get("booster") or trial.get("booster") == "(NOTHING)":
+                            elif cur_leg_is_tank or not trial.get("booster") or trial.get("booster") == "(NOTHING)":
                                 if locked_b:
                                     trial["booster"] = locked_b
                                 elif avail_boosters:
