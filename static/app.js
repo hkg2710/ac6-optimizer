@@ -1172,7 +1172,7 @@ function renderMissionBrief(mission, warnings = []) {
     </div>
     <div class="mission-brief-summary"><strong>Tactics:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
     ${enResNote}
-    ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes (all equally boosted — click to filter):</span>${archHtml}</div>` : ""}
+    ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes (primary prioritized — click to filter):</span>${archHtml}</div>` : ""}
     ${hiddenPartsHtml}
     ${warnHtml}
   `;

@@ -448,6 +448,9 @@ def _score_components(
 
                 aoe_b = float(sp.get("aoe_bonus", 0.0))
                 eff_aoe_cnt = max(0, int(stats.get("aoeWeaponCount", 0)) - (int(stats.get("shortNonTrackingCount", 0)) if is_aerial_mission(mission) else 0))
+                # Multi-lock homing missiles clear spread-out aerial waves as effectively as AoE blasts
+                if is_aerial_mission(mission) and "aoe_clear" in m_traits:
+                    eff_aoe_cnt = max(eff_aoe_cnt, int(stats.get("homingWeaponCount", 0)))
                 if aoe_b > 0.0 and eff_aoe_cnt >= 1:
                     adj += aoe_b * min(1.5, 0.7 + 0.3 * eff_aoe_cnt)
 
@@ -886,9 +889,12 @@ def _unit_quick_score(
                     elif u.get("_is_sustain_weapon") and (not u.get("_is_melee") or archetype_id not in ("tetra_artillery", "tank_juggernaut", "missile_kite", "mid_kinetic")):
                         score += 25.0
                 aerial_m = is_aerial_mission(mission)
+                m_traits_q = set(mission.get("recommended_traits") or [])
                 aoe_b = float(sp.get("aoe_bonus", 0.0))
                 if aoe_b > 0.0 and u.get("_has_aoe") and not (aerial_m and u.get("_is_short_non_tracking")):
                     score += 40.0 * (1.0 + aoe_b * 5.0)
+                elif aoe_b > 0.0 and aerial_m and "aoe_clear" in m_traits_q and u.get("_is_homing"):
+                    score += 35.0 * (1.0 + aoe_b * 5.0)
                 en_res = float(sp.get("enemy_en_resist", 0.0))
                 if en_res != 0.0 and u.get("_atk_type") == "Energy":
                     score -= 120.0 * en_res
@@ -948,10 +954,10 @@ def _unit_quick_score(
             score -= 45.0
         elif desc == "Shotgun" or desc in AKIMBO_PISTOL_DESCS:
             score -= 45.0
-        elif not u.get("_is_en_weapon") and u.get("_range_band") == "mid" and not u.get("_is_homing"):
-            score += 55.0
         elif u.get("_has_hard_stance") and desc != "Plasma Thrower":
             score += 22.0
+        elif not u.get("_is_en_weapon") and u.get("_range_band") == "mid" and not u.get("_is_homing"):
+            score += 55.0
         elif u.get("_is_homing"):
             score += 20.0
     elif archetype_id == "energy_spec":

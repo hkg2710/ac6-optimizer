@@ -3112,6 +3112,28 @@ class TestArenaScoring(unittest.TestCase):
             f"M26 got {m26_top['archetype']} wt={m26_top['stats']['totalWeight']} pa={m26_top['stats']['maxPAInterference']}",
         )
 
+    def test_mid_kinetic_hard_stance_ordering_and_aerial_multilock(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _unit_quick_score
+
+        m29 = get_mission("ch3_coral_export_denial")
+        w = m29["weights"]
+        # Hard-stance IRIDIUM must take the +22 branch instead of stealing the +55 mobile-rifle bonus
+        qs_irid = _unit_quick_score("IRIDIUM", w, "pve_mission", "mid_kinetic", mission=m29, use_mission_preset=True)
+        qs_irid_no_arch = _unit_quick_score("IRIDIUM", w, "pve_mission", None, mission=m29, use_mission_preset=True)
+        self.assertAlmostEqual(qs_irid - qs_irid_no_arch, 22.0, delta=0.5)
+
+        # Multi-lock missile P05MLT-10 earns aerial aoe_clear credit on M29
+        qs_mlt_m29 = _unit_quick_score("BML-G2/P05MLT-10", w, "pve_mission", "missile_kite", mission=m29, use_mission_preset=True)
+        qs_mlt_plain = _unit_quick_score("BML-G2/P05MLT-10", w, "pve_mission", "missile_kite", mission=None, use_mission_preset=False)
+        self.assertGreater(qs_mlt_m29, qs_mlt_plain + 25.0)
+
+        # M29 #1 must be fast (wt <= 85k) and lead with mobile mid-range or homing weapons
+        m29_res = optimize_builds(owned=None, preset_id="pve_auto", mission_id="ch3_coral_export_denial", use_mission_preset=True, top_k=3)
+        top = m29_res["builds"][0]
+        self.assertIn(top["archetype"], ("mid_kinetic", "missile_kite"))
+        self.assertLessEqual(top["stats"]["totalWeight"], 85000)
+
     def test_resolve_mission_context_rejects_both_ids(self) -> None:
         from backend.scoring import _resolve_mission_context
 
