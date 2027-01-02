@@ -1873,15 +1873,14 @@
     },
     "preferred_archetypes": [
       "mid_kinetic",
-      "missile_kite",
-      "energy_spec"
+      "missile_kite"
     ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
-      "tank_penalty": 0.04,
+      "tank_penalty": 0.06,
       "defense_bias": {
         "kinetic": 0.35,
         "energy": 0.45,
@@ -2020,15 +2019,14 @@
     },
     "preferred_archetypes": [
       "missile_kite",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.05,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.04,
-      "tank_penalty": 0.04,
+      "tank_penalty": 0.06,
       "defense_bias": {
         "kinetic": 0.4,
         "energy": 0.35,
@@ -2323,13 +2321,12 @@
     "preferred_archetypes": [
       "mid_kinetic",
       "pulse_breaker",
-      "missile_kite",
-      "energy_spec"
+      "missile_kite"
     ],
     "score_profile": {
       "ammo_importance": "medium",
       "aoe_bonus": 0.02,
-      "shield_break_bonus": 0.08,
+      "shield_break_bonus": 0.12,
       "vertical_bonus": 0.04,
       "tank_penalty": 0.02,
       "defense_bias": {
@@ -2623,8 +2620,7 @@
     },
     "preferred_archetypes": [
       "missile_kite",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "medium",
@@ -2778,7 +2774,7 @@
       "aoe_bonus": 0.02,
       "shield_break_bonus": 0.0,
       "vertical_bonus": 0.05,
-      "tank_penalty": 0.03,
+      "tank_penalty": 0.06,
       "defense_bias": {
         "kinetic": 0.15,
         "energy": 0.55,
@@ -3693,8 +3689,7 @@
     },
     "preferred_archetypes": [
       "missile_kite",
-      "mid_kinetic",
-      "energy_spec"
+      "mid_kinetic"
     ],
     "score_profile": {
       "ammo_importance": "high",

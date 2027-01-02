@@ -1340,7 +1340,8 @@ def compute_ac_stats(
                 has_stagger_setup = True
             if "burst_punish" in ptags:
                 has_burst_punish = True
-        pa_i = u.get("_pa_interference", 0.0)
+        # Pulse Shield Launcher (EULE/60D) deploys defensive walls that block your own shots — not an offensive shield breaker
+        pa_i = 0.0 if u.get("Description") == "Pulse Shield Launcher" else u.get("_pa_interference", 0.0)
         if pa_i > max_pa_interference:
             max_pa_interference = pa_i
         if pa_i >= 200.0:

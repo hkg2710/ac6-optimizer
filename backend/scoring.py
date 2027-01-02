@@ -184,10 +184,22 @@ def _score_components(
     eff_boost = stats["boostSpeed"]
     eff_qb = stats["qbSpeed"]
     has_lunging_melee = stats.get("lungingMeleeCount", 0) >= 1
+    m_sp = (mission or {}).get("score_profile") or {}
+    m_traits = set((mission or {}).get("recommended_traits") or [])
+    is_speed_critical = bool(
+        mission
+        and use_mission_preset
+        and ("aerial_mobility" in m_traits)
+        and float(m_sp.get("tank_penalty", 0.0)) >= 0.04
+    )
     if is_tetra and stats.get("hoverSpeed"):
         if has_lunging_melee:
             eff_boost = 0.75 * stats["boostSpeed"] + 0.25 * stats["hoverSpeed"]
             eff_qb = 0.75 * stats["qbSpeed"] + 0.25 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
+        elif is_speed_critical and stats.get("totalWeight", 0) > 85000:
+            # Ultra-heavy Tetrapods still lag on AB/chase speed despite fixed hoverSpeed
+            eff_boost = 0.65 * stats["boostSpeed"] + 0.35 * stats["hoverSpeed"]
+            eff_qb = 0.65 * stats["qbSpeed"] + 0.35 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
         else:
             eff_boost = 0.35 * stats["boostSpeed"] + 0.65 * stats["hoverSpeed"]
             eff_qb = 0.35 * stats["qbSpeed"] + 0.65 * (stats.get("hoverQBSpeed") or stats["qbSpeed"])
@@ -456,15 +468,23 @@ def _score_components(
                     adj += sh_b * 0.35
 
             vert_b = float(sp.get("vertical_bonus", 0.0))
+            is_heavy_brick = (
+                stats.get("totalWeight", 0) > 85000
+                and stats.get("boostSpeed", 0.0) < 305.0
+                and stats.get("abSpeed", 0.0) < 420.0
+            )
             if vert_b > 0.0:
                 vert_delta = max(-0.5, min(1.2, (stats.get("upwardSpeed", 250.0) - 260.0) / 140.0))
                 adj += vert_b * vert_delta
-                if is_tetra and stats.get("hoverSpeed") and not has_lunging_melee:
+                if is_tetra and stats.get("hoverSpeed") and not has_lunging_melee and not is_heavy_brick:
                     adj += min(0.03, vert_b * 0.4)
 
             tank_pen = float(sp.get("tank_penalty", 0.0))
-            if tank_pen > 0.0 and is_tank and eff_boost < 325.0:
-                adj -= tank_pen
+            if tank_pen > 0.0:
+                if is_tank and eff_boost < 325.0:
+                    adj -= tank_pen
+                elif (not is_tank) and is_heavy_brick and tank_pen >= 0.04:
+                    adj -= tank_pen * (1.4 if tank_pen >= 0.05 else 1.0)
 
             if is_arena:
                 wk = sp.get("enemy_defense_weakness") or {}
@@ -491,8 +511,12 @@ def _score_components(
                 pref_archs = mission.get("preferred_archetypes") or []
                 if archetype_id in pref_archs:
                     adj += 0.06
+                    if (not is_arena) and pref_archs[0] == archetype_id:
+                        adj += 0.03
                 elif pref_archs:
                     adj -= 0.10
+                    if (not is_arena) and archetype_id == "melee_rush" and ("aerial_mobility" in m_traits or float(sp.get("tank_penalty", 0.0)) >= 0.05):
+                        adj -= 0.08
 
     if (not mission) or (not use_mission_preset):
         if preset_id == "pve_boss":
@@ -777,6 +801,8 @@ def _pa_quick_bonus(
     mission: dict[str, Any] | None,
     use_mission_preset: bool,
 ) -> float:
+    if u.get("Description") == "Pulse Shield Launcher":
+        return 0.0
     pa = u.get("_pa_interference", 0.0)
     if pa < 140.0:
         return 0.0

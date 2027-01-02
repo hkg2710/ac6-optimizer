@@ -3055,6 +3055,63 @@ class TestArenaScoring(unittest.TestCase):
         self.assertGreater(req_bd["required_bonus"], 0.0)
         self.assertEqual(req_bd["total"], res_req["baseline"]["score"])
 
+    def test_eule_60d_not_counted_as_shield_breaker(self) -> None:
+        from backend.missions import get_mission
+        from backend.scoring import _pa_quick_bonus
+
+        eule = CATALOG.get("Unit", "EULE/60D")
+        m11 = get_mission("ch1_attack_the_watchpoint")
+        self.assertEqual(_pa_quick_bonus(eule, "pve_shield", m11, True), 0.0)
+        self.assertEqual(_pa_quick_bonus(eule, "pve_shield", None, False), 0.0)
+
+        st_eule = compute_ac_stats({
+            "rightArm": "RF-024 TURNER",
+            "leftArm": None,
+            "rightBack": None,
+            "leftBack": "EULE/60D",
+            "head": "HD-011 MELANDER",
+            "core": "BD-011 MELANDER",
+            "arms": "AR-011 MELANDER",
+            "legs": "LG-011 MELANDER",
+            "booster": "BST-G2/P04",
+            "fcs": "FC-006 ABBOT",
+            "generator": "VP-20C",
+            "expansion": "ASSAULT ARMOR",
+        })
+        self.assertEqual(st_eule["maxPAInterference"], 0.0)
+        self.assertEqual(st_eule["paWeaponCount"], 0)
+
+        res = optimize_builds(owned=None, preset_id="pve_auto", mission_id="ch1_attack_the_watchpoint", use_mission_preset=True, top_k=3)
+        self.assertNotIn("EULE/60D", res["builds"][0]["build"].values())
+
+    def test_aerial_intercept_missions_avoid_heavy_bricks_and_melee(self) -> None:
+        # High-speed / intercept / floating-city missions must not recommend 100k+ VERRILL bricks
+        for mid in (
+            "ch3_coral_export_denial",
+            "ch3_survey_the_uninhabited_floating_city",
+            "ch3_heavy_missile_launch_support",
+            "ch5_take_the_uninhabited_floating_city",
+            "ch4_underground_exploration_depth_1",
+        ):
+            res = optimize_builds(owned=None, preset_id="pve_auto", mission_id=mid, use_mission_preset=True, top_k=3)
+            top = res["builds"][0]
+            st = top["stats"]
+            self.assertLessEqual(st["totalWeight"], 85000, f"{mid}: {top['archetype']} wt={st['totalWeight']}")
+            self.assertGreaterEqual(st.get("abSpeed", 0), 420, f"{mid}: {top['archetype']} ab={st.get('abSpeed')}")
+            self.assertNotEqual(top["archetype"], "melee_rush", f"{mid}: got melee_rush")
+
+        # M29 specifically must favor missile_kite or mid_kinetic over energy_spec / melee_rush
+        m29 = optimize_builds(owned=None, preset_id="pve_auto", mission_id="ch3_coral_export_denial", use_mission_preset=True, top_k=3)
+        self.assertIn(m29["builds"][0]["archetype"], ("missile_kite", "mid_kinetic"))
+
+        # M26 (shielded AC duel) must not pick a 100k+ PA=0 brick
+        m26 = optimize_builds(owned=None, preset_id="pve_auto", mission_id="ch3_eliminate_honest_brute", use_mission_preset=True, top_k=3)
+        m26_top = m26["builds"][0]
+        self.assertTrue(
+            m26_top["stats"]["totalWeight"] <= 85000 or m26_top["stats"]["maxPAInterference"] >= 200.0,
+            f"M26 got {m26_top['archetype']} wt={m26_top['stats']['totalWeight']} pa={m26_top['stats']['maxPAInterference']}",
+        )
+
     def test_resolve_mission_context_rejects_both_ids(self) -> None:
         from backend.scoring import _resolve_mission_context
 
