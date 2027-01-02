@@ -215,7 +215,7 @@ def compute_shop_upgrades(
                 if archetype and trial_arch != archetype:
                     continue
                 sc = score_build(st, weights, eff_preset, archetype_id=trial_arch, mission=mission, use_mission_preset=use_mission_preset)
-                sc += _required_weapon_bonus(trial, req_names)
+                sc += _required_weapon_bonus(trial, req_available)
                 if sc > best_sc:
                     best_sc = sc
                     best_st = st
@@ -327,7 +327,7 @@ def compute_shop_upgrades(
         if archetype and trial_arch != archetype:
             continue
         sc = score_build(st, weights, eff_preset, archetype_id=trial_arch, mission=mission, use_mission_preset=use_mission_preset)
-        sc += _required_weapon_bonus(trial, req_names)
+        sc += _required_weapon_bonus(trial, req_available)
         delta = round(sc - base_score, 2)
         if delta > max(best_single_delta + 0.5, 1.0):
             metas = [CATALOG.get(SLOT_TO_KIND[s], p) for s, p in pair_items]

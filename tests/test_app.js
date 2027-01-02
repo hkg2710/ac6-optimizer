@@ -1072,4 +1072,10 @@ test("renderMissionBrief shows S-Rank Budget block and handles bonus/zero-ammo e
   html = elements.get("missionBriefCard").innerHTML;
   assert.match(html, /IyTbRXGShVU&amp;t=4s/);
   assert.match(html, /S-Rank Guide/);
+
+  // Fractional max_clear_time rounds total seconds (119.6 -> 2:00, not 1:60)
+  app.renderMissionBrief({ ...baseMission, s_rank_threshold: 5000, max_clear_time: 119.6 });
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /2:00/);
+  assert.ok(!html.includes("1:60"));
 });

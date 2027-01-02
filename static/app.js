@@ -745,9 +745,14 @@ function renderOsControls() {
 }
 
 function pruneInvalidLocks() {
+  const dropped = [];
   for (const [slot, val] of Object.entries({ ...state.locked })) {
-    if (!getSlotOptions(slot).includes(val)) delete state.locked[slot];
+    if (!getSlotOptions(slot).includes(val)) {
+      delete state.locked[slot];
+      dropped.push(slot);
+    }
   }
+  return dropped;
 }
 
 function getSlotOptions(slot) {
@@ -1162,8 +1167,9 @@ function renderSRankBudgetHtml(mission) {
     chips.push(`<span class="srank-chip"><strong>S-Rank Target:</strong> &le;${escapeHtml(thrLabel)}</span>`);
   }
   if (typeof maxT === "number" && maxT > 0) {
-    const mins = Math.floor(maxT / 60);
-    const secs = String(Math.round(maxT % 60)).padStart(2, "0");
+    const totalSec = Math.round(maxT);
+    const mins = Math.floor(totalSec / 60);
+    const secs = String(totalSec % 60).padStart(2, "0");
     chips.push(`<span class="srank-chip"><strong>Max Clear Time:</strong> ${mins}:${secs}</span>`);
   }
   if (mission.bullet_cost_rate === 0) {
@@ -1533,9 +1539,9 @@ function renderCompareDetail() {
         ta.value = text;
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand("copy");
+        const copied = typeof document.execCommand === "function" && document.execCommand("copy");
         ta.remove();
-        showToast(`Copied Build #${chosen.rank} summary!`);
+        showToast(copied ? `Copied Build #${chosen.rank} summary!` : "Clipboard copy failed — copy manually.");
       }
     };
   }
@@ -1783,7 +1789,7 @@ async function loadUpgrades() {
       $("dreamBuildContent").innerHTML = `
         <p class="hint-text" style="margin-bottom:8px">
           Target Score: <strong style="color:var(--accent)">${fmt(db.score, 1)}</strong>
-          (vs current best: <strong>${fmt(res.owned_best.score, 1)}</strong>) •
+          (vs current best: <strong>${res.owned_best ? fmt(res.owned_best.score, 1) : "—"}</strong>) •
           AP ${fmt(db.stats.ap)} • Speed ${fmt(db.stats.boostSpeed, 0)} • Direct DPS ${fmt(db.stats.directDps, 0)} • Acc. Impact ${fmt(db.stats.accImpactPerSec, 0)}
         </p>
         <div class="parts-detail-grid">
@@ -1962,7 +1968,10 @@ async function init() {
     swapSel.onchange = () => {
       state.swapStyle = VALID_SWAP_STYLES.has(swapSel.value) ? swapSel.value : "balanced";
       saveSwapStyleToStorage();
-      pruneInvalidLocks();
+      const dropped = pruneInvalidLocks();
+      if (dropped.length) {
+        showToast(`Cleared invalid lock(s): ${dropped.map((s) => SLOT_LABELS[s] || s).join(", ")}.`);
+      }
       renderLockSelectors();
       markUpgradesDirty();
       runOptimize();

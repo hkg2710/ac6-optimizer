@@ -323,6 +323,8 @@ def _parse_save_bytes_inner(
 
     # Decode OS Tuning section (OsReinforce)
     os_status, os_message, os_tuning = parse_os_reinforce(_find_section(gdm, "OsReinforce"))
+    if os_status == "parsed" and os_tuning and os_tuning.get("expansions"):
+        owned["expansion"].update(os_tuning["expansions"])
 
     # Sanity-check AP against PlayerBasicInfo if available
     pbi = _find_section(gdm, "PlayerBasicInfo")

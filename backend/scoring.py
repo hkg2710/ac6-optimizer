@@ -165,6 +165,7 @@ def _score_components(
     archetype_id: str | None = None,
     mission: dict[str, Any] | None = None,
     use_mission_preset: bool = True,
+    need_breakdown: bool = True,
 ) -> tuple[float, dict[str, Any] | None]:
     """Compute a normalized PvE composite score and its per-category breakdown."""
     if not stats["valid"]:
@@ -185,7 +186,7 @@ def _score_components(
     eff_qb = stats["qbSpeed"]
     has_lunging_melee = stats.get("lungingMeleeCount", 0) >= 1
     m_sp = (mission or {}).get("score_profile") or {}
-    m_traits = set((mission or {}).get("recommended_traits") or [])
+    m_traits = (mission or {}).get("recommended_traits") or ()
     is_speed_critical = bool(
         mission
         and use_mission_preset
@@ -373,8 +374,7 @@ def _score_components(
         adj += max(-0.008, min(0.008, 0.008 * ((mob_shot_imp - 460.0) / 180.0)))
     # Mirror _unit_quick_score's stationary Chainsaw whiff penalty in score_build (extra against aerial/vertical bosses)
     if stats.get("hasChainsaw"):
-        traits = set((mission or {}).get("recommended_traits") or [])
-        if is_aerial_mission(mission) or "vertical_mobility" in traits:
+        if is_aerial_mission(mission) or "vertical_mobility" in m_traits:
             adj -= 0.045
         elif archetype_id == "melee_rush":
             adj -= 0.035
@@ -499,7 +499,7 @@ def _score_components(
                         + float(wk.get("explosive", 0.0)) * stats.get("explosiveWeaponRatio", 0.0)
                         + coral_adv * stats.get("coralWeaponRatio", 0.0)
                     )
-                threats = set(mission.get("threat_flags") or [])
+                threats = mission.get("threat_flags") or ()
                 if "is_melee_rush" in threats and stats.get("attitudeStability", 0) >= 1800:
                     adj += 0.02
                 if "is_tank" in threats and eff_boost >= 335.0:
@@ -622,6 +622,8 @@ def _score_components(
     ) / total_w
 
     total = round((raw + adj - empty_penalty) * 100.0, 2)
+    if not need_breakdown:
+        return total, None
     eff_weights = {**weights, "en": eff_w_en}
     breakdown = {
         "ap": round(s_ap * 100.0, 1),
@@ -649,7 +651,7 @@ def score_build(
     use_mission_preset: bool = True,
 ) -> float:
     """Compute a normalized PvE composite score accounting for synergies, breakpoints, and stance."""
-    return _score_components(stats, weights, preset_id, archetype_id, mission, use_mission_preset)[0]
+    return _score_components(stats, weights, preset_id, archetype_id, mission, use_mission_preset, need_breakdown=False)[0]
 
 
 def score_build_breakdown(

@@ -5057,6 +5057,62 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
             sa = summarize_arena(a)
             self.assertRegex(sa["walkthrough_url"], r"^https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]+(&t=\d+s)?$")
 
+    def test_audit_expansion_sync_fast_score_and_excluded_req(self) -> None:
+        import hashlib
+        import struct
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from backend.save_parser import CHECKSUM_TAIL, SL2_AES_KEY
+        from backend.scoring import resolve_weights, score_build, score_build_breakdown
+        from backend.stats import is_aerial_mission
+        from backend.missions import get_mission
+
+        # 1. parse_save_bytes seeds owned["expansion"] from OsReinforce for direct API callers
+        def sec(name: str, payload: bytes) -> bytes:
+            return name.encode("ascii").ljust(16, b"\x00") + struct.pack("<IIII", len(payload), 0, 0, 0) + payload
+
+        eq = bytearray(0x2A0)
+        struct.pack_into("<IIII", eq, 0x290, 0x08000001, 10010100, 1, 1)
+        os_vals = [0] * 20
+        os_vals[12] = 1  # ASSAULT ARMOR
+        os_vals[13] = 2  # PULSE ARMOR
+        gdm = sec("EquipData", bytes(eq)) + sec("OsReinforce", struct.pack("<20I", *os_vals))
+        pt = bytearray(b"\x00\x00\x00\x00" + sec("GameDataMan", gdm))
+        pt.extend(b"\x00" * ((-len(pt) - CHECKSUM_TAIL) % 16))
+        pt.extend(hashlib.md5(pt[4:]).digest() + b"\x00" * 0x0C)
+        iv = b"\x05" * 16
+        enc = Cipher(algorithms.AES(SL2_AES_KEY), modes.CBC(iv)).encryptor()
+        blob = iv + enc.update(bytes(pt)) + enc.finalize()
+        hdr = bytearray(0x60)
+        hdr[:4] = b"BND4"
+        struct.pack_into("<i", hdr, 0x0C, 1)
+        struct.pack_into("<qI", hdr, 0x48, len(blob), 0x60)
+        parsed = parse_save_bytes(bytes(hdr) + blob, source_label="exp_owned.sl2")
+        self.assertEqual(parsed["owned"]["expansion"], ["ASSAULT ARMOR", "PULSE ARMOR"])
+        self.assertEqual(parsed["owned_counts"]["expansion"], 2)
+        self.assertEqual(parsed["unique_parts_count"], 3)
+
+        # 2. Fast-path score_build matches breakdown total; set-free is_aerial_mission handles missing keys
+        st = compute_ac_stats(DEMO_PRESETS["full"]["equipped"])
+        w = resolve_weights("pve_boss")
+        m_worm = get_mission("ch3_destroy_the_ice_worm")
+        sc = score_build(st, w, "pve_boss", "melee_rush", mission=m_worm)
+        bd = score_build_breakdown(st, w, "pve_boss", "melee_rush", mission=m_worm)
+        self.assertEqual(sc, bd["total"])
+        self.assertFalse(is_aerial_mission(None))
+        self.assertFalse(is_aerial_mission({}))
+        self.assertTrue(is_aerial_mission({"recommended_traits": ["aerial_mobility"]}))
+        self.assertTrue(is_aerial_mission({"enemies": {"tags": ["aerial_boss"]}}))
+
+        # 3. compute_shop_upgrades handles excluded required mission weapon cleanly
+        up = compute_shop_upgrades(
+            DEMO_PRESETS["chapter1"]["owned"],
+            mission_id="ch3_destroy_the_ice_worm",
+            excluded=["VE-60SNA"],
+            current_build=DEMO_PRESETS["chapter1"]["equipped"],
+        )
+        self.assertIsNone(up["error"])
+        self.assertTrue(any("VE-60SNA" in msg for msg in up["mission_warnings"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

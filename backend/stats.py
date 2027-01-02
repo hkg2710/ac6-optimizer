@@ -62,9 +62,11 @@ def is_aerial_mission(mission: dict[str, Any] | None) -> bool:
     """Return True for missions emphasizing aerial mobility or fighting an aerial boss."""
     if not mission:
         return False
-    traits = set(mission.get("recommended_traits") or [])
-    enemy_tags = set((mission.get("enemies") or {}).get("tags") or [])
-    return ("aerial_mobility" in traits) or ("aerial_boss" in enemy_tags)
+    traits = mission.get("recommended_traits") or ()
+    if "aerial_mobility" in traits:
+        return True
+    enemies = mission.get("enemies")
+    return bool(enemies) and "aerial_boss" in (enemies.get("tags") or ())
 
 
 RECOIL_WARN_FACTOR = 0.85
@@ -931,29 +933,45 @@ def compute_ac_stats(
         if val is not None and not isinstance(val, str):
             raise ValueError(f"Invalid non-string value in slot '{s}': {val!r}")
 
-    head = CATALOG.get("Head", build.get("head"))
-    core = CATALOG.get("Core", build.get("core"))
-    arms = CATALOG.get("Arms", build.get("arms"))
-    legs = CATALOG.get("Legs", build.get("legs"))
+    kn = CATALOG.by_kind_name
+    head_n = build.get("head")
+    core_n = build.get("core")
+    arms_n = build.get("arms")
+    legs_n = build.get("legs")
+    head = kn.get(("Head", head_n)) if head_n and head_n != "(NOTHING)" else None
+    core = kn.get(("Core", core_n)) if core_n and core_n != "(NOTHING)" else None
+    arms = kn.get(("Arms", arms_n)) if arms_n and arms_n != "(NOTHING)" else None
+    legs = kn.get(("Legs", legs_n)) if legs_n and legs_n != "(NOTHING)" else None
     if not (head and core and arms and legs):
         raise ValueError("Missing Frame part (Head/Core/Arms/Legs).")
 
     is_tank = legs.get("LegType") == "Tank"
-    booster = CATALOG.none_booster if is_tank else CATALOG.get("Booster", build.get("booster"))
-    fcs = CATALOG.get("FCS", build.get("fcs"))
-    gen = CATALOG.get("Generator", build.get("generator"))
+    booster_n = build.get("booster")
+    booster = CATALOG.none_booster if is_tank else (kn.get(("Booster", booster_n)) if booster_n and booster_n != "(NOTHING)" else None)
+    fcs_n = build.get("fcs")
+    gen_n = build.get("generator")
+    fcs = kn.get(("FCS", fcs_n)) if fcs_n and fcs_n != "(NOTHING)" else None
+    gen = kn.get(("Generator", gen_n)) if gen_n and gen_n != "(NOTHING)" else None
     exp_name = build.get("expansion")
-    if exp_name and exp_name != "(NOTHING)" and ("Expansion", exp_name) not in CATALOG.by_kind_name:
-        raise ValueError(f"Invalid expansion: {exp_name}")
-    exp = CATALOG.get("Expansion", exp_name) or CATALOG.none_expansion
+    if exp_name and exp_name != "(NOTHING)":
+        exp = kn.get(("Expansion", exp_name))
+        if exp is None:
+            raise ValueError(f"Invalid expansion: {exp_name}")
+    else:
+        exp = CATALOG.none_expansion
     if not (fcs and gen) or (not is_tank and (not booster or booster.get("Name") == "(NOTHING)")):
         raise ValueError("Missing valid Inner part (Booster/FCS/Generator).")
 
+    units = []
     for s in UNIT_SLOTS:
         uname = build.get(s)
-        if uname and uname != "(NOTHING)" and ("Unit", uname) not in CATALOG.by_kind_name:
-            raise ValueError(f"Invalid weapon in slot '{s}': {uname}")
-    units = [CATALOG.get("Unit", build.get(s)) for s in UNIT_SLOTS]
+        if not uname or uname == "(NOTHING)":
+            units.append(CATALOG.none_unit)
+        else:
+            uobj = kn.get(("Unit", uname))
+            if uobj is None:
+                raise ValueError(f"Invalid weapon in slot '{s}': {uname}")
+            units.append(uobj)
 
     weight_units = sum(u.get("Weight", 0.0) for u in units)
     weight_frame = head["Weight"] + core["Weight"] + arms["Weight"] + legs["Weight"]
