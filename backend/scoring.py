@@ -750,6 +750,23 @@ def _explain_build(
     if stats["rangeSynergy"] >= 0.96 and build.get("fcs") and not stats.get("fcsRangeWarning"):
         reasons.append(f"FCS {build['fcs']} matches weapon range band")
 
+    booster_name = build.get("booster")
+    if stats.get("legType") != "Tank" and booster_name and booster_name != "(NOTHING)":
+        b_info = CATALOG.get("Booster", booster_name)
+        ab_thr = float(b_info.get("ABThrust") or 0.0)
+        ml_thr = float(b_info.get("MeleeAttackThrust") or 0.0)
+        if mission and mission.get("length") == "long" and ab_thr >= 9000.0:
+            reasons.append(f"Booster {booster_name} boosts AB speed to trim S-Rank clear time")
+        elif stats.get("lungingMeleeCount", 0) >= 1 and ml_thr >= 12000.0 and not any(booster_name in r for r in reasons):
+            reasons.append(f"Booster {booster_name} maximizes melee lunge for Stagger punish")
+
+    if len(reasons) < 5 and mission and (mission.get("is_arena") or mission.get("boss")):
+        exp = build.get("expansion")
+        if exp == "ASSAULT ARMOR":
+            reasons.append("Expansion: ASSAULT ARMOR breaks shields/staggers (use PULSE ARMOR at start for No-Damage/S-Rank)")
+        elif exp == "PULSE ARMOR":
+            reasons.append("Expansion: PULSE ARMOR blocks opening salvos for zero AP damage")
+
     if baseline_stats:
         d_ap = stats["ap"] - baseline_stats["ap"]
         d_spd = stats["boostSpeed"] - baseline_stats["boostSpeed"]
@@ -766,7 +783,7 @@ def _explain_build(
 
     if not reasons:
         reasons.append("Well-balanced within current Weight / EN Load limits.")
-    return reasons[:4]
+    return reasons[:5]
 
 
 def _pick_expansion(

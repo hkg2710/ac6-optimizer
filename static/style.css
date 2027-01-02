@@ -1176,6 +1176,60 @@ td.bad {
   font-size: 12px;
 }
 
+.srank-budget-block {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.srank-budget-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.srank-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #bae6fd;
+}
+
+.srank-chip.log-chip {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+}
+
+.srank-chip.guide-link {
+  text-decoration: none;
+  background: rgba(167, 139, 250, 0.14);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #ddd6fe;
+}
+
+.srank-chip.guide-link:hover {
+  background: rgba(167, 139, 250, 0.24);
+}
+
+.hp-time-link {
+  color: #ddd6fe;
+  text-decoration: none;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.hp-time-link:hover {
+  text-decoration: underline;
+}
+
 .hidden-parts-block.complete {
   padding-top: 6px;
 }
@@ -1184,6 +1238,20 @@ td.bad {
   background: rgba(52, 211, 153, 0.14);
   border-color: rgba(52, 211, 153, 0.45);
   color: var(--good);
+  font-weight: 600;
+}
+
+.mission-chip.rank-s {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: var(--good);
+  font-weight: 700;
+}
+
+.mission-chip.rank-other {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #e2e8f0;
   font-weight: 600;
 }
 

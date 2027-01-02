@@ -52,6 +52,7 @@ def summarize_arena(arena: dict[str, Any]) -> dict[str, Any]:
         "preferred_archetypes": list(arena["preferred_archetypes"]),
         "enemy_en_resist": sp.get("enemy_en_resist"),
         "enemy_defense_weakness": dict(sp.get("enemy_defense_weakness") or {}),
+        "walkthrough_url": arena.get("walkthrough_url") or "",
         "tactical_summary": arena["tactical_summary"],
     }
 
@@ -119,4 +120,7 @@ def validate_arena_catalog() -> list[str]:
             for k, val in wk.items():
                 if not isinstance(val, (int, float)) or not (-0.5 <= val <= 0.5):
                     errors.append(f"Invalid enemy_defense_weakness[{k}] on {aid}: {val}")
+        wurl = a.get("walkthrough_url")
+        if wurl is not None and (not isinstance(wurl, str) or (wurl and not wurl.startswith("https://www.youtube.com/watch?v="))):
+            errors.append(f"Invalid walkthrough_url on {aid}: {wurl}")
     return errors

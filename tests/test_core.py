@@ -1107,6 +1107,21 @@ class TestMissionProgressParser(unittest.TestCase):
         self.assertIn("ch1_illegal_entry", mp["cleared_mission_ids"])
         self.assertNotIn("ch1_attack_the_dam_complex", mp["cleared_mission_ids"])
 
+        # Verified in-game mapping: 0=D, 1=C, 2=B, 3=A, 4=S, 0xFF=no rank
+        mp_ranks = infer_mission_progress(
+            {},
+            {2120: 0, 2020: 1, 7980: 2, 2170: 3, 2050: 4, 2010: 0xFF},
+            DEMO_PRESETS["chapter1"]["owned"],
+        )
+        self.assertEqual(mp_ranks["mission_ranks"], {
+            "ch2_infiltrate_grid_086": "D",
+            "ch1_attack_the_dam_complex": "C",
+            "ch1_destroy_the_tester_ac": "B",
+            "ch3_eliminate_vvii": "A",
+            "ch1_attack_the_watchpoint": "S",
+        })
+        self.assertEqual(mp_ranks["s_ranked_mission_ids"], ["ch1_attack_the_watchpoint"])
+
     def test_unmapped_ids_fallback_to_inventory_inferred(self) -> None:
         mflag = struct.pack("<II", 256, 2) + struct.pack("<II", 999999, 0x13) + struct.pack("<II", 0, 0)
         sl2 = self._build_synth_sl2(self._sec("MissionFlag", mflag))
@@ -4873,6 +4888,174 @@ class TestThrowerAndSpecialMissions(unittest.TestCase):
         self.assertEqual(mp_inv_ch4["detection_mode"], "inventory_inferred")
         self.assertIn("ch4_ambush_the_vespers", mp_inv_ch4["candidate_mission_ids"])
         self.assertNotIn("ch4_eliminate_viii", mp_inv_ch4["candidate_mission_ids"])
+
+    def test_red_comet_pr1_pr2_diagnostics_and_srank_budget(self) -> None:
+        from backend.arena import get_arena
+        from backend.missions import get_mission, summarize_mission
+        from backend.stats import DEFAULT_OS_TUNING
+
+        # 1. Vertical missile warning scoped to tight_corridor / mission=None (not open_sky or Arena)
+        vtc_build = {
+            "rightArm": "DF-BA-06 XUAN-GE",
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "BML-G1/P03VTC-08",
+            "leftBack": "BML-G1/P03VTC-08",
+            "head": "HD-012 MELANDER C3",
+            "core": "CC-2000 ORBITER",
+            "arms": "VP-46S",
+            "legs": "2C-2000 CRAWLER",
+            "booster": "BST-G2/P04",
+            "fcs": "FCS-G2/P10SLT",
+            "generator": "AG-J-098 JOSO",
+            "expansion": "PULSE ARMOR",
+        }
+        vtc_st = compute_ac_stats(vtc_build)
+        m08_issues = analyze_build(vtc_build, vtc_st, mission=get_mission("ch1_operation_wallclimber"))["issues"]
+        m45_issues = analyze_build(vtc_build, vtc_st, mission=get_mission("ch5_destroy_the_drive_block"))["issues"]
+        ar_issues = analyze_build(vtc_build, vtc_st, mission=get_arena("arena_126"))["issues"]
+        m12_issues = analyze_build(vtc_build, vtc_st, mission=get_mission("ch2_infiltrate_grid_086"))["issues"]
+        none_issues = analyze_build(vtc_build, vtc_st, mission=None)["issues"]
+        self.assertFalse(any("Vertical Missiles" in i["text"] for i in m08_issues))
+        self.assertFalse(any("Vertical Missiles" in i["text"] for i in m45_issues))
+        self.assertFalse(any("Vertical Missiles" in i["text"] for i in ar_issues))
+        self.assertTrue(any(i["severity"] == "warn" and "Vertical Missiles" in i["text"] for i in m12_issues))
+        self.assertTrue(any(i["severity"] == "tip" and "Vertical Missiles" in i["text"] for i in none_issues))
+
+        # 2. Overburdened with Weight Control OS Tuning still invalid, emits helpful note
+        ob_build = {
+            "rightArm": "MAJESTIC",
+            "leftArm": "PB-033M ASHMEAD",
+            "rightBack": "VE-60LCB",
+            "leftBack": "VE-60LCB",
+            "head": "KASUAR/44Z",
+            "core": "LAMMERGEIER/40F",
+            "arms": "AA-J-123 BASHO",
+            "legs": "LG-011 MELANDER",
+            "booster": "AB-J-137 KIKAKU",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VE-20C",
+            "expansion": "PULSE ARMOR",
+        }
+        ob_st = compute_ac_stats(ob_build)
+        self.assertFalse(ob_st["valid"])
+        ob_wc = analyze_build(ob_build, ob_st, os_tuning={**DEFAULT_OS_TUNING, "weight_control": True})["issues"]
+        ob_no = analyze_build(ob_build, ob_st, os_tuning={**DEFAULT_OS_TUNING, "weight_control": False})["issues"]
+        self.assertTrue(any("Weight Control" in i["text"] for i in ob_wc))
+        self.assertFalse(any("Weight Control" in i["text"] for i in ob_no))
+        self.assertTrue(any("outside Stagger punish windows" in i["text"] for i in ob_no))
+
+        # 3. Bare-Hand Punch tip + Pulse Armor opening strength on Arena/boss
+        bh_build = {
+            "rightArm": "(NOTHING)",
+            "leftArm": "HI-32: BU-TT/A",
+            "rightBack": "DF-BA-06 XUAN-GE",
+            "leftBack": "DF-BA-06 XUAN-GE",
+            "head": "DF-HD-08 TIAN-QIANG",
+            "core": "NACHTREIHER/40E",
+            "arms": "VP-46S",
+            "legs": "NACHTREIHER/42E",
+            "booster": "ALULA/21E",
+            "fcs": "FCS-G2/P05",
+            "generator": "DF-GN-06 MING-TANG",
+            "expansion": "PULSE ARMOR",
+        }
+        bh_diag = analyze_build(bh_build, compute_ac_stats(bh_build), mission=get_arena("arena_128"))
+        self.assertTrue(any("Bare-Hand Punch" in i["text"] for i in bh_diag["issues"]))
+        self.assertTrue(any("opening salvos" in s for s in bh_diag["strengths"]))
+
+        # 4. Smart ammo warning & summarize_mission S-Rank fields
+        m07_sum = summarize_mission(get_mission("ch1_escort_the_weaponized_mining_ship"))
+        self.assertIn("bullet_cost_rate", m07_sum)
+        self.assertIn("repair_cost_coef", m07_sum)
+        fake_st_130k = {**vtc_st, "totalAmmoCost": 130400}
+        m07_iss = analyze_build(vtc_build, fake_st_130k, mission=get_mission("ch1_escort_the_weaponized_mining_ship"))["issues"]
+        m21_iss = analyze_build(vtc_build, {**vtc_st, "totalAmmoCost": 100000}, mission=get_mission("ch3_eliminate_the_enforcement_squads"))["issues"]
+        m39_iss = analyze_build(vtc_build, {**vtc_st, "totalAmmoCost": 200000}, mission=get_mission("ch5_escape"))["issues"]
+        m29_iss = analyze_build(vtc_build, {**vtc_st, "totalAmmoCost": 160800}, mission=get_mission("ch3_coral_export_denial"))["issues"]
+        self.assertFalse(any("High ammo reserve" in i["text"] for i in m07_iss))
+        self.assertFalse(any("High ammo reserve" in i["text"] for i in m39_iss))
+        self.assertTrue(any("High ammo reserve" in i["text"] for i in m21_iss))
+        self.assertTrue(any("High ammo reserve" in i["text"] for i in m29_iss))
+
+        # 5. M29 Coral Export Denial prioritizes missile_kite at #1
+        m29_res = optimize_builds(
+            DEMO_PRESETS["full"]["owned"],
+            mission_id="ch3_coral_export_denial",
+            preset_id="pve_auto",
+            use_mission_preset=True,
+            top_k=3,
+        )
+        self.assertEqual(m29_res["builds"][0]["archetype"], "missile_kite")
+
+    def test_booster_retention_explanations_and_mission_guides(self) -> None:
+        from backend.arena import get_arena
+        from backend.missions import MISSIONS_LIST, get_mission, summarize_mission
+        from backend.optimizer import _select_frame_inner_for_weapons, _weapon_profile
+        from backend.scoring import _explain_build, resolve_weights
+
+        # 2.1: ABThrust booster (BUERZEL/21D) retained on long/pve_boss; KIKAKU retained for lunging melee
+        cands = {
+            "legs": ["EL-TL-10 FIRMEZA"],
+            "arms": ["AA-J-123 BASHO"],
+            "fcs": ["FC-008 TALBOT"],
+            "generator": ["DF-GN-08 SAN-TAI"],
+            "core": ["NACHTREIHER/40E"],
+            "head": ["KASUAR/44Z"],
+            "booster": [
+                "ALULA/21E", "FLUEGEL/21Z", "IB-C03B: NGI 001", "IA-C01B: GILLS",
+                "BST-G2/P04", "BST-G2/P06SPD", "BUERZEL/21D", "AB-J-137 KIKAKU", "BC-0600 12345",
+            ],
+        }
+        m12 = get_mission("ch2_infiltrate_grid_086")
+        wp_melee = _weapon_profile(("MAJESTIC", "PB-033M ASHMEAD", "VP-60LCD", "VP-60LCD"))
+        w = resolve_weights(m12["preset_base"], m12["weights"])
+        picked = _select_frame_inner_for_weapons(cands, wp_melee, "energy_spec", w, mission=m12, use_mission_preset=True)
+        self.assertIn("BUERZEL/21D", picked["booster"])
+        self.assertIn("AB-J-137 KIKAKU", picked["booster"])
+
+        # 2.2: _explain_build includes booster role and expansion opening hint
+        b_buerzel = {
+            "rightArm": "DF-GR-07 GOU-CHEN",
+            "leftArm": "PB-033M ASHMEAD",
+            "rightBack": "SONGBIRDS",
+            "leftBack": "SONGBIRDS",
+            "head": "DF-HD-08 TIAN-QIANG",
+            "core": "NACHTREIHER/40E",
+            "arms": "VP-46S",
+            "legs": "VP-424",
+            "booster": "BUERZEL/21D",
+            "fcs": "FC-008 TALBOT",
+            "generator": "VP-20D",
+            "expansion": "PULSE ARMOR",
+        }
+        reasons_b = _explain_build(b_buerzel, compute_ac_stats(b_buerzel), "pve_mission", None, None, m12)
+        self.assertTrue(any("AB speed" in r for r in reasons_b))
+        reasons_pa = _explain_build(b_buerzel, compute_ac_stats(b_buerzel), "pve_boss", None, None, get_arena("arena_126"))
+        self.assertTrue(any("PULSE ARMOR blocks opening salvos" in r for r in reasons_pa))
+
+        b_aa = {**b_buerzel, "booster": "AB-J-137 KIKAKU", "arms": "AA-J-123 BASHO", "expansion": "ASSAULT ARMOR"}
+        reasons_aa = _explain_build(b_aa, compute_ac_stats(b_aa), "pve_boss", None, None, get_arena("arena_128"))
+        self.assertTrue(any("No-Damage/S-Rank" in r for r in reasons_aa))
+        b_aa_nom = {**b_aa, "arms": "AR-011 MELANDER"}
+        reasons_kik = _explain_build(b_aa_nom, compute_ac_stats(b_aa_nom), "pve_boss", None, None, get_arena("arena_128"))
+        self.assertTrue(any("melee lunge" in r for r in reasons_kik))
+
+        # 2.3: All 59 missions have valid YouTube walkthrough_url + boolean log flags
+        import re
+        self.assertEqual(len(MISSIONS_LIST), 59)
+        for m in MISSIONS_LIST:
+            sm = summarize_mission(m)
+            self.assertRegex(sm["walkthrough_url"], r"^https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]+$")
+            self.assertIsInstance(sm["has_combat_logs"], bool)
+            self.assertIsInstance(sm["has_data_logs"], bool)
+            for hp in sm["hidden_parts"]:
+                self.assertIsInstance(hp.get("video_sec"), int)
+                self.assertGreaterEqual(hp["video_sec"], 0)
+        from backend.arena import ARENA_LIST, summarize_arena
+        self.assertEqual(len(ARENA_LIST), 41)
+        for a in ARENA_LIST:
+            sa = summarize_arena(a)
+            self.assertRegex(sa["walkthrough_url"], r"^https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]+(&t=\d+s)?$")
 
 
 if __name__ == "__main__":

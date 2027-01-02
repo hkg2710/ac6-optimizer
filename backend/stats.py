@@ -1606,7 +1606,10 @@ def analyze_build(
 
     # Hard validity errors
     if stats.get("overburdened"):
-        issues.append({"severity": "error", "text": f"Legs overburdened ({stats['totalLoad']:,} / {stats['loadLimit']:,}) — reduce weapon/frame weight or pick higher-load legs."})
+        if (os_tuning or {}).get("weight_control"):
+            issues.append({"severity": "error", "text": f"Legs overburdened ({stats['totalLoad']:,} / {stats['loadLimit']:,}) — deployable with Weight Control OS Tuning, but Boost/QB Speed are reduced."})
+        else:
+            issues.append({"severity": "error", "text": f"Legs overburdened ({stats['totalLoad']:,} / {stats['loadLimit']:,}) — reduce weapon/frame weight or pick higher-load legs."})
     if stats.get("armsOverburdened"):
         issues.append({"severity": "error", "text": f"Arms overburdened ({stats['totalArmsLoad']:,} / {stats['armsLoadLimit']:,}) — Target Tracking suffers heavily."})
     if stats.get("enShortfall"):
@@ -1628,7 +1631,7 @@ def analyze_build(
     if stats.get("effectiveFiringStance", 0) >= 2:
         issues.append({
             "severity": "warn",
-            "text": f"{stats['effectiveFiringStance']} weapons trigger Firing Stance lock on {leg_type} legs — leaves you exposed. Keep at most 1 for punish, or switch to Tetrapod/Tank.",
+            "text": f"{stats['effectiveFiringStance']} weapons trigger Firing Stance lock on {leg_type} legs — leaves you exposed if fired outside Stagger punish windows. Keep at most 1 for punish, or switch to Tetrapod/Tank.",
         })
     elif leg_type in ("Tetrapod", "Tank") and (stats.get("hardStanceCount", 0) + stats.get("chargeStanceCount", 0)) >= 2:
         if leg_type == "Tetrapod":
@@ -1865,10 +1868,16 @@ def analyze_build(
 
     # PvE hazards & stagger/punish balance
     if any(u.get("_is_vertical_kinetic") for u in offensive):
-        issues.append({
-            "severity": "warn",
-            "text": "Vertical Missiles often hit ceilings in indoor PvE missions — Plasma Vertical (Vvc-70VPM) or MLT/DUO are more reliable.",
-        })
+        if not mission:
+            issues.append({
+                "severity": "tip",
+                "text": "Vertical Missiles can hit ceilings in indoor/tight-corridor missions — Plasma Vertical (Vvc-70VPM) or MLT/DUO are more reliable indoors.",
+            })
+        elif not mission.get("is_arena") and "tight_corridor" in ((mission.get("terrain") or {}).get("tags") or []):
+            issues.append({
+                "severity": "warn",
+                "text": "Vertical Missiles often hit ceilings in indoor PvE missions — Plasma Vertical (Vvc-70VPM) or MLT/DUO are more reliable.",
+            })
 
     if stats.get("accImpactPerSec", 0.0) >= STRONG_STAGGER_ACC_IPS and stats.get("directDps", 0.0) >= STRONG_PUNISH_DIRECT_DPS:
         strengths.append(f"Balanced Stagger → Punish pairing (Acc. Impact {stats['accImpactPerSec']:.0f}/s, Direct DPS {stats['directDps']:.0f})")
@@ -2017,7 +2026,15 @@ def analyze_build(
     elif stats.get("akimboPair"):
         strengths.append("Akimbo arm pairing boosts stagger/burst cadence")
 
+    if build.get("rightArm") == "(NOTHING)" and stats.get("meleeCount", 0) >= 1:
+        issues.append({
+            "severity": "tip",
+            "text": "Empty Right Arm saves weight and ammo while enabling Bare-Hand Punch stagger extensions (advanced S-Rank/hitless tactic).",
+        })
+
     if mission:
+        if build.get("expansion") == "PULSE ARMOR" and (mission.get("is_arena") or mission.get("boss")):
+            strengths.append("Pulse Armor can be popped at duel start to block opening salvos for zero AP damage")
         traits = set(mission.get("recommended_traits") or [])
         has_short_gun = any(u.get("Description") in ("Shotgun", "Handgun", "Burst Handgun") for u in offensive)
         if has_short_gun and "mid_range" in traits and "close_range" not in traits:
@@ -2042,11 +2059,23 @@ def analyze_build(
                     "severity": "tip",
                     "text": "Ultra-short non-tracking weapons (≤130m) struggle to maintain contact against agile aerial enemies — stay aggressively close or swap to mid-range tracking guns.",
                 })
-        if stats.get("totalAmmoCost", 0) >= 120000 and mission.get("s_rank_threshold"):
-            issues.append({
-                "severity": "tip",
-                "text": f"High full-reserve ammo cost ({stats['totalAmmoCost']:,} COAM) — avoid missing shots if chasing S-Rank.",
-            })
+        total_ammo_cost = stats.get("totalAmmoCost", 0)
+        raw_bcr = mission.get("bullet_cost_rate")
+        bcr = 1.0 if raw_bcr is None else float(raw_bcr)
+        s_thr = mission.get("s_rank_threshold")
+        if total_ammo_cost > 0 and bcr > 0.0 and s_thr is not None:
+            # shortcut: empirical 30%/50% usage ratio from 9 S-Rank runs (12%–51% actual spend), tune with more data
+            usage_ratio = 0.50 if mission.get("length") == "long" else 0.30
+            est_ammo_cost = round(total_ammo_cost * usage_ratio)
+            est_ammo_pts = est_ammo_cost * 0.055 * bcr
+            if (s_thr > 0 and est_ammo_pts >= max(600.0, 0.30 * s_thr)) or (s_thr <= 0 and total_ammo_cost >= 150000):
+                issues.append({
+                    "severity": "tip",
+                    "text": (
+                        f"High ammo reserve ({total_ammo_cost:,} COAM; typical S-Rank spends ~{est_ammo_cost:,} COAM) "
+                        "— avoid wasted shots if chasing S-Rank."
+                    ),
+                })
 
     sev_order = {"error": 0, "warn": 1, "tip": 2}
     issues.sort(key=lambda it: sev_order.get(it.get("severity", "tip"), 2))

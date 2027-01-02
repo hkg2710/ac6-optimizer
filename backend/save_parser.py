@@ -533,6 +533,10 @@ def _append_branch_candidates(
             candidates.append(m["id"])
 
 
+# Verified on real AC60000.sl2 + Replay Mission UI: 0=D, 1=C, 2=B, 3=A; 4=S inferred linearly; 0xFF=no rank
+_RANK_LABELS: dict[int, str] = {0: "D", 1: "C", 2: "B", 3: "A", 4: "S"}
+
+
 def infer_mission_progress(
     mission_flags: dict[int, int],
     mission_achieve: dict[int, int],
@@ -543,11 +547,19 @@ def infer_mission_progress(
     open_list: list[dict[str, Any]] = []
     seen_cleared: set[str] = set()
     seen_open: set[str] = set()
+    mission_ranks: dict[str, str] = {}
 
     for m in MISSIONS_LIST:
         mids = m.get("save_mission_ids") or []
         if not mids:
             continue
+        best_val = -1
+        for mid in mids:
+            rv = mission_achieve.get(mid)
+            if rv is not None and rv in _RANK_LABELS and rv > best_val:
+                best_val = rv
+        if best_val >= 0:
+            mission_ranks[m["id"]] = _RANK_LABELS[best_val]
         is_cleared = any(
             (mid in mission_achieve and mission_achieve[mid] != 0xFF)
             or (mission_flags.get(mid, 0) & ~1 != 0)
@@ -612,6 +624,8 @@ def infer_mission_progress(
             "recommended_mission_id": rec["id"],
             "candidate_mission_ids": candidates[:4],
             "cleared_mission_ids": cleared_ids,
+            "mission_ranks": mission_ranks,
+            "s_ranked_mission_ids": [mid for mid, r in mission_ranks.items() if r == "S"],
             "inferred_chapter": rec["chapter"],
             "note": f"Detected from AC60000.sl2 progression flags (Chapter {rec['chapter']}).",
         }
@@ -659,6 +673,8 @@ def infer_mission_progress(
         "recommended_mission_id": rec["id"],
         "candidate_mission_ids": candidates[:4],
         "cleared_mission_ids": cleared_ids,
+        "mission_ranks": mission_ranks,
+        "s_ranked_mission_ids": [mid for mid, r in mission_ranks.items() if r == "S"],
         "inferred_chapter": inferred_ch,
         "note": f"Estimated at Chapter {inferred_ch} from {len(owned_all)} owned parts (you can switch quickly below).",
     }

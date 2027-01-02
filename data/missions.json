@@ -71,7 +71,10 @@
     "s_rank_threshold": 9975,
     "max_clear_time": 1220.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=CxeU4piQkns",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_destroy_artillery_installations",
@@ -138,7 +141,10 @@
     "s_rank_threshold": 2272,
     "max_clear_time": 1188.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=KNkhvQ_WRHE",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_grid_135_cleanup",
@@ -205,7 +211,10 @@
     "s_rank_threshold": 2293,
     "max_clear_time": 672.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=VlBtfxsoeWE",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_destroy_the_transport_helicopters",
@@ -274,7 +283,10 @@
     "s_rank_threshold": 107,
     "max_clear_time": 706.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=CdbevMJFl2w",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch1_destroy_the_tester_ac",
@@ -346,7 +358,10 @@
     "s_rank_threshold": -282,
     "max_clear_time": 446.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=Iz6uMF9K5QE",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_attack_the_dam_complex",
@@ -417,7 +432,10 @@
     "s_rank_threshold": 1986,
     "max_clear_time": 1084.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=4p-2v6mZELY",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch1_attack_the_dam_complex_alt",
@@ -493,7 +511,10 @@
     "s_rank_threshold": -8746,
     "max_clear_time": 1256.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=J5NRpY30Mis",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch1_destroy_the_weaponized_mining_ship",
@@ -568,7 +589,10 @@
     "s_rank_threshold": 5928,
     "max_clear_time": 1138.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=qN2KrFRRTZc",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_escort_the_weaponized_mining_ship",
@@ -637,7 +661,10 @@
     "s_rank_threshold": -3073,
     "max_clear_time": 928.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=0DfpjVZtD8c",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_operation_wallclimber",
@@ -714,7 +741,10 @@
     "s_rank_threshold": 4561,
     "max_clear_time": 1398.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=hhCCGSkszqY",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch1_retrieve_combat_logs",
@@ -782,7 +812,10 @@
     "s_rank_threshold": -34724,
     "max_clear_time": 522.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=Z22Yo-srfAk",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_prisoner_rescue",
@@ -856,7 +889,10 @@
     "s_rank_threshold": -35546,
     "max_clear_time": 968.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=boAUZ-e2l7s",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch1_investigate_baws_arsenal_no_2",
@@ -924,7 +960,10 @@
     "s_rank_threshold": 2335,
     "max_clear_time": 1228.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=lZ0nkSRsGOM",
+    "has_combat_logs": false,
+    "has_data_logs": true
   },
   {
     "id": "ch1_obstruct_the_mandatory_inspection",
@@ -997,7 +1036,10 @@
     "s_rank_threshold": -2310,
     "max_clear_time": 1486.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=pK3ZAnoDx9A",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch1_attack_the_watchpoint",
@@ -1075,7 +1117,10 @@
     "s_rank_threshold": 6748,
     "max_clear_time": 1400.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=-bp3b1bOXQo",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch1_attack_the_watchpoint_alt",
@@ -1149,7 +1194,10 @@
     "s_rank_threshold": 6716,
     "max_clear_time": 1602.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=avft1k8MfPI",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch2_infiltrate_grid_086",
@@ -1230,21 +1278,28 @@
     "hidden_parts": [
       {
         "name": "HC-3000 WRECKER",
-        "hint": "After entering the main building and dropping down the hole, clear the enemies and scan the back corner."
+        "hint": "After entering the main building and dropping down the hole, clear the enemies and scan the back corner.",
+        "video_sec": 138
       },
       {
         "name": "CC-3000 WRECKER",
-        "hint": "In the large smelter room, jump across the gap into the side tunnel near the MTs."
+        "hint": "In the large smelter room, jump across the gap into the side tunnel near the MTs.",
+        "video_sec": 224
       },
       {
         "name": "AC-3000 WRECKER",
-        "hint": "Return to the smelter pour and enter the inactive opposite opening leading to a room with a Log enemy."
+        "hint": "Return to the smelter pour and enter the inactive opposite opening leading to a room with a Log enemy.",
+        "video_sec": 194
       },
       {
         "name": "2C-3000 WRECKER",
-        "hint": "At the \"Annihilate enemy MT squad\" objective, take the sloping platform to the right (heading 90°) past a lone enemy."
+        "hint": "At the \"Annihilate enemy MT squad\" objective, take the sloping platform to the right (heading 90°) past a lone enemy.",
+        "video_sec": 293
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=Ln4o4JNzxoQ",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch2_eliminate_the_doser_faction",
@@ -1309,7 +1364,10 @@
     "s_rank_threshold": 909,
     "max_clear_time": 442.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=zHUNYIX_vMc",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_stop_the_secret_data_breach",
@@ -1384,7 +1442,10 @@
     "s_rank_threshold": 2961,
     "max_clear_time": 1128.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=TvZ3SwYUSFk",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch2_ocean_crossing",
@@ -1460,7 +1521,10 @@
     "s_rank_threshold": 10975,
     "max_clear_time": 1390.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=D6i6FdeO79Q",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_steal_the_survey_data",
@@ -1530,7 +1594,10 @@
     "s_rank_threshold": 3305,
     "max_clear_time": 1406.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=5raRiEycNPA",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch3_attack_the_refueling_base",
@@ -1606,7 +1673,10 @@
     "s_rank_threshold": -1414,
     "max_clear_time": 1418.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=RvFbQ2Swg3g",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_eliminate_vvii",
@@ -1679,7 +1749,10 @@
     "s_rank_threshold": 2535,
     "max_clear_time": 1610.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=7bcVvD-3Kgw",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_tunnel_sabotage",
@@ -1750,9 +1823,13 @@
     "hidden_parts": [
       {
         "name": "IA-C01W1: NEBULA",
-        "hint": "Inside the tunnel after Ayre warns of returning PCA forces, head left into the side room with a laser trap."
+        "hint": "Inside the tunnel after Ayre warns of returning PCA forces, head left into the side room with a laser trap.",
+        "video_sec": 26
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=6TiSiQhnipM",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch3_prevent_corporate_salvage_of_new_tech",
@@ -1826,7 +1903,10 @@
     "s_rank_threshold": -980,
     "max_clear_time": 1034.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=nYGSQuf5wSQ",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_survey_the_uninhabited_floating_city",
@@ -1896,9 +1976,13 @@
     "hidden_parts": [
       {
         "name": "IA-C01G: AORTA",
-        "hint": "After shutting down the first fog control device, follow the red beacons past the flying drone ambush and check its rooftop (~500m from the 2nd device)."
+        "hint": "After shutting down the first fog control device, follow the red beacons past the flying drone ambush and check its rooftop (~500m from the 2nd device).",
+        "video_sec": 35
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=eXGn3kXUshw",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_survey_the_uninhabited_floating_city_alt",
@@ -1970,7 +2054,10 @@
     "s_rank_threshold": 10294,
     "max_clear_time": 1386.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=g9eoIUH46e0",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch3_heavy_missile_launch_support",
@@ -2038,7 +2125,10 @@
     "s_rank_threshold": -36439,
     "max_clear_time": 760.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=p_y6SZ8uS3o",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_eliminate_the_enforcement_squads",
@@ -2116,7 +2206,10 @@
     "s_rank_threshold": 863,
     "max_clear_time": 720.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=mz42LKKWCcU",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_destroy_the_special_forces_craft",
@@ -2190,7 +2283,10 @@
     "s_rank_threshold": 3895,
     "max_clear_time": 370.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=R1XCpUpa0-4",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_attack_the_old_spaceport",
@@ -2266,7 +2362,10 @@
     "s_rank_threshold": 1031,
     "max_clear_time": 1500.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=s2Cf8BLYv68",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch3_eliminate_honest_brute",
@@ -2345,17 +2444,23 @@
     "hidden_parts": [
       {
         "name": "WB-0010 DOUBLE TROUBLE",
-        "hint": "From the first outdoor platform with red lasers, drop down to the lower ledge (heading 230°)."
+        "hint": "From the first outdoor platform with red lasers, drop down to the lower ledge (heading 230°).",
+        "video_sec": 0
       },
       {
         "name": "BC-0600 12345",
-        "hint": "On the large open platform with the train turntable, check the far opposite end (heading 350°)."
+        "hint": "On the large open platform with the train turntable, check the far opposite end (heading 350°).",
+        "video_sec": 53
       },
       {
         "name": "WB-0000 BAD COOK",
-        "hint": "After crossing the green barrier and dropping inside, check the right corner of the red-laser room."
+        "hint": "After crossing the green barrier and dropping inside, check the right corner of the red-laser room.",
+        "video_sec": 122
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=d09QsSQULeA",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch3_defend_the_old_spaceport",
@@ -2429,7 +2534,10 @@
     "s_rank_threshold": 2878,
     "max_clear_time": 532.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=Gee-jJAetRc",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch3_defend_the_dam_complex",
@@ -2504,7 +2612,10 @@
     "s_rank_threshold": 1755,
     "max_clear_time": 920.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=r8RMBKx2mkc",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_historic_data_recovery",
@@ -2571,7 +2682,10 @@
     "s_rank_threshold": 5087,
     "max_clear_time": 1090.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=TMoNmzoDxpc",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_coral_export_denial",
@@ -2612,8 +2726,8 @@
     "preset_base": "pve_mission",
     "weights": {
       "ap": 45,
-      "speed": 95,
-      "stagger": 55,
+      "speed": 100,
+      "stagger": 35,
       "damage": 80,
       "en": 90,
       "stability": 45
@@ -2639,7 +2753,10 @@
     "s_rank_threshold": -349939,
     "max_clear_time": 864.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=thDKIjW0lR4",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch3_destroy_the_ice_worm",
@@ -2715,7 +2832,10 @@
     "s_rank_threshold": 9930,
     "max_clear_time": 850.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=vwhu7plYeQE",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch4_underground_exploration_depth_1",
@@ -2791,9 +2911,13 @@
     "hidden_parts": [
       {
         "name": "IA-C01L: EPHEMERA",
-        "hint": "Halfway down the main shaft when shutters close, check the room beside the side objective switch."
+        "hint": "Halfway down the main shaft when shutters close, check the room beside the side objective switch.",
+        "video_sec": 45
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=m1nKM4RTuIQ",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch4_underground_exploration_depth_2",
@@ -2873,13 +2997,18 @@
     "hidden_parts": [
       {
         "name": "IA-C01B: GILLS",
-        "hint": "At the second locked bulkhead door, enter the room on the right and check before the second white tanks."
+        "hint": "At the second locked bulkhead door, enter the room on the right and check before the second white tanks.",
+        "video_sec": 154
       },
       {
         "name": "IA-C01A: EPHEMERA",
-        "hint": "Near the tunnel to the second bulkhead door, ride the catapult launcher up to the elevated ledge."
+        "hint": "Near the tunnel to the second bulkhead door, ride the catapult launcher up to the elevated ledge.",
+        "video_sec": 121
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=mP5OyM8DFis",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch4_underground_exploration_depth_2_alt",
@@ -2952,7 +3081,10 @@
     "s_rank_threshold": 9737,
     "max_clear_time": 1662.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=Y0ixcnFZfUE",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch4_underground_exploration_depth_3",
@@ -3030,13 +3162,18 @@
     "hidden_parts": [
       {
         "name": "IA-C01F: OCELLUS",
-        "hint": "In the vast sniper room, drop to the bridge, go right across the gap onto the second bridge, and turn right."
+        "hint": "In the vast sniper room, drop to the bridge, go right across the gap onto the second bridge, and turn right.",
+        "video_sec": 90
       },
       {
         "name": "IA-C01C: EPHEMERA",
-        "hint": "Fly up to the back roof of the central sniper building (guarded by a Silver Combat Log enemy)."
+        "hint": "Fly up to the back roof of the central sniper building (guarded by a Silver Combat Log enemy).",
+        "video_sec": 68
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=kzH-uChLh3U",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch4_intercept_the_redguns",
@@ -3114,7 +3251,10 @@
     "s_rank_threshold": 3304,
     "max_clear_time": 1658.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=gya3EvvwGbM",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch4_ambush_the_vespers",
@@ -3187,7 +3327,10 @@
     "s_rank_threshold": 1928,
     "max_clear_time": 478.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=RrSLuOWQOtM",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch4_eliminate_viii",
@@ -3258,7 +3401,10 @@
     "s_rank_threshold": 4761,
     "max_clear_time": 498.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=uj2F15B7DuY",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch4_unknown_territory_survey",
@@ -3335,9 +3481,13 @@
     "hidden_parts": [
       {
         "name": "IA-C01H: EPHEMERA",
-        "hint": "Inside the tunnel system filled with mutated mealworms, check the alcove on the left near the end of the tunnel."
+        "hint": "Inside the tunnel system filled with mutated mealworms, check the alcove on the left near the end of the tunnel.",
+        "video_sec": 0
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=9RiagYbN0S8",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch4_unknown_territory_survey_alt",
@@ -3410,7 +3560,10 @@
     "s_rank_threshold": 4649,
     "max_clear_time": 540.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=DahFGeSbbC8",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch4_reach_the_coral_convergence",
@@ -3492,13 +3645,18 @@
     "hidden_parts": [
       {
         "name": "IA-C01W3: AURORA",
-        "hint": "From the start, hug the right edge of the map toward the ruined building cluster away from the objective."
+        "hint": "From the start, hug the right edge of the map toward the ruined building cluster away from the objective.",
+        "video_sec": 0
       },
       {
         "name": "IA-C01W2: MOONLIGHT",
-        "hint": "Down in the shallow water beneath the broken bridge, guarded by Grinder Wheels."
+        "hint": "Down in the shallow water beneath the broken bridge, guarded by Grinder Wheels.",
+        "video_sec": 185
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=KHgI-_60REc",
+    "has_combat_logs": true,
+    "has_data_logs": true
   },
   {
     "id": "ch4_reach_the_coral_convergence_alt",
@@ -3573,7 +3731,10 @@
     "s_rank_threshold": 1350,
     "max_clear_time": 1038.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=CqBBCPvFBsI",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_escape",
@@ -3639,7 +3800,10 @@
     "s_rank_threshold": 7801,
     "max_clear_time": 1326.0,
     "bullet_cost_rate": 0.0,
-    "repair_cost_coef": 0.0
+    "repair_cost_coef": 0.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=vQQOgrDqxEQ",
+    "has_combat_logs": false,
+    "has_data_logs": true
   },
   {
     "id": "ch5_take_the_uninhabited_floating_city",
@@ -3708,7 +3872,10 @@
     "s_rank_threshold": -39705,
     "max_clear_time": 674.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=5BDmttHh7ik",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_intercept_the_corporate_forces",
@@ -3783,7 +3950,10 @@
     "s_rank_threshold": 2406,
     "max_clear_time": 1426.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=PUEn23jrXN8",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch5_breach_the_karman_line",
@@ -3860,7 +4030,10 @@
     "s_rank_threshold": 14005,
     "max_clear_time": 1010.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=rhnv_q4GaAg",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_shut_down_the_closure_satellite",
@@ -3936,7 +4109,10 @@
     "s_rank_threshold": 5750,
     "max_clear_time": 614.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=YGRPHEFm4Hc",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_eliminate_cinder_carla",
@@ -4010,7 +4186,10 @@
     "s_rank_threshold": 6406,
     "max_clear_time": 1364.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=ApnSWQUDWPo",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch5_destroy_the_drive_block",
@@ -4087,7 +4266,10 @@
     "s_rank_threshold": 10056,
     "max_clear_time": 1440.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=xmvSzn5E61Y",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_bring_down_the_xylem",
@@ -4162,7 +4344,10 @@
     "s_rank_threshold": 4320,
     "max_clear_time": 446.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=9ALnnas08Bk",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_mia",
@@ -4236,7 +4421,10 @@
     "s_rank_threshold": 3580,
     "max_clear_time": 1500.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=v8ywfvokGRo",
+    "has_combat_logs": true,
+    "has_data_logs": false
   },
   {
     "id": "ch5_regain_control_of_the_xylem",
@@ -4313,13 +4501,18 @@
     "hidden_parts": [
       {
         "name": "IB-C03W3: NGI 006",
-        "hint": "Immediately at mission start, turn left and drop down past the crawler enemies."
+        "hint": "Immediately at mission start, turn left and drop down past the crawler enemies.",
+        "video_sec": 0
       },
       {
         "name": "IB-C03W4: NGI 028",
-        "hint": "In a side hallway near the final parasite modules before heading to the ship's core."
+        "hint": "In a side hallway near the final parasite modules before heading to the ship's core.",
+        "video_sec": 63
       }
-    ]
+    ],
+    "walkthrough_url": "https://www.youtube.com/watch?v=pGHdheuYxoU",
+    "has_combat_logs": false,
+    "has_data_logs": false
   },
   {
     "id": "ch5_coral_release",
@@ -4395,6 +4588,9 @@
     "s_rank_threshold": -8879,
     "max_clear_time": 668.0,
     "bullet_cost_rate": 1.0,
-    "repair_cost_coef": 2.0
+    "repair_cost_coef": 2.0,
+    "walkthrough_url": "https://www.youtube.com/watch?v=iyReCzF3hFU",
+    "has_combat_logs": false,
+    "has_data_logs": false
   }
 ]

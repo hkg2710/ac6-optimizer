@@ -83,7 +83,8 @@
         "explosive": -0.12
       }
     },
-    "tactical_summary": "Bipedal opponent (11770 AP, 1899 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11770 AP, 1899 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=pE1MaFKGE-c"
   },
   {
     "id": "arena_101",
@@ -166,7 +167,8 @@
         "explosive": -0.114
       }
     },
-    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy."
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=pE1MaFKGE-c&t=41s"
   },
   {
     "id": "arena_102",
@@ -249,7 +251,8 @@
         "explosive": -0.019
       }
     },
-    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy."
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=pE1MaFKGE-c&t=81s"
   },
   {
     "id": "arena_103",
@@ -334,7 +337,8 @@
         "explosive": 0.057
       }
     },
-    "tactical_summary": "Bipedal opponent (10520 AP, 1706 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+    "tactical_summary": "Bipedal opponent (10520 AP, 1706 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=7pNhmqpPRP4"
   },
   {
     "id": "arena_104",
@@ -423,7 +427,8 @@
         "explosive": 0.067
       }
     },
-    "tactical_summary": "Bipedal opponent (9700 AP, 1739 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE PROTECTION — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Bipedal opponent (9700 AP, 1739 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE PROTECTION — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=7pNhmqpPRP4&t=45s"
   },
   {
     "id": "arena_105",
@@ -506,7 +511,8 @@
         "explosive": -0.114
       }
     },
-    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy."
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=7pNhmqpPRP4&t=85s"
   },
   {
     "id": "arena_106",
@@ -591,7 +597,8 @@
         "explosive": 0.079
       }
     },
-    "tactical_summary": "Bipedal opponent (10340 AP, 1708 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+    "tactical_summary": "Bipedal opponent (10340 AP, 1708 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=7pNhmqpPRP4&t=126s"
   },
   {
     "id": "arena_107",
@@ -679,7 +686,8 @@
         "explosive": -0.067
       }
     },
-    "tactical_summary": "Tetrapod opponent (12430 AP, 2309 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Heavy missile pressure — prioritize speed/EN regen to close distance."
+    "tactical_summary": "Tetrapod opponent (12430 AP, 2309 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Heavy missile pressure — prioritize speed/EN regen to close distance.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=SK8ddB9DOH0"
   },
   {
     "id": "arena_108",
@@ -764,7 +772,8 @@
         "explosive": 0.028
       }
     },
-    "tactical_summary": "Tank opponent (10400 AP, 1683 Stability), weakest vs Explosive. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (10400 AP, 1683 Stability), weakest vs Explosive. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=SK8ddB9DOH0&t=35s"
   },
   {
     "id": "arena_109",
@@ -851,7 +860,8 @@
         "explosive": 0.079
       }
     },
-    "tactical_summary": "Bipedal opponent (10340 AP, 1708 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (10340 AP, 1708 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=SK8ddB9DOH0&t=76s"
   },
   {
     "id": "arena_110",
@@ -937,7 +947,8 @@
         "explosive": -0.019
       }
     },
-    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=SK8ddB9DOH0&t=116s"
   },
   {
     "id": "arena_111",
@@ -1023,7 +1034,8 @@
         "explosive": 0.038
       }
     },
-    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=SK8ddB9DOH0&t=157s"
   },
   {
     "id": "arena_112",
@@ -1109,7 +1121,8 @@
         "explosive": -0.061
       }
     },
-    "tactical_summary": "Tank opponent (16240 AP, 2396 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (16240 AP, 2396 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Hxu3-pHiDa0"
   },
   {
     "id": "arena_113",
@@ -1195,7 +1208,8 @@
         "explosive": 0.041
       }
     },
-    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Hxu3-pHiDa0&t=43s"
   },
   {
     "id": "arena_114",
@@ -1280,7 +1294,8 @@
         "explosive": 0.006
       }
     },
-    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Hxu3-pHiDa0&t=86s"
   },
   {
     "id": "arena_115",
@@ -1365,7 +1380,8 @@
         "explosive": -0.008
       }
     },
-    "tactical_summary": "Tank opponent (16790 AP, 2410 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (16790 AP, 2410 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Hxu3-pHiDa0&t=125s"
   },
   {
     "id": "arena_116",
@@ -1451,7 +1467,8 @@
         "explosive": 0.036
       }
     },
-    "tactical_summary": "Bipedal opponent (8900 AP, 1578 Stability), weakest vs Explosive. Heavy missile pressure — prioritize speed/EN regen to close distance."
+    "tactical_summary": "Bipedal opponent (8900 AP, 1578 Stability), weakest vs Explosive. Heavy missile pressure — prioritize speed/EN regen to close distance.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Hxu3-pHiDa0&t=166s"
   },
   {
     "id": "arena_117",
@@ -1538,7 +1555,8 @@
         "explosive": 0.041
       }
     },
-    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (9760 AP, 2308 Stability), weakest vs Explosive. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=TU5j_vdrC2c"
   },
   {
     "id": "arena_118",
@@ -1623,7 +1641,8 @@
         "explosive": 0.041
       }
     },
-    "tactical_summary": "Bipedal opponent (12730 AP, 2056 Stability), weakest vs Explosive. Heavy missile pressure — prioritize speed/EN regen to close distance."
+    "tactical_summary": "Bipedal opponent (12730 AP, 2056 Stability), weakest vs Explosive. Heavy missile pressure — prioritize speed/EN regen to close distance.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=TU5j_vdrC2c&t=35s"
   },
   {
     "id": "arena_119",
@@ -1710,7 +1729,8 @@
         "explosive": 0.013
       }
     },
-    "tactical_summary": "Tank opponent (11200 AP, 1750 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (11200 AP, 1750 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=TU5j_vdrC2c&t=82s"
   },
   {
     "id": "arena_120",
@@ -1797,7 +1817,8 @@
         "explosive": 0.036
       }
     },
-    "tactical_summary": "Bipedal opponent (8540 AP, 1491 Stability), weakest vs Explosive. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (8540 AP, 1491 Stability), weakest vs Explosive. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=TU5j_vdrC2c&t=117s"
   },
   {
     "id": "arena_121",
@@ -1883,7 +1904,8 @@
         "explosive": -0.07
       }
     },
-    "tactical_summary": "Bipedal opponent (12320 AP, 1913 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (12320 AP, 1913 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=TU5j_vdrC2c&t=157s"
   },
   {
     "id": "arena_122",
@@ -1966,7 +1988,8 @@
         "explosive": -0.007
       }
     },
-    "tactical_summary": "Bipedal opponent (12540 AP, 1868 Stability), weakest vs Energy."
+    "tactical_summary": "Bipedal opponent (12540 AP, 1868 Stability), weakest vs Energy.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=s3yDTk8fngk&t=3s"
   },
   {
     "id": "arena_123",
@@ -2053,7 +2076,8 @@
         "explosive": 0.043
       }
     },
-    "tactical_summary": "Bipedal opponent (13940 AP, 1921 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (13940 AP, 1921 Stability), weakest vs Kinetic. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=s3yDTk8fngk&t=11s"
   },
   {
     "id": "arena_124",
@@ -2138,7 +2162,8 @@
         "explosive": 0.016
       }
     },
-    "tactical_summary": "Tank opponent (17280 AP, 2444 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger."
+    "tactical_summary": "Tank opponent (17280 AP, 2444 Stability), weakest vs Energy. Heavy tank chassis — out-maneuver vertically and pressure ACS stagger.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=s3yDTk8fngk&t=20s"
   },
   {
     "id": "arena_125",
@@ -2224,7 +2249,8 @@
         "explosive": -0.114
       }
     },
-    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11760 AP, 1720 Stability), weakest vs Energy. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=s3yDTk8fngk&t=30s"
   },
   {
     "id": "arena_126",
@@ -2309,7 +2335,8 @@
         "explosive": 0.013
       }
     },
-    "tactical_summary": "Bipedal opponent (12950 AP, 1829 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly."
+    "tactical_summary": "Bipedal opponent (12950 AP, 1829 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=IyTbRXGShVU&t=4s"
   },
   {
     "id": "arena_127",
@@ -2397,7 +2424,8 @@
         "explosive": -0.022
       }
     },
-    "tactical_summary": "Tetrapod opponent (12670 AP, 2356 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (12670 AP, 2356 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=IyTbRXGShVU&t=40s"
   },
   {
     "id": "arena_128",
@@ -2485,7 +2513,8 @@
         "explosive": 0.048
       }
     },
-    "tactical_summary": "Bipedal opponent (10710 AP, 1719 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (10710 AP, 1719 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=IyTbRXGShVU&t=82s"
   },
   {
     "id": "arena_200",
@@ -2572,7 +2601,8 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Gw9YSZcxCjU"
   },
   {
     "id": "arena_201",
@@ -2661,7 +2691,8 @@
         "explosive": -0.019
       }
     },
-    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Gw9YSZcxCjU&t=37s"
   },
   {
     "id": "arena_202",
@@ -2746,7 +2777,8 @@
         "explosive": -0.019
       }
     },
-    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (11250 AP, 1747 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=Gw9YSZcxCjU&t=81s"
   },
   {
     "id": "arena_203",
@@ -2834,7 +2866,8 @@
         "explosive": 0.006
       }
     },
-    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Reverse-Joint opponent (10360 AP, 1779 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=pqiwgrLaqFw"
   },
   {
     "id": "arena_204",
@@ -2921,7 +2954,8 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Tetrapod opponent (11140 AP, 2336 Stability), weakest vs Energy. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off."
+    "tactical_summary": "Tetrapod opponent (11140 AP, 2336 Stability), weakest vs Energy. High-mobility/aerial build — reliable tracking and fast QB/vertical boost pay off.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=pqiwgrLaqFw&t=33s"
   },
   {
     "id": "arena_205",
@@ -3006,7 +3040,8 @@
         "explosive": -0.068
       }
     },
-    "tactical_summary": "Bipedal opponent (11150 AP, 1807 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (11150 AP, 1807 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=pqiwgrLaqFw&t=67s"
   },
   {
     "id": "arena_206",
@@ -3094,7 +3129,8 @@
         "explosive": 0.038
       }
     },
-    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11200 AP, 1811 Stability), weakest vs Explosive. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=CI8XwPoskrY"
   },
   {
     "id": "arena_207",
@@ -3179,7 +3215,8 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic."
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=CI8XwPoskrY&t=32s"
   },
   {
     "id": "arena_208",
@@ -3265,7 +3302,8 @@
         "explosive": -0.015
       }
     },
-    "tactical_summary": "Bipedal opponent (9190 AP, 1678 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation."
+    "tactical_summary": "Bipedal opponent (9190 AP, 1678 Stability), weakest vs Energy. Runs PULSE ARMOR — burst stagger punish before/after armor activation.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=CI8XwPoskrY&t=71s"
   },
   {
     "id": "arena_209",
@@ -3353,7 +3391,8 @@
         "explosive": 0.0
       }
     },
-    "tactical_summary": "Bipedal opponent (9050 AP, 1662 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (9050 AP, 1662 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=RxWZh7QWQMM"
   },
   {
     "id": "arena_210",
@@ -3441,7 +3480,8 @@
         "explosive": 0.012
       }
     },
-    "tactical_summary": "Bipedal opponent (11130 AP, 1761 Stability), weakest vs Kinetic. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (11130 AP, 1761 Stability), weakest vs Kinetic. Equips a shield — Pulse / high PA Interference weapons break guard quickly. Runs PULSE ARMOR — burst stagger punish before/after armor activation. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=RxWZh7QWQMM&t=43s"
   },
   {
     "id": "arena_211",
@@ -3528,6 +3568,7 @@
         "explosive": -0.028
       }
     },
-    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters."
+    "tactical_summary": "Bipedal opponent (9880 AP, 1638 Stability), weakest vs Kinetic. Close-range melee pressure — keep high Stability and quick stagger counters.",
+    "walkthrough_url": "https://www.youtube.com/watch?v=RxWZh7QWQMM&t=80s"
   }
 ]

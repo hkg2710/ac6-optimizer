@@ -938,6 +938,26 @@ def _select_frame_inner_for_weapons(
             for up_b in sorted(real_bst, key=lambda n: float(CATALOG.get("Booster", n).get("UpwardThrust") or 0.0), reverse=True)[:2]:
                 if up_b not in boosters_picked:
                     boosters_picked.append(up_b)
+        is_speed_mission = bool(
+            mission
+            and use_mission_preset
+            and (mission.get("length") == "long" or mission.get("preset_base") == "pve_boss")
+        )
+        if is_speed_mission and real_bst:
+            for ab_b in sorted(
+                real_bst,
+                key=lambda n: float(CATALOG.get("Booster", n).get("ABThrust") or 0.0),
+                reverse=True,
+            )[:2]:
+                if ab_b not in boosters_picked:
+                    boosters_picked.append(ab_b)
+        if wp["lunging_melee"] >= 1 and real_bst:
+            kikaku_b = max(
+                real_bst,
+                key=lambda n: float(CATALOG.get("Booster", n).get("MeleeAttackThrust") or 0.0),
+            )
+            if kikaku_b not in boosters_picked:
+                boosters_picked.append(kikaku_b)
 
     # Head: balanced AP, Stability, lightweight (+ fast scan on stealth missions)
     heads_pool = cands["head"]

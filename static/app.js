@@ -460,6 +460,11 @@ function switchTargetMode(mode, { triggerOptimize = true } = {}) {
   if (triggerOptimize) runOptimize();
 }
 
+function getMissionRank(missionId) {
+  const ranks = state.missionProgress && state.missionProgress.mission_ranks;
+  return (missionId && ranks && ranks[missionId]) || "";
+}
+
 function renderMissionDropdown() {
   const sel = $("missionSelect");
   if (!sel || !state.meta) return;
@@ -473,7 +478,9 @@ function renderMissionDropdown() {
       const opt = document.createElement("option");
       opt.value = m.id;
       const cycleTag = m.ng_cycle && m.ng_cycle !== "NG" ? ` [${m.ng_cycle}]` : "";
-      opt.textContent = `${m.code}: ${m.name}${cycleTag}`;
+      const rank = getMissionRank(m.id);
+      const rankTag = rank ? ` [${rank}]` : "";
+      opt.textContent = `${m.code}: ${m.name}${cycleTag}${rankTag}`;
       grp.appendChild(opt);
     }
     sel.appendChild(grp);
@@ -519,6 +526,10 @@ function renderMissionStatus() {
       badge.className = "mission-badge manual";
     }
     noteEl.textContent = (mp && mp.note) || "Select a mission for tailored build recommendations.";
+  }
+  if (mp && mp.detection_mode === "save_flags" && Array.isArray(mp.s_ranked_mission_ids)) {
+    const totalMissions = (state.meta && Array.isArray(state.meta.missions) && state.meta.missions.length) || 59;
+    noteEl.textContent += ` • S-Ranks: ${mp.s_ranked_mission_ids.length}/${totalMissions}`;
   }
 
   if (state.missionSelectionMode === "manual" && recId && recId !== state.missionId) {
@@ -906,6 +917,7 @@ function applySaveData(data, { isAutoWatch = false } = {}) {
 
   state.missionProgress = data.mission_progress || null;
   state.arenaProgress = data.arena_progress || null;
+  if (state.targetMode === "campaign") renderMissionDropdown();
   const recId = state.missionProgress && state.missionProgress.recommended_mission_id;
   const recArenaId = state.arenaProgress && state.arenaProgress.recommended_arena_id;
 
@@ -1101,7 +1113,11 @@ function isPartOwned(name) {
   return Object.values(owned).some((arr) => Array.isArray(arr) && arr.includes(name));
 }
 
-function renderHiddenPartsHtml(hiddenParts) {
+function safeYouTubeUrl(url) {
+  return (typeof url === "string" && /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]+(&t=\d+s)?$/.test(url)) ? url : "";
+}
+
+function renderHiddenPartsHtml(hiddenParts, walkthroughUrl = "") {
   if (!Array.isArray(hiddenParts) || !hiddenParts.length) return "";
   const items = hiddenParts.map((hp) => ({ ...hp, owned: isPartOwned(hp.name) }));
   const got = items.filter((hp) => hp.owned).length;
@@ -1110,6 +1126,7 @@ function renderHiddenPartsHtml(hiddenParts) {
   if (missing === 0) {
     return `<div class="hidden-parts-block complete"><span class="mission-chip hp-complete">Hidden Parts: ${got}/${total} &#10003;</span></div>`;
   }
+  const baseUrl = safeYouTubeUrl(walkthroughUrl).replace(/&t=\d+s$/, "");
   const rows = items
     .map((hp) => {
       const kindTxt = hp.kind ? ` <span class="hp-kind">(${escapeHtml(hp.kind)})</span>` : "";
@@ -1117,13 +1134,57 @@ function renderHiddenPartsHtml(hiddenParts) {
         return `<li class="hp-item collected"><span class="hp-mark">&#10003;</span> <span>${escapeHtml(hp.name)}${kindTxt}</span></li>`;
       }
       const hintTxt = hp.hint ? ` <span class="hp-hint">&mdash; ${escapeHtml(hp.hint)}</span>` : "";
-      return `<li class="hp-item missing"><span class="hp-mark">&#9675;</span> <span><strong>${escapeHtml(hp.name)}</strong>${kindTxt}${hintTxt}</span></li>`;
+      let timeLink = "";
+      if (baseUrl && typeof hp.video_sec === "number" && hp.video_sec >= 0) {
+        const sec = Math.floor(hp.video_sec);
+        const tsUrl = sec > 0 ? `${baseUrl}&t=${sec}s` : baseUrl;
+        const mm = Math.floor(sec / 60);
+        const ss = String(sec % 60).padStart(2, "0");
+        timeLink = ` <a class="hp-time-link" href="${escapeHtml(tsUrl)}" target="_blank" rel="noopener noreferrer">&#8599; ${mm}:${ss}</a>`;
+      }
+      return `<li class="hp-item missing"><span class="hp-mark">&#9675;</span> <span><strong>${escapeHtml(hp.name)}</strong>${kindTxt}${hintTxt}${timeLink}</span></li>`;
     })
     .join("");
   return `
     <div class="hidden-parts-block">
       <div class="hidden-parts-head">Hidden Parts: <strong>${got}/${total}</strong> collected (${missing} missing)</div>
       <ul class="hidden-parts-list">${rows}</ul>
+    </div>
+  `;
+}
+
+function renderSRankBudgetHtml(mission) {
+  const sThr = mission.s_rank_threshold;
+  const maxT = mission.max_clear_time;
+  const chips = [];
+  if (typeof sThr === "number") {
+    const thrLabel = sThr < 0 ? `${fmt(sThr)} (bonus-offset)` : fmt(sThr);
+    chips.push(`<span class="srank-chip"><strong>S-Rank Target:</strong> &le;${escapeHtml(thrLabel)}</span>`);
+  }
+  if (typeof maxT === "number" && maxT > 0) {
+    const mins = Math.floor(maxT / 60);
+    const secs = String(Math.round(maxT % 60)).padStart(2, "0");
+    chips.push(`<span class="srank-chip"><strong>Max Clear Time:</strong> ${mins}:${secs}</span>`);
+  }
+  if (mission.bullet_cost_rate === 0) {
+    chips.push(`<span class="srank-chip"><strong>Ammo Cost:</strong> 0&times;</span>`);
+  }
+  if (mission.has_combat_logs) {
+    chips.push(`<span class="srank-chip log-chip" title="Tagged in walkthrough — Combat Logs unlock Loghunt parts">Combat Logs</span>`);
+  }
+  if (mission.has_data_logs) {
+    chips.push(`<span class="srank-chip log-chip" title="Tagged in walkthrough">Data Logs</span>`);
+  }
+  const safeUrl = safeYouTubeUrl(mission.walkthrough_url);
+  if (safeUrl) {
+    chips.push(`<a class="srank-chip guide-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">S-Rank Guide &#8599;</a>`);
+  }
+  if (!chips.length) return "";
+  const hasSRank = typeof sThr === "number" || typeof maxT === "number";
+  return `
+    <div class="srank-budget-block">
+      <div class="srank-budget-chips">${chips.join("")}</div>
+      ${hasSRank ? `<div class="hint-text">Clear time weighs heavily (+25 pts/s). Repair Kits do not penalize rank (only AP damage taken does). Checkpoint restarts cap rank at A.</div>` : ""}
     </div>
   `;
 }
@@ -1152,7 +1213,12 @@ function renderMissionBrief(mission, warnings = []) {
   const enResNote = (typeof mission.enemy_en_resist === "number" && mission.enemy_en_resist !== 0)
     ? `<div class="hint-text" style="margin-top:6px">Note: EN resistance adjustment (${Math.round(mission.enemy_en_resist * 100)}%) is applied as a flat fight-wide estimate and does not model weak-spot or phase-shield states.</div>`
     : "";
-  const hiddenPartsHtml = renderHiddenPartsHtml(mission.hidden_parts);
+  const hiddenPartsHtml = renderHiddenPartsHtml(mission.hidden_parts, mission.walkthrough_url);
+  const sRankHtml = renderSRankBudgetHtml(mission);
+  const missionRank = getMissionRank(mission.id);
+  const rankChip = missionRank
+    ? `<span class="mission-chip ${missionRank === "S" ? "rank-s" : "rank-other"}">Rank: ${escapeHtml(missionRank)}</span>`
+    : "";
 
   card.innerHTML = `
     <div class="mission-brief-head">
@@ -1160,6 +1226,7 @@ function renderMissionBrief(mission, warnings = []) {
         Chapter ${escapeHtml(mission.chapter)} (${escapeHtml(mission.code)}${escapeHtml(cycleTag)}): ${escapeHtml(mission.name)}
       </div>
       <div class="mission-meta-badges">
+        ${rankChip}
         <span class="mission-chip">${escapeHtml(lenText)}</span>
         ${typeof mission.base_reward === "number" && mission.base_reward > 0 ? `<span class="mission-chip">${fmt(mission.base_reward)} COAM</span>` : ""}
         ${boss ? `<span class="mission-chip boss">Boss: ${escapeHtml(boss.name)}</span>` : ""}
@@ -1173,6 +1240,7 @@ function renderMissionBrief(mission, warnings = []) {
     <div class="mission-brief-summary"><strong>Tactics:</strong> ${escapeHtml(mission.tactical_summary || "")}</div>
     ${enResNote}
     ${archHtml ? `<div class="mission-brief-archs"><span>Recommended archetypes (primary prioritized — click to filter):</span>${archHtml}</div>` : ""}
+    ${sRankHtml}
     ${hiddenPartsHtml}
     ${warnHtml}
   `;
@@ -1214,6 +1282,10 @@ function renderArenaBrief(arena, warnings = []) {
   const srcChip = arena.loadout_source === "curated"
     ? `<span class="mission-chip curated" title="Curated vanilla preset (CharaInitParam row was empty/placeholder)">Curated Loadout</span>`
     : `<span class="mission-chip" title="Extracted directly from param/CharaInitParam.param">Param Data</span>`;
+  const arenaGuideUrl = safeYouTubeUrl(arena.walkthrough_url);
+  const arenaGuideChip = arenaGuideUrl
+    ? `<a class="srank-chip guide-link" href="${escapeHtml(arenaGuideUrl)}" target="_blank" rel="noopener noreferrer">S-Rank Guide &#8599;</a>`
+    : "";
   const archHtml = (arena.preferred_archetypes || [])
     .map((a) => {
       const isAct = state.archetype === a ? " active" : "";
@@ -1238,6 +1310,7 @@ function renderArenaBrief(arena, warnings = []) {
         ${st.weakestDefense ? `<span class="mission-chip weakness">Weak vs ${escapeHtml(st.weakestDefense)}</span>` : ""}
         ${rewardChips.join("")}
         ${srcChip}
+        ${arenaGuideChip}
       </div>
     </div>
     <div class="mission-brief-grid">

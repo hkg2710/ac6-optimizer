@@ -43,6 +43,7 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
             "name": hp["name"],
             "hint": hp["hint"],
             "kind": _PART_KIND_BY_NAME.get(hp["name"], ""),
+            "video_sec": hp.get("video_sec"),
         }
         for hp in (mission.get("hidden_parts") or [])
     ]
@@ -69,6 +70,11 @@ def summarize_mission(mission: dict[str, Any]) -> dict[str, Any]:
         "base_reward": mission.get("base_reward"),
         "s_rank_threshold": mission.get("s_rank_threshold"),
         "max_clear_time": mission.get("max_clear_time"),
+        "bullet_cost_rate": mission.get("bullet_cost_rate"),
+        "repair_cost_coef": mission.get("repair_cost_coef"),
+        "has_combat_logs": bool(mission.get("has_combat_logs")),
+        "has_data_logs": bool(mission.get("has_data_logs")),
+        "walkthrough_url": mission.get("walkthrough_url") or "",
         "infinite_en": bool(mission.get("infinite_en")),
         "preset_ac": mission.get("preset_ac"),
         "stealth_enemies": bool(mission.get("stealth_enemies")),
@@ -126,6 +132,13 @@ def validate_missions_catalog() -> list[str]:
                         seen_hidden.add(hp_name)
                     if not isinstance(hp_hint, str) or not hp_hint.strip():
                         errors.append(f"Missing or empty hidden part hint for '{hp_name}' on {mid}")
+                    hp_sec = hp.get("video_sec")
+                    if hp_sec is not None and (isinstance(hp_sec, bool) or not isinstance(hp_sec, int) or hp_sec < 0):
+                        errors.append(f"Invalid video_sec '{hp_sec}' in hidden_parts on {mid}")
+
+        wurl = m.get("walkthrough_url")
+        if wurl is not None and (not isinstance(wurl, str) or (wurl and not wurl.startswith("https://www.youtube.com/watch?v="))):
+            errors.append(f"Invalid walkthrough_url on {mid}: {wurl}")
 
         sp = m.get("score_profile") or {}
         if "enemy_en_resist" in sp:

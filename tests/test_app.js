@@ -978,3 +978,98 @@ test("renderResults shows current build score, delta vs #1, expansion, and break
   assert.match(html, /Empty slots/);
   assert.match(html, /Required weapon/);
 });
+
+test("renderMissionBrief shows S-Rank Budget block and handles bonus/zero-ammo edge cases", () => {
+  const { elements } = setupGlobals();
+  delete require.cache[require.resolve("../static/app.js")];
+  const app = require("../static/app.js");
+  const baseMission = {
+    id: "ch1_attack_the_watchpoint",
+    chapter: 1,
+    code: "M11",
+    name: "Attack the Watchpoint",
+    ng_cycle: "NG",
+    length: "medium",
+    enemies: { summary: "MTs" },
+    terrain: { summary: "Watchpoint" },
+    tactical_summary: "Break Balteus shield",
+    preferred_archetypes: [],
+    hidden_parts: [],
+  };
+
+  app.renderMissionBrief({ ...baseMission, s_rank_threshold: 6748, max_clear_time: 1400, bullet_cost_rate: 1.0 });
+  let html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /srank-budget-block/);
+  assert.match(html, /6,748/);
+  assert.match(html, /23:20/);
+  assert.match(html, /Repair Kits do not penalize rank/);
+
+  app.renderMissionBrief({ ...baseMission, s_rank_threshold: -349939, max_clear_time: 864, bullet_cost_rate: 0.0 });
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /bonus-offset/);
+  assert.match(html, /14:24/);
+  assert.match(html, /0&times;/);
+
+  app.renderMissionBrief(baseMission);
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.ok(!html.includes("srank-budget-block"));
+
+  // Log chips & safe YouTube walkthrough link (rejects unsafe URLs)
+  app.renderMissionBrief({
+    ...baseMission,
+    has_combat_logs: true,
+    has_data_logs: true,
+    walkthrough_url: "https://www.youtube.com/watch?v=-bp3b1bOXQo",
+  });
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /Combat Logs/);
+  assert.match(html, /Data Logs/);
+  assert.match(html, /https:\/\/www\.youtube\.com\/watch\?v=-bp3b1bOXQo/);
+
+  app.renderMissionBrief({ ...baseMission, walkthrough_url: "javascript:alert(1)" });
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.ok(!html.includes("javascript:"));
+  assert.ok(!html.includes("guide-link"));
+
+  // Mission rank badge from MissionAchieve
+  app.state.missionProgress = { mission_ranks: { [baseMission.id]: "S" } };
+  app.renderMissionBrief(baseMission);
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /class="mission-chip rank-s">Rank: S<\/span>/);
+
+  app.state.missionProgress = { mission_ranks: { [baseMission.id]: "A" } };
+  app.renderMissionBrief(baseMission);
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /class="mission-chip rank-other">Rank: A<\/span>/);
+
+  app.state.missionProgress = { mission_ranks: {} };
+  app.renderMissionBrief(baseMission);
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.ok(!html.includes("Rank:"));
+
+  // Hidden Parts timestamp deep-link & Arena walkthrough link
+  app.state.saveData = null;
+  app.renderMissionBrief({
+    ...baseMission,
+    walkthrough_url: "https://www.youtube.com/watch?v=Ln4o4JNzxoQ",
+    hidden_parts: [{ name: "HC-3000 WRECKER", kind: "Head", hint: "Drop down", video_sec: 138 }],
+  });
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /Ln4o4JNzxoQ&amp;t=138s/);
+  assert.match(html, /2:18/);
+
+  app.renderArenaBrief({
+    id: "arena_126",
+    rank_label: "03/S",
+    pilot_name: "King",
+    ac_name: "ASTER CROWN",
+    category: "records",
+    enemy_stats: { ap: 12950, boostSpeed: 310, weakestDefense: "Explosive" },
+    enemy_loadout: {},
+    preferred_archetypes: [],
+    walkthrough_url: "https://www.youtube.com/watch?v=IyTbRXGShVU&t=4s",
+  });
+  html = elements.get("missionBriefCard").innerHTML;
+  assert.match(html, /IyTbRXGShVU&amp;t=4s/);
+  assert.match(html, /S-Rank Guide/);
+});
